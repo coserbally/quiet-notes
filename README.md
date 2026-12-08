@@ -63,3 +63,20 @@ npm run preview
 ## 隐私
 
 没有统计脚本、评论服务、外部字体或联系信息。主题偏好仅存储于本地浏览器。不要在文章、图片元数据或 Git 历史中放入敏感信息。示例内容不是站主的真实经历或成果。
+
+## 网页写作与配图随手记
+
+网站 `/write/` 提供写作入口，`/moments/` 是类似朋友圈的图文时间线。使用 Pages CMS（https://app.pagescms.org/）登录 GitHub，只向 `quiet-notes` 授权，然后选择 main 分支。「随手记」支持正文、日期、最多九张图片和展示开关；「文章」支持分类、标签、富文本与正文插图。
+
+配置在 `.pages.yml`。每次保存会将内容和媒体提交到 GitHub，触发现有自动部署；不是即时同步，需等待 Actions 完成。图片进入 `public/uploads/`。随手记位于 `src/content/moments/*.md`，frontmatter 示例：
+
+```yaml
+---
+date: '2026-12-09T14:30:00+08:00'
+images: [/uploads/photo.jpg]
+published: true
+---
+今天想记住的一句话。
+```
+
+注意：本仓库公开，未展示的记录、文章草稿和图片也能通过 GitHub 查看，并非私人日记。正文插图与随手记配图库的 `/uploads/` 路径会在构建时自动适配部署子路径。不要提交个人隐私、其他人的联系方式或不愿公开的照片。

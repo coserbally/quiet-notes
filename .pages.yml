@@ -1,0 +1,75 @@
+media:
+  input: public/uploads
+  output: /uploads
+content:
+  - name: moments
+    label: 随手记
+    type: collection
+    path: src/content/moments
+    format: yaml-frontmatter
+    filename: "{year}-{month}-{day}-{hour}{minute}{second}.md"
+    fields:
+      - name: date
+        label: 记录时间（北京时间）
+        type: date
+        required: true
+        options:
+          time: true
+          format: "yyyy-MM-dd'T'HH:mm:ss'+08:00'"
+      - name: body
+        label: 这一刻，想说什么？
+        type: text
+      - name: images
+        label: 配图（最多 9 张）
+        type: image
+        options:
+          multiple:
+            max: 9
+          unique: true
+          extensions: [jpg, jpeg, png, webp, gif]
+          maxsize: 8MB
+      - name: published
+        label: 展示到网站
+        description: 关闭仅代表不在网站展示，文字和图片仍会保存在公开仓库。
+        type: boolean
+        default: false
+  - name: posts
+    label: 文章
+    type: collection
+    path: src/content/posts
+    format: yaml-frontmatter
+    fields:
+      - name: title
+        label: 标题
+        type: string
+        required: true
+      - name: description
+        label: 摘要
+        type: text
+        required: true
+      - name: date
+        label: 日期
+        type: date
+        required: true
+      - name: category
+        label: 分类
+        type: select
+        required: true
+        default: life
+        options:
+          values:
+            - { value: life, label: 人生随笔 }
+            - { value: research, label: 科研笔记 }
+            - { value: society, label: 社会思考 }
+      - name: tags
+        label: 标签
+        type: string
+        list: true
+      - name: draft
+        label: 暂不展示到网站
+        description: 内容仍会保存在公开仓库。
+        type: boolean
+        default: true
+      - name: body
+        label: 正文
+        type: rich-text
