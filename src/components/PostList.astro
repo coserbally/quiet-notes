@@ -5,3 +5,5 @@ interface Props { posts: CollectionEntry<'posts'>[] }
 const { posts } = Astro.props;
 ---
 <div class="post-list">{posts.map(post=><article class="post-row"><div class="post-meta"><a href={url(`category/${post.data.category}/`)}>{categories[post.data.category]}</a><span>{date(post.data.date)}</span></div><h3><a href={url(`posts/${post.id}/`)}>{post.data.title}</a></h3><p>{post.data.description}</p><div class="post-tags">{post.data.tags.map(tag=><a href={url(`tags/${encodeURIComponent(tag)}/`)}># {tag}</a>)}</div></article>)}</div>
+
+{posts.length === 0 && <div class="moments-empty"><h2>这里的故事，正在路上。</h2><p>新的文字发布后，会出现在这里。</p><a href={url("write/")}>写下第一篇</a></div>}

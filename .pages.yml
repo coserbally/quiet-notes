@@ -61,6 +61,7 @@ content:
             - { value: life, label: 人生随笔 }
             - { value: research, label: 科研笔记 }
             - { value: society, label: 社会思考 }
+            - { value: travel, label: 漫步世间 }
       - name: tags
         label: 标签
         type: string
