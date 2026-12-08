@@ -1238,3 +1238,15 @@ dialog::backdrop {
     font-size: 14px;
   }
 }
+
+.article-owner-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 24px;
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.article-owner-actions .danger {
+  color: var(--red);
+}

@@ -46,6 +46,26 @@ const { Content } = await render(post);
       images={post.data.images.filter((src) => !post.body?.includes(src))}
       layout={post.data.layout}
     />
+    <div class="article-owner-actions owner-only" hidden aria-label="文章管理">
+      <button
+        type="button"
+        class="text-button"
+        data-edit={post.id}
+        data-kind="posts"
+        data-i18n="modifyArticle"
+      >
+        修改
+      </button>
+      <button
+        type="button"
+        class="text-button danger"
+        data-trash={post.id}
+        data-kind="posts"
+        data-i18n="deleteArticle"
+      >
+        删除
+      </button>
+    </div>
     <div class="article-end" aria-hidden="true">
       ✳
     </div>
