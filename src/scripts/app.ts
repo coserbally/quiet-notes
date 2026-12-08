@@ -321,16 +321,31 @@ function translate() {
         },
       ).format(value);
   });
+  updateThemeLabel();
   renderSearch();
 }
 $('#language').onclick = () => {
   language = language === 'en' ? 'zh' : 'en';
   translate();
 };
+function updateThemeLabel() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const label =
+    language === 'en'
+      ? dark
+        ? 'Dark mode · switch to light'
+        : 'Light mode · switch to dark'
+      : dark
+        ? '深色模式 · 切换到浅色'
+        : '浅色模式 · 切换到深色';
+  $('#theme').setAttribute('aria-label', label);
+  $('#theme').setAttribute('title', label);
+}
 $('#theme').onclick = () => {
   const theme =
     document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = theme;
+  updateThemeLabel();
   try {
     localStorage.setItem('theme', theme);
   } catch {}

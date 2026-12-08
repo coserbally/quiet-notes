@@ -1569,3 +1569,17 @@ body:not(.home-cover) > .shell > footer {
   letter-spacing: 0.08em;
   color: #fffffff0;
 }
+
+/* The theme icon represents the current appearance. */
+#theme > span {
+  display: inline-flex;
+}
+#theme .theme-moon {
+  display: none;
+}
+html[data-theme='dark'] #theme .theme-sun {
+  display: none;
+}
+html[data-theme='dark'] #theme .theme-moon {
+  display: inline-flex;
+}

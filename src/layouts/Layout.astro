@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import { getImage } from 'astro:assets';
 import landscape from '../assets/home-landscape.png';
-import momentsCover from '../assets/section-moments.jpg';
+import momentsCover from '../assets/section-moments-clear.png';
 import lifeCover from '../assets/section-life.jpg';
 import researchCover from '../assets/section-research.jpg';
 import travelCover from '../assets/section-travel.jpg';
@@ -177,7 +177,12 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
               id="theme"
               aria-label="切换主题 / Switch theme"
             >
-              <Icon name="theme" />
+              <span class="theme-sun">
+                <Icon name="sun" />
+              </span>
+              <span class="theme-moon">
+                <Icon name="theme" />
+              </span>
             </button>
           </div>
         </div>
