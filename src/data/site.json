@@ -2,5 +2,11 @@
   "name": "行间与远方",
   "intro": "",
   "about": "",
-  "todos": []
+  "todos": [
+    {
+      "id": "90c7549c-f96c-4e85-a06f-17aeeb3f1ba9",
+      "title": "全奖博士",
+      "status": "wish"
+    }
+  ]
 }
