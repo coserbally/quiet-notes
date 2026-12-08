@@ -1,0 +1,53 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PostList from '../components/PostList.astro';
+import { posts, moments, url } from '../lib/blog';
+const all = (await posts()).filter((p) => p.data.category === 'travel');
+const notes = await moments();
+const places = [
+  ...new Set(
+    [...all.map((p) => p.data.place), ...notes.map((p) => p.data.place)].filter(
+      Boolean,
+    ),
+  ),
+];
+---
+
+<Layout title="漫步世间">
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">PLACES & PASSAGES</p>
+      <h1 data-i18n="travel">漫步世间</h1>
+      <p data-i18n="travelIntro">走到哪里，就把故事留在哪里。</p>
+    </div>
+    <button
+      class="button owner-only"
+      data-compose="posts"
+      data-category="travel"
+      hidden
+      data-i18n="writeTravel"
+    >
+      写一篇游记
+    </button>
+  </section>
+  {places.length > 0 && (
+    <div class="places-grid">
+      {places.map((place) => (
+        <a
+          href={url(`places/${encodeURIComponent(place)}/`)}
+          class="place-card"
+        >
+          <span class="eyebrow">PLACE</span>
+          <h2>{place}</h2>
+          <p>
+            {all.filter((p) => p.data.place === place).length}
+            <span data-i18n="travelCount"> 篇游记</span> ·{' '}
+            {notes.filter((p) => p.data.place === place).length}
+            <span data-i18n="noteCount"> 条随手记</span>
+          </p>
+        </a>
+      ))}
+    </div>
+  )}
+  <PostList posts={all} />
+</Layout>

@@ -1,9 +1,53 @@
 ---
 import { render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
+import Gallery from '../../components/Gallery.astro';
 import { posts, categories, date, url } from '../../lib/blog';
-export async function getStaticPaths(){return (await posts()).map(post=>({params:{id:post.id},props:{post}}))}
-const {post}=Astro.props;const {Content,headings}=await render(post);
-const minutes=Math.max(1,Math.ceil((post.body?.length || 0)/400));
+export async function getStaticPaths() {
+  return (await posts()).map((post) => ({
+    params: { id: post.id },
+    props: { post },
+  }));
+}
+const { post } = Astro.props;
+const { Content } = await render(post);
 ---
-<Layout title={`${post.data.title} · 留白`} description={post.data.description}><article class="reading"><a class="back-link" href={url(`category/${post.data.category}/`)}>{categories[post.data.category]}</a><div class="article-heading"><h1>{post.data.title}</h1><p>{post.data.description}</p><div class="post-meta"><time datetime={post.data.date.toISOString()}>{date(post.data.date)}</time><span>约 {minutes} 分钟阅读 · 示例文章</span></div></div>{headings.length>0&&<details class="toc"><summary>文章目录</summary><ul>{headings.filter(h=>h.depth<=3).map(h=><li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul></details>}<div class="prose"><Content/></div><div class="post-tags">{post.data.tags.map(t=><a href={url(`tags/${encodeURIComponent(t)}/`)}># {t}</a>)}</div><div class="article-end">写到这里，留一点空白给你。</div><a href={url('archive/')}>返回文章归档</a></article></Layout>
+
+<Layout title={post.data.title} description={post.data.description}>
+  <article class="reading">
+    <a
+      class="eyebrow"
+      href={url(
+        post.data.category === 'travel'
+          ? 'travel/'
+          : `category/${post.data.category}/`,
+      )}
+      data-i18n={post.data.category}
+    >
+      {categories[post.data.category]}
+    </a>
+    <h1>{post.data.title}</h1>
+    <div class="article-meta">
+      <time>{date(post.data.date)}</time>
+      {post.data.place && (
+        <a href={url(`places/${encodeURIComponent(post.data.place)}/`)}>
+          {post.data.place}
+        </a>
+      )}
+      {post.data.travelDate && <span>{post.data.travelDate}</span>}
+    </div>
+    {post.data.description && (
+      <p class="article-description">{post.data.description}</p>
+    )}
+    <div class="prose">
+      <Content />
+    </div>
+    <Gallery
+      images={post.data.images.filter((src) => !post.body?.includes(src))}
+      layout={post.data.layout}
+    />
+    <div class="article-end" aria-hidden="true">
+      ✳
+    </div>
+  </article>
+</Layout>

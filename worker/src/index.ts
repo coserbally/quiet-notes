@@ -1,0 +1,831 @@
+import { z } from 'astro/zod';
+interface KV {
+  get(key: string): Promise<string | null>;
+  put(
+    key: string,
+    value: string,
+    options?: { expirationTtl?: number },
+  ): Promise<void>;
+  delete(key: string): Promise<void>;
+  list(options: { prefix: string }): Promise<{ keys: { name: string }[] }>;
+}
+interface Env {
+  STORAGE: KV;
+  GITHUB_CLIENT_ID: string;
+  GITHUB_CLIENT_SECRET: string;
+  OWNER_ID: string;
+  REPO: string;
+  SITE_URL: string;
+  API_URL: string;
+}
+interface Session {
+  token: string;
+  expires: number;
+}
+const str = (max: number) => z.string().max(max);
+const path = z.string().regex(/^\/uploads\/[a-zA-Z0-9._-]+$/);
+const recordSchema = z.object({
+  body: str(50000).default(''),
+  title: str(160).default(''),
+  description: str(300).default(''),
+  date: z.string().datetime({ offset: true }),
+  category: z.enum(['life', 'research', 'travel']).default('life'),
+  place: str(100).default(''),
+  travelDate: str(100).default(''),
+  tags: z.array(str(60)).max(30).default([]),
+  layout: z.enum(['auto', 'four', 'feature']).default('auto'),
+  aspect: z
+    .enum(['original', 'square', 'landscape', 'portrait'])
+    .default('square'),
+  images: z.array(path.nullable()).max(9).default([]),
+});
+const siteSchema = z.object({
+  name: str(40).min(1),
+  intro: str(1000),
+  about: str(10000),
+  todos: z
+    .array(
+      z.object({
+        id: str(100).min(1),
+        title: str(160).min(1),
+        status: z.enum(['wish', 'doing', 'done']),
+        description: str(2000).optional(),
+        completedAt: str(30).optional(),
+        link: z
+          .string()
+          .max(1000)
+          .refine(
+            (s) => !s || /^https?:\/\//.test(s),
+            'Only HTTP links are allowed',
+          )
+          .optional(),
+      }),
+    )
+    .max(25),
+});
+const uploadSchema = z.object({
+  index: z.number().int().min(0).max(8),
+  mime: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
+  data: z.string().max(12 * 1024 * 1024),
+});
+const payloadSchema = z.object({
+  kind: z.enum(['moments', 'posts']),
+  id: str(200).default(''),
+  expectedSha: z
+    .string()
+    .regex(/^([a-f0-9]{40})?$/)
+    .default(''),
+  record: recordSchema,
+  uploads: z.array(uploadSchema).max(9).default([]),
+});
+type RecordData = z.infer<typeof recordSchema>;
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+const random = () =>
+  crypto.randomUUID().replaceAll('-', '') +
+  crypto.randomUUID().replaceAll('-', '');
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+    },
+  });
+const decode = (s: string) =>
+  new TextDecoder().decode(
+    Uint8Array.from(atob(s.replace(/\s/g, '')), (c) => c.charCodeAt(0)),
+  );
+function key(kind: string, id: string) {
+  if (
+    !['posts', 'moments'].includes(kind) ||
+    !id ||
+    id.includes('..') ||
+    id.includes('/') ||
+    id.includes('\\')
+  )
+    throw new HttpError(400, 'Invalid content ID');
+  return `src/content/${kind}/${id}.md`;
+}
+async function github(
+  env: Env,
+  token: string,
+  route: string,
+  method = 'GET',
+  body?: unknown,
+): Promise<any> {
+  const r = await fetch(`https://api.github.com${route}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'Between-Lines-Journal',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 404) return null;
+  if (!r.ok)
+    throw new HttpError(
+      r.status === 409 || r.status === 422 ? 409 : r.status === 401 ? 401 : 502,
+      r.status === 409 || r.status === 422
+        ? 'Content changed on another device. Reopen it before editing.'
+        : `GitHub request failed (${r.status}). Check app installation and permissions.`,
+    );
+  return r.status === 204 ? {} : r.json();
+}
+const repoPath = (env: Env) => `/repos/${env.REPO}`;
+async function getFile(env: Env, token: string, path: string) {
+  return github(
+    env,
+    token,
+    `${repoPath(env)}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=main`,
+  );
+}
+async function commit(
+  env: Env,
+  session: Session,
+  files: { path: string; content?: string; sha?: string | null }[],
+  message: string,
+) {
+  const ref = await github(
+    env,
+    session.token,
+    `${repoPath(env)}/git/ref/heads/main`,
+  );
+  if (!ref)
+    throw new HttpError(409, 'The repository main branch does not exist.');
+  const parent = await github(
+    env,
+    session.token,
+    `${repoPath(env)}/git/commits/${ref.object.sha}`,
+  );
+  const tree = await github(
+    env,
+    session.token,
+    `${repoPath(env)}/git/trees`,
+    'POST',
+    {
+      base_tree: parent.tree.sha,
+      tree: files.map((f) => ({
+        path: f.path,
+        mode: '100644',
+        type: 'blob',
+        ...(f.content !== undefined ? { content: f.content } : { sha: f.sha }),
+      })),
+    },
+  );
+  const created = await github(
+    env,
+    session.token,
+    `${repoPath(env)}/git/commits`,
+    'POST',
+    {
+      message,
+      tree: tree.sha,
+      parents: [ref.object.sha],
+      author: {
+        name: '行间与远方',
+        email: '267226459+coserbally@users.noreply.github.com',
+      },
+    },
+  );
+  await github(
+    env,
+    session.token,
+    `${repoPath(env)}/git/refs/heads/main`,
+    'PATCH',
+    { sha: created.sha, force: false },
+  );
+  return created.sha as string;
+}
+async function newJob(env: Env, sha: string, url: string) {
+  const id = random();
+  await env.STORAGE.put(
+    `job:${id}`,
+    JSON.stringify({ sha, url, created: Date.now() }),
+    { expirationTtl: 86400 },
+  );
+  return { job: id };
+}
+function fm(data: Record<string, unknown>, body: string) {
+  return `---\n${Object.entries(data)
+    .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+    .join('\n')}\n---\n\n${body}\n`;
+}
+// Read only fields we write, while supporting existing YAML dates and simple arrays.
+async function parseMarkdown(content: string) {
+  const { default: YAML } = await import('yaml');
+  const match = content.match(
+    /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?([\s\S]*)$/,
+  );
+  if (!match) throw new HttpError(422, 'Invalid Markdown front matter');
+  const meta = YAML.parse(match[1]);
+  return {
+    ...meta,
+    body: match[2].replace(/^\n/, '').replace(/\n$/, ''),
+    date: new Date(meta.date).toISOString(),
+    images: meta.images || [],
+    tags: meta.tags || [],
+  };
+}
+async function requireSession(request: Request, env: Env) {
+  const bearer = request.headers
+    .get('Authorization')
+    ?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+  if (!bearer) throw new HttpError(401, 'Please sign in with GitHub.');
+  const value = await env.STORAGE.get(`session:${bearer}`);
+  if (!value)
+    throw new HttpError(401, 'Your session expired. Please sign in again.');
+  const session = JSON.parse(value) as Session;
+  if (session.expires < Date.now())
+    throw new HttpError(401, 'Your session expired. Please sign in again.');
+  return { session, bearer };
+}
+function validateImage(upload: z.infer<typeof uploadSchema>) {
+  let bytes: string;
+  try {
+    bytes = atob(upload.data);
+  } catch {
+    throw new HttpError(400, 'Invalid image encoding');
+  }
+  if (bytes.length > 8 * 1024 * 1024)
+    throw new HttpError(413, 'Each image must be under 8 MB');
+  const isPng = bytes.startsWith('\x89PNG\r\n\x1a\n'),
+    isJpg = bytes.startsWith('\xff\xd8\xff'),
+    isGif = bytes.startsWith('GIF87a') || bytes.startsWith('GIF89a'),
+    isWebp = bytes.startsWith('RIFF') && bytes.slice(8, 12) === 'WEBP';
+  if (!(
+    (upload.mime === 'image/png' && isPng) ||
+    (upload.mime === 'image/jpeg' && isJpg) ||
+    (upload.mime === 'image/gif' && isGif) ||
+    (upload.mime === 'image/webp' && isWebp)
+  ))
+    throw new HttpError(400, 'Image type does not match its contents');
+}
+async function bodyJson(request: Request) {
+  if (Number(request.headers.get('Content-Length')) > 20 * 1024 * 1024)
+    throw new HttpError(413, 'Upload too large');
+  const text = await request.text();
+  if (text.length > 20 * 1024 * 1024)
+    throw new HttpError(413, 'Upload too large');
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new HttpError(400, 'Invalid JSON');
+  }
+}
+async function checkExpected(file: any, expected: string) {
+  if ((file?.sha || '') !== expected)
+    throw new HttpError(
+      409,
+      'Content changed on another device. Reopen it before editing.',
+    );
+}
+async function routes(request: Request, env: Env) {
+  const privateConfig = await env.STORAGE.get('config:github');
+  if (privateConfig) {
+    const config = JSON.parse(privateConfig);
+    env = {
+      ...env,
+      GITHUB_CLIENT_ID: config.clientId,
+      GITHUB_CLIENT_SECRET: config.clientSecret,
+    };
+  }
+  const u = new URL(request.url);
+  const route = u.pathname;
+  if (route === '/setup') {
+    if (privateConfig)
+      return new Response(
+        'GitHub App is already configured. Return to the journal and sign in.',
+        { headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
+      );
+    const state = random();
+    await env.STORAGE.put(`setup:${state}`, 'pending', { expirationTtl: 600 });
+    const manifest = {
+      name: 'Between Lines Journal - coserbally',
+      url: env.SITE_URL,
+      redirect_url: `${env.API_URL}/setup/callback`,
+      callback_urls: [`${env.API_URL}/auth/callback`],
+      public: false,
+      hook_attributes: { active: false, url: `${env.API_URL}/unused-webhook` },
+      default_permissions: {
+        contents: 'write',
+        actions: 'read',
+        metadata: 'read',
+      },
+      default_events: [],
+    };
+    const value = JSON.stringify(manifest)
+      .replaceAll('&', '&amp;')
+      .replaceAll('"', '&quot;')
+      .replaceAll('<', '&lt;');
+    return new Response(
+      `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>连接 GitHub · 行间与远方</title><style>body{font:16px/1.9 system-ui;max-width:620px;margin:12vh auto;padding:25px;color:#28382f;background:#f8f7f3}h1{font:32px serif}button,a{display:inline-block;background:#365b48;color:#fff;padding:12px 25px;border:0;border-radius:4px;font:inherit}small{color:#74796f}</style><h1>为你的博客连接 GitHub</h1><p>创建由你拥有的私人 GitHub App。安装时仅选择 quiet-notes 仓库。</p><p>权限：读写博客文件、读取自动部署状态。不需要访问邮箱、其他仓库或账号设置。</p><form action="https://github.com/settings/apps/new?state=${state}" method="post"><input type="hidden" name="manifest" value="${value}"><button>前往 GitHub 检查并创建</button></form><p><small>密钥仅保存在 Cloudflare 私有存储，不返回到浏览器或公开源码。</small></p></html>`,
+      {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy':
+            "default-src 'none'; style-src 'unsafe-inline'; form-action https://github.com; base-uri 'none'; frame-ancestors 'none'",
+        },
+      },
+    );
+  }
+  if (route === '/setup/callback') {
+    if (privateConfig)
+      throw new HttpError(409, 'GitHub App is already configured.');
+    const state = u.searchParams.get('state') || '';
+    const code = u.searchParams.get('code') || '';
+    if (
+      !/^[a-f0-9]{64}$/.test(state) ||
+      !(await env.STORAGE.get(`setup:${state}`)) ||
+      !code
+    )
+      throw new HttpError(400, 'Setup expired. Start again.');
+    await env.STORAGE.delete(`setup:${state}`);
+    const response = await fetch(
+      `https://api.github.com/app-manifests/${encodeURIComponent(code)}/conversions`,
+      {
+        method: 'POST',
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'Between-Lines-Journal',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      },
+    );
+    if (!response.ok)
+      throw new HttpError(400, 'Could not register the GitHub App.');
+    const app = (await response.json()) as {
+      owner: { id: number };
+      client_id: string;
+      client_secret: string;
+      slug: string;
+    };
+    if (String(app.owner?.id) !== env.OWNER_ID)
+      throw new HttpError(
+        403,
+        'Only the journal owner can configure this app.',
+      );
+    if (
+      !app.client_id ||
+      !app.client_secret ||
+      !/^[a-zA-Z0-9-]+$/.test(app.slug)
+    )
+      throw new HttpError(400, 'Invalid app response.');
+    await env.STORAGE.put(
+      'config:github',
+      JSON.stringify({
+        clientId: app.client_id,
+        clientSecret: app.client_secret,
+        slug: app.slug,
+      }),
+    );
+    return Response.redirect(
+      `https://github.com/apps/${app.slug}/installations/new`,
+      302,
+    );
+  }
+  if (route === '/health')
+    return json({
+      ok: true,
+      configured: !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+      owner: !!env.OWNER_ID,
+    });
+  if (route === '/auth/start') {
+    if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET)
+      throw new HttpError(503, 'GitHub App is not configured yet.');
+    const redirect = u.searchParams.get('redirect') || '';
+    const nonce = u.searchParams.get('nonce') || '';
+    if (
+      redirect !== `${env.SITE_URL.replace(/\/$/, '')}/auth/callback/` ||
+      !/^[-a-f0-9]{36}$/.test(nonce)
+    )
+      throw new HttpError(400, 'Invalid login return URL');
+    const state = random();
+    await env.STORAGE.put(
+      `oauth:${state}`,
+      JSON.stringify({ redirect, nonce }),
+      { expirationTtl: 600 },
+    );
+    const auth = new URL('https://github.com/login/oauth/authorize');
+    auth.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
+    auth.searchParams.set('redirect_uri', `${env.API_URL}/auth/callback`);
+    auth.searchParams.set('state', state);
+    auth.searchParams.set('repository_id', '1488728500');
+    return Response.redirect(auth.href, 302);
+  }
+  if (route === '/auth/callback') {
+    const state = u.searchParams.get('state') || '';
+    if (!/^[a-f0-9]{64}$/.test(state))
+      throw new HttpError(400, 'Invalid login state');
+    const stored = await env.STORAGE.get(`oauth:${state}`);
+    if (!stored) throw new HttpError(400, 'Login expired. Please start again.');
+    await env.STORAGE.delete(`oauth:${state}`);
+    const flow = JSON.parse(stored);
+    const code = u.searchParams.get('code');
+    if (!code) throw new HttpError(400, 'GitHub sign-in was cancelled.');
+    const response = await fetch(
+      'https://github.com/login/oauth/access_token',
+      {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          client_id: env.GITHUB_CLIENT_ID,
+          client_secret: env.GITHUB_CLIENT_SECRET,
+          code,
+          redirect_uri: `${env.API_URL}/auth/callback`,
+        }),
+      },
+    );
+    const auth = (await response.json()) as {
+      access_token?: string;
+      expires_in?: number;
+    };
+    if (!auth.access_token) throw new HttpError(401, 'GitHub sign-in failed.');
+    const user = await github(env, auth.access_token, '/user');
+    if (String(user?.id) !== env.OWNER_ID)
+      throw new HttpError(
+        403,
+        'This journal can only be managed by its owner.',
+      );
+    const repo = await github(env, auth.access_token, repoPath(env));
+    if (!repo?.permissions?.push)
+      throw new HttpError(
+        403,
+        'Install the GitHub App on the journal repository first.',
+      );
+    const session = random();
+    const expiresIn = Math.min(auth.expires_in || 28800, 28800);
+    await env.STORAGE.put(
+      `session:${session}`,
+      JSON.stringify({
+        token: auth.access_token,
+        expires: Date.now() + expiresIn * 1000,
+      }),
+      { expirationTtl: expiresIn },
+    );
+    return Response.redirect(
+      `${flow.redirect}#session=${session}&nonce=${flow.nonce}`,
+      302,
+    );
+  }
+  const { session, bearer } = await requireSession(request, env);
+  if (route === '/session') return json({ owner: true });
+  if (route === '/logout' && request.method === 'POST') {
+    await env.STORAGE.delete(`session:${bearer}`);
+    return json({ ok: true });
+  }
+  if (route === '/site') {
+    const file = await getFile(env, session.token, 'src/data/site.json');
+    if (!file) throw new HttpError(404, 'Site configuration not found');
+    if (request.method === 'GET')
+      return json({ record: JSON.parse(decode(file.content)), sha: file.sha });
+    if (request.method === 'POST') {
+      const input = await bodyJson(request);
+      await checkExpected(file, input.expectedSha);
+      const data = siteSchema.parse(input.record);
+      const sha = await commit(
+        env,
+        session,
+        [
+          {
+            path: 'src/data/site.json',
+            content: JSON.stringify(data, null, 2) + '\n',
+          },
+        ],
+        'Update journal settings',
+      );
+      return json(await newJob(env, sha, env.SITE_URL));
+    }
+  }
+  if (route === '/content' && request.method === 'GET') {
+    const kind = u.searchParams.get('kind'),
+      id = u.searchParams.get('id');
+    if (kind && id) {
+      const file = await getFile(env, session.token, key(kind, id));
+      if (!file) throw new HttpError(404, 'Record not found');
+      return json({
+        record: await parseMarkdown(decode(file.content)),
+        sha: file.sha,
+      });
+    }
+    const items = await github(
+      env,
+      session.token,
+      `${repoPath(env)}/contents/src/content/posts?ref=main`,
+    );
+    return json({
+      items: (Array.isArray(items) ? items : [])
+        .filter((f: any) => f.name.endsWith('.md'))
+        .map((f: any) => ({
+          id: f.name.slice(0, -3),
+          title: f.name.slice(0, -3),
+        })),
+    });
+  }
+  if (route === '/content' && request.method === 'POST') {
+    const input = payloadSchema.parse(await bodyJson(request));
+    const { record, uploads, kind } = input;
+    const id =
+      input.id ||
+      `${new Date().toISOString().slice(0, 10)}-${crypto.randomUUID().slice(0, 12)}`;
+    const target = key(kind, id);
+    const old = await getFile(env, session.token, target);
+    await checkExpected(old, input.expectedSha);
+    if (!record.body.trim() && !record.images.length)
+      throw new HttpError(400, 'Write something or add a photo.');
+    if (kind === 'posts' && (!record.title.trim() || !record.body.trim()))
+      throw new HttpError(400, 'An article needs a title and body.');
+    if (
+      (record.layout === 'four' && record.images.length !== 4) ||
+      (record.layout === 'feature' && record.images.length !== 3)
+    )
+      throw new HttpError(400, 'Photo count does not match selected layout.');
+    const files: { path: string; content?: string; sha?: string | null }[] = [];
+    const seen = new Set<number>();
+    for (const upload of uploads) {
+      if (
+        seen.has(upload.index) ||
+        upload.index >= record.images.length ||
+        record.images[upload.index] !== null
+      )
+        throw new HttpError(400, 'Invalid upload index');
+      seen.add(upload.index);
+      validateImage(upload);
+      const ext = {
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp',
+        'image/gif': 'gif',
+      }[upload.mime];
+      const path = `/uploads/${crypto.randomUUID()}.${ext}`;
+      const blob = await github(
+        env,
+        session.token,
+        `${repoPath(env)}/git/blobs`,
+        'POST',
+        { content: upload.data, encoding: 'base64' },
+      );
+      files.push({ path: `public${path}`, sha: blob.sha });
+      record.images[upload.index] = path;
+    }
+    if (record.images.some((i) => i === null))
+      throw new HttpError(400, 'Missing photo upload');
+    const meta =
+      kind === 'moments'
+        ? {
+            date: record.date,
+            published: true,
+            images: record.images,
+            layout: record.layout,
+            aspect: record.aspect,
+            place: record.place,
+          }
+        : {
+            title: record.title,
+            description:
+              record.description ||
+              record.body.replace(/[#*`\[\]]/g, '').slice(0, 120),
+            date: record.date,
+            category: record.category,
+            draft: false,
+            tags: record.tags,
+            place: record.place,
+            travelDate: record.travelDate,
+            images: record.images,
+            layout: record.layout,
+          };
+    const body = record.body.replace(/upload:(\d+)/g, (_, index) => {
+      const image = record.images[Number(index)];
+      if (!image)
+        throw new HttpError(
+          400,
+          'An inline photo was removed. Update its gallery before publishing.',
+        );
+      return image;
+    });
+    files.push({ path: target, content: fm(meta, body) });
+    const sha = await commit(
+      env,
+      session,
+      files,
+      `${old ? 'Update' : 'Publish'} ${kind === 'moments' ? 'moment' : 'article'}`,
+    );
+    return json(
+      await newJob(
+        env,
+        sha,
+        `${env.SITE_URL.replace(/\/$/, '')}/${kind === 'moments' ? `moments/#${id}` : `posts/${encodeURIComponent(id)}/`}`,
+      ),
+    );
+  }
+  if (route === '/drafts' && request.method === 'POST') {
+    const raw = await bodyJson(request);
+    const input = payloadSchema.parse(raw);
+    const id = /^[a-f0-9-]{36}$/.test(raw.draftId)
+      ? raw.draftId
+      : crypto.randomUUID();
+    const { id: original, ...rest } = input;
+    const photos = input.record.images.map((path, index) => {
+      const upload = input.uploads.find((x) => x.index === index);
+      if (upload) {
+        validateImage(upload);
+        return { data: upload.data, mime: upload.mime };
+      }
+      return { path };
+    });
+    await env.STORAGE.put(
+      `draft:${id}`,
+      JSON.stringify({
+        ...rest,
+        idOriginal: original,
+        photos,
+        updated: Date.now(),
+      }),
+    );
+    return json({ id });
+  }
+  if (route === '/drafts' && request.method === 'GET') {
+    const list = await env.STORAGE.list({ prefix: 'draft:' });
+    const items = [];
+    for (const k of list.keys) {
+      const raw = await env.STORAGE.get(k.name);
+      if (raw) {
+        const d = JSON.parse(raw);
+        items.push({
+          id: k.name.slice(6),
+          title:
+            d.record.title || d.record.body.slice(0, 50) || 'Untitled draft',
+          updated: d.updated,
+        });
+      }
+    }
+    return json({ items });
+  }
+  if (route.startsWith('/drafts/')) {
+    const id = route.slice(8);
+    if (!/^[a-f0-9-]{36}$/.test(id)) throw new HttpError(400, 'Invalid draft');
+    if (request.method === 'DELETE') {
+      await env.STORAGE.delete(`draft:${id}`);
+      return json({ ok: true });
+    }
+    const draft = await env.STORAGE.get(`draft:${id}`);
+    if (!draft) throw new HttpError(404, 'Draft not found');
+    return json(JSON.parse(draft));
+  }
+  if (route === '/trash' && request.method === 'POST') {
+    const input = await bodyJson(request);
+    const target = key(input.kind, input.id);
+    const file = await getFile(env, session.token, target);
+    if (!file) throw new HttpError(404, 'Record not found');
+    await checkExpected(file, input.expectedSha);
+    const id = crypto.randomUUID();
+    await env.STORAGE.put(
+      `trash:${id}`,
+      JSON.stringify({
+        path: target,
+        content: decode(file.content),
+        title: input.id,
+        date: Date.now(),
+      }),
+    );
+    const sha = await commit(
+      env,
+      session,
+      [{ path: target, sha: null }],
+      'Move record to trash',
+    );
+    return json(await newJob(env, sha, env.SITE_URL));
+  }
+  if (route === '/trash' && request.method === 'GET') {
+    const list = await env.STORAGE.list({ prefix: 'trash:' });
+    const items = [];
+    for (const k of list.keys) {
+      const raw = await env.STORAGE.get(k.name);
+      if (raw) {
+        const d = JSON.parse(raw);
+        items.push({ id: k.name.slice(6), title: d.title });
+      }
+    }
+    return json({ items });
+  }
+  if (
+    /^\/trash\/[a-f0-9-]{36}\/restore$/.test(route) &&
+    request.method === 'POST'
+  ) {
+    const id = route.split('/')[2];
+    const raw = await env.STORAGE.get(`trash:${id}`);
+    if (!raw) throw new HttpError(404, 'Record not found');
+    const item = JSON.parse(raw);
+    const exists = await getFile(env, session.token, item.path);
+    if (exists)
+      throw new HttpError(409, 'A record with this name already exists.');
+    const sha = await commit(
+      env,
+      session,
+      [{ path: item.path, content: item.content }],
+      'Restore record from trash',
+    );
+    await env.STORAGE.delete(`trash:${id}`);
+    return json(await newJob(env, sha, env.SITE_URL));
+  }
+  if (route.startsWith('/jobs/') && request.method === 'GET') {
+    const id = route.slice(6);
+    if (!/^[a-f0-9]{64}$/.test(id)) throw new HttpError(400, 'Invalid job');
+    const raw = await env.STORAGE.get(`job:${id}`);
+    if (!raw) throw new HttpError(404, 'Publishing job expired.');
+    const job = JSON.parse(raw);
+    const runs = await github(
+      env,
+      session.token,
+      `${repoPath(env)}/actions/runs?head_sha=${job.sha}&event=push&per_page=10`,
+    );
+    const relevant =
+      runs?.workflow_runs?.filter(
+        (r: any) => r.name === 'Deploy blog to GitHub Pages',
+      ) || [];
+    let status = 'pending';
+    try {
+      const live = await fetch(
+        `${env.SITE_URL.replace(/\/$/, '')}/build.json?t=${Date.now()}`,
+        { headers: { 'Cache-Control': 'no-cache' } },
+      );
+      if (live.ok) {
+        const marker = (await live.json()) as { commit: string };
+        if (marker.commit === job.sha) status = 'success';
+        else if (/^[a-f0-9]{40}$/.test(marker.commit)) {
+          const compare = await github(
+            env,
+            session.token,
+            `${repoPath(env)}/compare/${job.sha}...${marker.commit}`,
+          );
+          if (compare?.status === 'ahead') status = 'success';
+        }
+      }
+    } catch {}
+    if (
+      (status !== 'success' &&
+        relevant.some((r: any) => r.conclusion === 'failure')) ||
+      (status !== 'success' && Date.now() - job.created > 30 * 60 * 1000)
+    )
+      status = 'failure';
+    return json({
+      status,
+      url: job.url,
+      diagnostics: `https://github.com/${env.REPO}/actions`,
+    });
+  }
+  throw new HttpError(404, 'Not found');
+}
+export default {
+  async fetch(request: Request, env: Env) {
+    const origin = request.headers.get('Origin');
+    const allowed = new URL(env.SITE_URL).origin;
+    let response: Response;
+    try {
+      if (origin && origin !== allowed)
+        throw new HttpError(403, 'Origin is not allowed');
+      if (request.method === 'OPTIONS')
+        response = new Response(null, { status: 204 });
+      else response = await routes(request, env);
+    } catch (error) {
+      if (error instanceof z.ZodError)
+        response = json(
+          {
+            error: 'Invalid input',
+            fields: error.issues.map((i) => i.path.join('.')),
+          },
+          400,
+        );
+      else if (error instanceof HttpError)
+        response = json({ error: error.message }, error.status);
+      else
+        response = json(
+          {
+            error:
+              'The writing service could not complete this request. Please try again.',
+          },
+          500,
+        );
+    }
+    const headers = new Headers(response.headers);
+    headers.set('Access-Control-Allow-Origin', allowed);
+    headers.set('Vary', 'Origin');
+    headers.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('Referrer-Policy', 'no-referrer');
+    return new Response(response.body, { status: response.status, headers });
+  },
+};
+export { recordSchema, siteSchema, validateImage, key };

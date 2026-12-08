@@ -1,112 +1,81 @@
-# 留白 · 个人博客
+# 行间与远方
 
-Astro + TypeScript，纯静态 Markdown 博客。默认笔名为「留白」，不包含真实身份或联系方式。
+单人创作的中文博客：Astro + TypeScript，GitHub Pages 托管前台，Cloudflare Worker + KV 提供 GitHub 登录、原位编辑、私有草稿和发布反馈。公开文章与随手记为 Markdown，照片保存在仓库 `public/uploads/`。
 
-## 本地开发
+## 本地运行
 
-需要 Node.js 24（建议 LTS）及 npm。
+使用 Node.js 24 LTS 或更新版本。
 
 ```sh
 npm ci
 npm run dev
 ```
 
-访问终端输出的本地地址。`npm run check` 检查类型，`npm run build` 构建，`npm run preview` 预览构建结果。
-
-## 发布文章
-
-在 `src/content/posts/` 新建英文文件名的 `.md` 文件，文件名即网址的一部分：
-
-```yaml
----
-title: "文章标题"
-description: "文章摘要"
-date: 2026-12-09
-category: life
-tags: [日常, 阅读]
-draft: false
----
-```
-
-正文接在 frontmatter 下方，使用 Markdown。分类支持 `life`（人生随笔）、`research`（科研笔记）、`society`（社会思考）、`travel`（漫步世间）。`draft: true` 不会进入网站或搜索。日期控制排序，不自动定时发布。标签、分类、归档和全文搜索自动更新。
-
-内置 6 篇原创示例。替换为真实文章时可移除文章模板中的「示例文章」说明。关于页在 `src/pages/about.astro`，站名和导航在 `src/layouts/Layout.astro`，样式在 `src/styles/global.css`。
-
-## GitHub Pages 部署
-
-1. 在 GitHub 新建公开仓库，例如 `quiet-notes`，不勾选初始化 README。公开仓库适用于 GitHub Free Pages。公开代码和提交历史都可被看到，请使用笔名与 GitHub 的 noreply 提交邮箱。
-2. 在项目目录执行以下命令，将占位符替换成你的 GitHub 用户名。提交前检查文件是否包含隐私。
+打开终端输出的 localhost 地址。静态页面和公开内容可以直接预览。正式登录只回调到部署的站点，不提供伪造登录或访客写入模式。
 
 ```sh
-git init -b main
-git add .
-git -c user.name="留白" -c user.email="YOUR_GITHUB_NOREPLY_EMAIL" commit -m "Create personal blog"
-git remote add origin https://github.com/YOUR_USERNAME/quiet-notes.git
-git push -u origin main
+npm test
+npm run check
+npm run worker:check
+npm run build
+npm run worker:build
 ```
 
-3. 仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
-4. 在 **Actions** 查看部署。如果首次推送在启用 Pages 前失败，启用后重新运行 workflow。
-5. 成功后的访问地址为 `https://YOUR_USERNAME.github.io/quiet-notes/`。以后推送到 `main` 会自动重新部署。
+`npm test` 使用独立内存存储，验证身份边界、跨站请求、内容路径、图片类型、私人草稿与人生清单约束，不会写入真实账号。
 
-配置自动从 Actions 的 `GITHUB_REPOSITORY` 推导站点和子路径。仓库名若是 `YOUR_USERNAME.github.io`，将自动使用根路径。无需修改页面链接。
+## 网站结构
 
-模拟子路径构建：
+- 左上角：中文 / EN、GitHub 登录 / 创作管理。
+- 右上角：搜索、关于、深浅色切换，均使用面板。
+- 首页：站名、用户填写的介绍、最多 25 件人生愿望。未填写时保持空白，不添加示例。
+- 随手记：左侧年月导航与可拖动滑块（有多个年月后出现），右侧记录；只展示日期、正文、图片和可选地名。
+- 人生随笔、科研笔记：文章列表与独立阅读页。
+- 漫步世间：地名索引与游记，地名下可以关联随手记。
+- 文章不在阅读页直接编辑；通过创作菜单的文章管理修改。
+- 图片：最多 9 张，自动网格、四张等大、一大两小；单张显示比例独立设置，点击查看大图。
+- 内容不自动翻译，界面提供中文与英文。
 
-```sh
-GITHUB_REPOSITORY=example/quiet-notes npm run build
-npm run preview
-```
+## 首次连接 GitHub
 
-此时访问 `/quiet-notes/`。使用自定义域名时，配置 `SITE_URL` 与 `BASE_PATH=/`，并按 GitHub 文档设置域名和 DNS。默认没有启用真实域名或上线。
+写作服务部署后，打开 `https://<worker-host>/setup`。创建由站主本人拥有的私人 GitHub App，并**只安装到 `coserbally/quiet-notes`**。
 
-## 隐私
+要求权限：Contents 读写、Actions 只读、Metadata 只读。无需邮箱、组织或账号管理权限。App 是私有的；服务还会检查 GitHub 数字用户 ID，只允许站主使用。
 
-没有统计脚本、评论服务、外部字体或联系信息。主题偏好仅存储于本地浏览器。不要在文章、图片元数据或 Git 历史中放入敏感信息。示例内容不是站主的真实经历或成果。
+创建流程通过 GitHub 官方 manifest 完成：GitHub 将一次性 code 返回 Worker，Worker 校验应用所有者，再将 client ID 和 client secret 保存在 Cloudflare KV 的 `config:github`。响应不含密钥，源码和前端也不含密钥。GitHub 自动生成的 App 私钥不用于本实现，也不保存。
 
-## 网页写作与配图随手记
+配置后回到网站，点击左上角 GitHub 登录。授权码只在后端兑换 GitHub token，浏览器收到 8 小时内有效的写作会话。退出时撤销写作会话，原始 GitHub token 不返回前端。
 
-网站 `/write/` 提供写作入口，`/moments/` 是类似朋友圈的图文时间线。使用 Pages CMS（https://app.pagescms.org/）登录 GitHub，只向 `quiet-notes` 授权，然后选择 main 分支。「随手记」支持正文、日期、最多九张图片和展示开关；「文章」支持分类、标签、富文本与正文插图。
+## Cloudflare 配置
 
-配置在 `.pages.yml`。每次保存会将内容和媒体提交到 GitHub，触发现有自动部署；不是即时同步，需等待 Actions 完成。图片进入 `public/uploads/`。随手记位于 `src/content/moments/*.md`，frontmatter 示例：
+Worker 源码：`worker/src/index.ts`。配置：`worker/wrangler.jsonc`。
 
-```yaml
----
-date: '2026-12-09T14:30:00+08:00'
-images: [/uploads/photo.jpg]
-published: true
----
-今天想记住的一句话。
-```
+- `STORAGE`：仅 Worker 可以访问的 KV，保存会话、私有草稿、回收站与发布任务。
+- `OWNER_ID`：GitHub 数字用户 ID。
+- `REPO`：发布仓库 `owner/name`。
+- `SITE_URL`：网站完整 URL，包含 GitHub Pages 子路径。
+- `API_URL`：Worker 自身 URL。
 
-注意：本仓库公开，未展示的记录、文章草稿和图片也能通过 GitHub 查看，并非私人日记。正文插图与随手记配图库的 `/uploads/` 路径会在构建时自动适配部署子路径。不要提交个人隐私、其他人的联系方式或不愿公开的照片。
+部署 Worker 可以通过 Cloudflare API 或 Wrangler。仓库中的账户、namespace ID 和公共 URL 是公开标识，不是凭据。不要将 client secret、App 私钥、GitHub token、`.dev.vars` 或登录会话提交到仓库。
 
-## 博客整体框架
+如使用自己的 GitHub App，也可以通过 Worker secret 提供 `GITHUB_CLIENT_ID` 与 `GITHUB_CLIENT_SECRET`，而不走 manifest。
 
-### 前台导航
+## 内容与发布
 
-- 首页：站点介绍、最近五篇长文章、关于摘要和四个文章分类入口；随手记从独立栏目进入。
-- 随手记 `/moments/`：短文字与最多九张配图的时间线，配图支持查看大图。
-- 人生随笔 `/category/life/`：日常、阅读、成长、自我认识。
-- 科研笔记 `/category/research/`：文献阅读、研究方法、实验记录、问题复盘。
-- 社会思考 `/category/society/`：公共生活、社会观察、观点与讨论。
-- 漫步世间 `/category/travel/`：旅行游记、城市漫游、自然风景、地方人文。
-- 归档 `/archive/`：按年份与日期组织全部已公开展示的长文章。
-- 标签 `/tags/`：跨栏目主题索引。
-- 搜索 `/search/`：匹配长文章标题、摘要、正文、分类与标签；随手记目前不参与此搜索。
-- 关于 `/about/`：写作初衷、栏目介绍与匿名说明。
-- 写点什么 `/write/`：随手记与长文章的网页发布入口，位于网站底部。
+- 公开文章：`src/content/posts/*.md`，分类为 `life`、`research`、`travel`。
+- 公开随手记：`src/content/moments/*.md`，`published: true` 显示。
+- 网站设置和人生清单：`src/data/site.json`。
+- 备用的 Pages CMS：`.pages.yml`。该后台写入公开仓库，不用于私人草稿。
 
-### 发布与内容模型
+每次公开保存将照片与内容放在同一个 Git 提交中，触发 GitHub Actions。页面内弹窗先显示处理中，只有部署成功且线上 `build.json` 指向该提交或后续提交时才显示成功；构建失败时保留内容并提供诊断入口。
 
-Pages CMS 后台有「随手记」「文章」「媒体」三部分。随手记包含日期、正文、配图、展示开关。长文章包含标题、摘要、日期、四选一分类、多个标签、正文和展示状态。配图保存在 `public/uploads/`。
+修改请求携带旧 blob SHA，其他设备更新过内容时拒绝覆盖，要求重新打开。回收站内容保存在私有 KV，可恢复；已公开内容仍可能存在于公开 Git 历史中。
 
-发布游记：后台选择「文章」→ 新建 → 分类选择「漫步世间」→ 填写标题与摘要、插入图片、添加地点或主题标签 → 关闭「暂不展示到网站」→ 保存。短途见闻若只有一句话和几张照片，可直接发随手记。
+私人草稿只进入 KV，可跨设备读取，不提交到 GitHub。草稿当前支持文字与最多九张配图，全部请求需要站主会话。
 
-文章的分类只选一个，标签可选多个。例如一篇《雨天走过老街》放在「漫步世间」，标签可用「城市漫游」「建筑」「散步」。不预设更细的子栏目，通过标签扩展。
+## GitHub Pages
 
-### 更新链路
+`.github/workflows/deploy.yml` 自动检查、构建并部署 `main`。仓库 Settings → Pages → Source 选择 GitHub Actions。
 
-手机或电脑浏览器 → GitHub 登录 Pages CMS → 保存 Markdown / 图片 → GitHub 仓库提交 → GitHub Actions 类型检查与构建 → GitHub Pages 自动更新。
+`astro.config.mjs` 根据 `GITHUB_REPOSITORY` 自动推导 `site` 和 `base`。图片与内部链接支持项目子路径。`PUBLIC_API_URL` 可覆盖前端写作服务地址，默认为此项目已部署的 Worker URL。
 
-长文章发布后自动进入首页近期文章、对应栏目、归档、标签和搜索。随手记发布后进入独立时间线。后台保存后需要等待部署完成，通常不是立即显示。源码仓库公开，未展示内容不等于私密。
+当前保留用户自己的两条随手记和《日本》文章。原建站示例文章已移除；没有代填人生清单或个人介绍。`backup/pre-v5-rebuild` 分支保留重建前的本地版本。

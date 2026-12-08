@@ -1,0 +1,15 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "between-lines-writing",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": true,
+  "vars": {
+    "OWNER_ID": "267226459",
+    "REPO": "coserbally/quiet-notes",
+    "SITE_URL": "https://coserbally.github.io/quiet-notes",
+    "API_URL": "https://blog-api.1705021.xyz",
+    "GITHUB_CLIENT_ID": ""
+  },
+  "kv_namespaces": [{ "binding": "STORAGE", "id": "b60a691148e54d738790f3f7baaf42f8" }]
+}

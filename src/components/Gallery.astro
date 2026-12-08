@@ -1,0 +1,35 @@
+---
+import { url } from '../lib/blog';
+interface Props {
+  images: string[];
+  layout?: string;
+  aspect?: string;
+}
+const { images, layout = 'auto', aspect = 'square' } = Astro.props;
+---
+
+{images.length > 0 && (
+  <div
+    class:list={[
+      'gallery',
+      `gallery-${layout}`,
+      `aspect-${aspect}`,
+      { 'gallery-single': images.length === 1 },
+    ]}
+  >
+    {images.map((src, i) => (
+      <a
+        href={url(src.replace(/^\//, ''))}
+        data-photo
+        aria-label={`查看图片 ${i + 1}`}
+      >
+        <img
+          src={url(src.replace(/^\//, ''))}
+          alt={`配图 ${i + 1}`}
+          loading="lazy"
+          decoding="async"
+        />
+      </a>
+    ))}
+  </div>
+)}

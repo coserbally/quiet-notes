@@ -2,9 +2,41 @@
 import Layout from '../../layouts/Layout.astro';
 import PostList from '../../components/PostList.astro';
 import { categories, posts } from '../../lib/blog';
-export function getStaticPaths(){return Object.entries(categories).map(([category,title])=>({params:{category},props:{title,category}}))}
-const {title,category}=Astro.props;
-const all=(await posts()).filter(p=>p.data.category===category);
-const descriptions: Record<string,string>={life:'在日常的褶皱里，拾起值得记住的片刻。',research:'记录问题、方法与尝试，让思考有迹可循。',society:'从身边出发，理解更广阔的世界。',travel:'走过城市与山野，记下沿途的风景、人物和心绪。'};
+export function getStaticPaths() {
+  return Object.entries(categories)
+    .filter(([key]) => key !== 'travel')
+    .map(([category, title]) => ({
+      params: { category },
+      props: { category, title },
+    }));
+}
+const { category, title } = Astro.props;
 ---
-<Layout title={`${title} · 留白`}><section class="page-heading"><div class="eyebrow">COLLECTION</div><h1>{title}</h1><p>{descriptions[category]}</p></section><PostList posts={all}/></Layout>
+
+<Layout title={title}>
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">
+        {category === 'life' ? 'ON LIVING' : 'IN THE MAKING'}
+      </p>
+      <h1 data-i18n={category}>{title}</h1>
+      <p data-i18n={`${category}Intro`}>
+        {category === 'life'
+          ? '把生活读慢一点，把自己看清一点。'
+          : '记录问题、方法和每一次尝试。'}
+      </p>
+    </div>
+    <button
+      class="button owner-only"
+      data-compose="posts"
+      data-category={category}
+      hidden
+      data-i18n="writeArticle"
+    >
+      写一篇文章
+    </button>
+  </section>
+  <PostList
+    posts={(await posts()).filter((p) => p.data.category === category)}
+  />
+</Layout>

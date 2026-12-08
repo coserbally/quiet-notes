@@ -3,3 +3,7 @@ dist/
 .astro/
 .env*
 .DS_Store
+dist-worker/
+.wrangler/
+worker/.wrangler/
+worker/.dev.vars

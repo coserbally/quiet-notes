@@ -1,12 +1,37 @@
 import { defineCollection } from 'astro:content';
 import { z } from 'astro/zod';
 import { glob } from 'astro/loaders';
-const posts = defineCollection({ loader: glob({ pattern: '**/*.md', base: './src/content/posts' }), schema: z.object({ title: z.string(), description: z.string(), date: z.coerce.date(), category: z.enum(['life','research','society','travel']), tags: z.array(z.string()), draft: z.boolean().default(false) }) });
+const layout = z.enum(['auto', 'four', 'feature']).default('auto');
+const images = z.preprocess(
+  (v) => v ?? [],
+  z.array(z.string().regex(/^\/uploads\//)).max(9),
+);
+const posts = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/posts' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string().default(''),
+    date: z.coerce.date(),
+    category: z.enum(['life', 'research', 'travel']),
+    tags: z.preprocess((v) => v ?? [], z.array(z.string())),
+    draft: z.boolean().default(false),
+    place: z.string().default(''),
+    travelDate: z.string().default(''),
+    cover: z.string().default(''),
+    images,
+    layout,
+  }),
+});
 const moments = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/moments' }),
   schema: z.object({
     date: z.coerce.date(),
-    images: z.array(z.string().regex(/^\/uploads\//)).max(9).default([]),
+    images,
+    layout,
+    aspect: z
+      .enum(['original', 'square', 'landscape', 'portrait'])
+      .default('square'),
+    place: z.string().default(''),
     published: z.boolean().default(false),
   }),
 });

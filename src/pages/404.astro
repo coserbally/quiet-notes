@@ -2,4 +2,13 @@
 import Layout from '../layouts/Layout.astro';
 import { url } from '../lib/blog';
 ---
-<Layout title="没有找到页面 · 留白"><section class="page-heading"><div class="eyebrow">404</div><h1>这里还是一片空白。</h1><p>这篇文字可能已经搬家，去别处看看吧。</p><a href={url()}>回到首页</a></section></Layout>
+
+<Layout title="404">
+  <section class="empty">
+    <p class="eyebrow">404</p>
+    <h1 data-i18n="notFound">这一页，还没有故事。</h1>
+    <a class="text-button" href={url()} data-i18n="backHome">
+      回到首页
+    </a>
+  </section>
+</Layout>

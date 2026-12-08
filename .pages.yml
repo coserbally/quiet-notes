@@ -7,7 +7,7 @@ content:
     type: collection
     path: src/content/moments
     format: yaml-frontmatter
-    filename: "{year}-{month}-{day}-{hour}{minute}{second}.md"
+    filename: '{year}-{month}-{day}-{hour}{minute}{second}.md'
     fields:
       - name: date
         label: 记录时间（北京时间）
@@ -28,6 +28,24 @@ content:
           unique: true
           extensions: [jpg, jpeg, png, webp, gif]
           maxsize: 8MB
+      - name: place
+        label: 地名（可选）
+        type: string
+      - name: layout
+        label: 配图布局
+        type: select
+        default: auto
+        options:
+          values:
+            - { value: auto, label: 自动网格 }
+            - { value: four, label: 四张等大（4 张） }
+            - { value: feature, label: 一大两小（3 张） }
+      - name: aspect
+        label: 图片比例
+        type: select
+        default: square
+        options:
+          values: [square, landscape, portrait, original]
       - name: published
         label: 展示到网站
         description: 关闭仅代表不在网站展示，文字和图片仍会保存在公开仓库。
@@ -46,7 +64,6 @@ content:
       - name: description
         label: 摘要
         type: text
-        required: true
       - name: date
         label: 日期
         type: date
@@ -60,8 +77,13 @@ content:
           values:
             - { value: life, label: 人生随笔 }
             - { value: research, label: 科研笔记 }
-            - { value: society, label: 社会思考 }
             - { value: travel, label: 漫步世间 }
+      - name: place
+        label: 地名（可选）
+        type: string
+      - name: travelDate
+        label: 旅行日期（可选）
+        type: string
       - name: tags
         label: 标签
         type: string

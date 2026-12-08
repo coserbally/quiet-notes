@@ -1,14 +1,504 @@
 ---
 import '../styles/global.css';
-import { url, categories } from '../lib/blog';
-interface Props { title?: string; description?: string }
-const { title = '留白 · 在文字里，与世界相逢', description = '记录生活的细节、研究的过程，以及对世界的思考。' } = Astro.props;
+import Icon from '../components/Icon.astro';
+import { url, posts, moments } from '../lib/blog';
+import site from '../data/site.json';
+interface Props {
+  title?: string;
+  description?: string;
+}
+const {
+  title = site.name,
+  description = site.intro || '记录当下，走向远方。',
+} = Astro.props;
 const path = Astro.url.pathname;
+const allPosts = await posts();
+const allMoments = await moments();
+const searchable = [
+  ...allPosts.map((p) => ({
+    id: p.id,
+    type: 'posts',
+    title: p.data.title,
+    text: [p.data.description, p.body, p.data.place, ...p.data.tags].join(' '),
+    href: url(`posts/${p.id}/`),
+  })),
+  ...allMoments.map((p) => ({
+    id: p.id,
+    type: 'moments',
+    title: p.body?.slice(0, 65) || p.data.place || '随手记',
+    text: [p.body, p.data.place].join(' '),
+    href: url(`moments/#${p.id}`),
+  })),
+];
+const payload = {
+  site,
+  entries: [
+    ...allPosts.map((p) => ({
+      id: p.id,
+      kind: 'posts',
+      ...p.data,
+      date: p.data.date.toISOString(),
+      body: p.body || '',
+    })),
+    ...allMoments.map((p) => ({
+      id: p.id,
+      kind: 'moments',
+      ...p.data,
+      date: p.data.date.toISOString(),
+      body: p.body || '',
+    })),
+  ],
+  searchable,
+};
+const json = JSON.stringify(payload).replace(/</g, '\u003c');
 ---
-<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="description" content={description}/><meta name="color-scheme" content="light dark"/><title>{title}</title><link rel="icon" href={url('favicon.svg')} type="image/svg+xml"/>
-<script is:inline>try{const t=localStorage.getItem('theme');document.documentElement.dataset.theme=t || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}</script>
-</head><body><a class="skip" href="#main">跳至正文</a><div class="shell"><header><a class="brand" href={url()}><span class="seal">白</span>留白<span class="brand-sub">一隅文字，自在生长</span></a><div class="header-tools"><a href={url('search/')} aria-label="搜索文章">⌕</a><button id="theme" aria-label="切换深浅色模式" title="切换深浅色模式">◐</button></div></header>
-<nav aria-label="主导航">{[['','首页'],['moments/','随手记'], ...Object.entries(categories).map(([k,v])=>[`category/${k}/`,v]),['archive/','归档'],['tags/','标签'],['about/','关于']].map(([href,label])=><a href={url(href)} aria-current={path === url(href) ? 'page' : undefined}>{label}</a>)}</nav>
-<main id="main"><slot/></main><footer><div><span class="footer-title">留白</span><span>把日子写成文字，把思考留给时间。</span></div><div><a href={url('write/')}>写点什么</a> <span class="footer-dot">·</span> © {new Date().getFullYear()} 留白 <span class="footer-dot">·</span> Built with Astro</div></footer></div>
-<script>const button=document.querySelector<HTMLButtonElement>('#theme');button?.addEventListener('click',()=>{const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=theme;button.setAttribute('aria-label',theme==='dark'?'切换至浅色模式':'切换至深色模式');try{localStorage.setItem('theme',theme)}catch{}});</script>
-</body></html>
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="light dark" />
+    <title>{title===site.name?`${site.name} · 记录当下，走向远方`:`${title} · ${site.name}`}</title>
+    <link rel="icon" href={url('favicon.svg')} />
+    <script is:inline>
+      try {
+        const t = localStorage.getItem('theme');
+        document.documentElement.dataset.theme =
+          t ||
+          (matchMedia('(prefers-color-scheme:dark)').matches
+            ? 'dark'
+            : 'light');
+        const l =
+          localStorage.getItem('language') ||
+          (navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.lang = l === 'en' ? 'en' : 'zh-CN';
+        document.documentElement.dataset.lang = l;
+      } catch {}
+    </script>
+  </head>
+  <body
+    data-api={import.meta.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz'}
+    data-base={import.meta.env.BASE_URL}
+  >
+    <a class="skip" href="#main" data-i18n="skip">
+      跳至正文
+    </a>
+    <div class="shell">
+      <header class="site-header">
+        <div class="toolbar">
+          <div class="tools-left">
+            <button
+              id="language"
+              class="language"
+              aria-label="切换语言 / Change language"
+            >
+              中 <span>/</span> EN
+            </button>
+            <span class="tool-divider"></span>
+            <button id="auth" class="login">
+              <Icon name="github" />
+              <span data-i18n="login">GitHub 登录</span>
+            </button>
+          </div>
+          <div class="tools-right">
+            <button
+              class="icon-button"
+              data-open="search"
+              aria-label="搜索 / Search"
+            >
+              <Icon name="search" />
+            </button>
+            <button
+              class="icon-button"
+              data-open="about"
+              aria-label="关于 / About"
+            >
+              <Icon name="about" />
+            </button>
+            <button
+              class="icon-button"
+              id="theme"
+              aria-label="切换主题 / Switch theme"
+            >
+              <Icon name="theme" />
+            </button>
+          </div>
+        </div>
+        <div class="masthead">
+          <a href={url()} class="wordmark">
+            {site.name}
+          </a>
+          <span class="masthead-caption" data-i18n="masthead">
+            A PERSONAL JOURNAL OF LIFE & DISCOVERY
+          </span>
+        </div>
+        <nav aria-label="主导航">
+          {[
+            ['', 'home', '首页'],
+            ['moments/', 'moments', '随手记'],
+            ['category/life/', 'life', '人生随笔'],
+            ['category/research/', 'research', '科研笔记'],
+            ['travel/', 'travel', '漫步世间'],
+          ].map(([href, key, label]) => (
+            <a
+              href={url(href)}
+              aria-current={path === url(href) ? 'page' : undefined}
+              data-i18n={key}
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+      </header>
+      <main id="main">
+        <slot />
+      </main>
+      <footer>
+        <a href={url()}>{site.name}</a>
+        <span data-i18n="footer">生活不必赶路，文字自有远方。</span>
+        <small>© {new Date().getFullYear()}</small>
+      </footer>
+    </div>
+    <dialog id="search" class="panel">
+      <div class="panel-top">
+        <h2 data-i18n="searchTitle">寻找一段文字</h2>
+        <button class="icon-button" data-close aria-label="关闭">
+          <Icon name="close" />
+        </button>
+      </div>
+      <label for="search-query" class="sr-only" data-i18n="keyword">
+        关键词
+      </label>
+      <input
+        id="search-query"
+        type="search"
+        data-placeholder="searchPlaceholder"
+        placeholder="搜索文字、地名或标签"
+        autocomplete="off"
+      />
+      <p id="search-status" role="status" aria-live="polite"></p>
+      <div id="search-results"></div>
+    </dialog>
+    <dialog id="about" class="panel">
+      <div class="panel-top">
+        <span class="eyebrow">ABOUT THIS JOURNAL</span>
+        <button class="icon-button" data-close aria-label="关闭">
+          <Icon name="close" />
+        </button>
+      </div>
+      <h2 class="serif">{site.name}</h2>
+      {site.about ? (
+        <p class="plain-text">{site.about}</p>
+      ) : (
+        <p class="muted" data-i18n="aboutEmpty">
+          关于这里的故事，留待慢慢写下。
+        </p>
+      )}
+      <button
+        class="text-button owner-only"
+        data-open="settings"
+        hidden
+        data-i18n="editIntro"
+      >
+        编辑网站介绍
+      </button>
+    </dialog>
+    <dialog id="manage" class="panel">
+      <div class="panel-top">
+        <h2 data-i18n="manage">创作与管理</h2>
+        <button class="icon-button" data-close aria-label="关闭">
+          <Icon name="close" />
+        </button>
+      </div>
+      <div class="management-grid">
+        <button data-compose="moments" data-i18n="writeMoment">
+          写一条随手记
+        </button>
+        <button data-compose="posts" data-i18n="writeArticle">
+          写一篇文章
+        </button>
+        <button data-open="todos-editor" data-i18n="manageTodos">
+          管理人生清单
+        </button>
+        <button data-open="settings" data-i18n="editIntro">
+          编辑网站介绍
+        </button>
+        <button id="drafts-button" data-i18n="drafts">
+          私人草稿
+        </button>
+        <button id="content-button" data-i18n="content">
+          文章管理
+        </button>
+        <button id="trash-button" data-i18n="trash">
+          回收站
+        </button>
+        <button id="logout" data-i18n="logout">
+          退出登录
+        </button>
+      </div>
+      <div id="managed-list" aria-live="polite"></div>
+    </dialog>
+    <dialog id="composer" class="panel composer">
+      <form id="compose-form">
+        <div class="panel-top">
+          <h2 id="compose-title" data-i18n="writeMoment">
+            写一条随手记
+          </h2>
+          <button
+            type="button"
+            class="icon-button"
+            data-close
+            aria-label="关闭"
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+        <input type="hidden" name="kind" value="moments" />
+        <input type="hidden" name="id" />
+        <input type="hidden" name="sha" />
+        <div class="article-fields" hidden>
+          <label>
+            <span data-i18n="title">标题</span>
+            <input name="title" maxlength="160" />
+          </label>
+          <label>
+            <span data-i18n="category">分类</span>
+            <select name="category">
+              <option value="life" data-i18n="life">
+                人生随笔
+              </option>
+              <option value="research" data-i18n="research">
+                科研笔记
+              </option>
+              <option value="travel" data-i18n="travel">
+                漫步世间
+              </option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="summary">摘要（可选）</span>
+            <input name="description" maxlength="300" />
+          </label>
+          <label>
+            <span data-i18n="tagsLabel">标签（用逗号分隔）</span>
+            <input name="tags" />
+          </label>
+        </div>
+        <label>
+          <span data-i18n="body">这一刻，想说什么？</span>
+          <textarea
+            name="body"
+            rows="7"
+            maxlength="50000"
+            data-placeholder="bodyPlaceholder"
+            placeholder="从这里开始写……"
+          ></textarea>
+        </label>
+        <div class="field-pair">
+          <label>
+            <span data-i18n="place">地名（可选）</span>
+            <input
+              name="place"
+              list="places"
+              maxlength="100"
+              autocomplete="off"
+            />
+          </label>
+          <label>
+            <span data-i18n="date">记录时间</span>
+            <input name="date" type="datetime-local" required />
+          </label>
+        </div>
+        <div class="article-fields" hidden>
+          <label>
+            <span data-i18n="travelDate">旅行日期（可选）</span>
+            <input name="travelDate" maxlength="100" />
+          </label>
+        </div>
+        <div class="upload-head">
+          <span data-i18n="photos">配图 · 最多 9 张</span>
+          <label class="upload-button">
+            <span data-i18n="addPhotos">添加照片</span>
+            <input
+              id="photo-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
+              hidden
+            />
+          </label>
+        </div>
+        <div id="photo-editor"></div>
+        <button
+          type="button"
+          id="insert-gallery"
+          class="text-button article-fields"
+          hidden
+          data-i18n="insertGallery"
+        >
+          在正文插入当前图组
+        </button>
+        <div class="field-pair">
+          <label>
+            <span data-i18n="layout">图片组合</span>
+            <select name="layout">
+              <option value="auto" data-i18n="autoGrid">
+                自动网格
+              </option>
+              <option value="four" data-i18n="fourGrid">
+                1:1:1:1 · 四张等大
+              </option>
+              <option value="feature" data-i18n="featureGrid">
+                2:1:1 · 一大两小
+              </option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="aspect">单张显示比例</span>
+            <select name="aspect">
+              <option value="square">1:1</option>
+              <option value="landscape">4:3</option>
+              <option value="portrait">3:4</option>
+              <option value="original" data-i18n="original">
+                原比例
+              </option>
+            </select>
+          </label>
+        </div>
+        <div class="editor-actions">
+          <button
+            type="button"
+            class="button secondary"
+            id="save-draft"
+            data-i18n="saveDraft"
+          >
+            保存私人草稿
+          </button>
+          <button
+            type="button"
+            class="button secondary"
+            id="preview-button"
+            data-i18n="preview"
+          >
+            预览
+          </button>
+          <button type="submit" class="button" data-i18n="publish">
+            公开发布
+          </button>
+        </div>
+        <p class="form-note" data-i18n="publicNote">
+          发布的文字和照片将公开；私人草稿仅自己可见。
+        </p>
+      </form>
+    </dialog>
+    <dialog id="preview" class="panel">
+      <div class="panel-top">
+        <h2 data-i18n="preview">预览</h2>
+        <button class="icon-button" data-close aria-label="关闭">
+          <Icon name="close" />
+        </button>
+      </div>
+      <div id="preview-body"></div>
+    </dialog>
+    <dialog id="todos-editor" class="panel">
+      <div class="panel-top">
+        <h2 data-i18n="manageTodos">管理人生清单</h2>
+        <button class="icon-button" data-close aria-label="关闭">
+          <Icon name="close" />
+        </button>
+      </div>
+      <p class="muted" data-i18n="todoLimit">
+        最多 25 件，不必急着填满。
+      </p>
+      <div id="todo-editor-list"></div>
+      <button id="add-todo" class="text-button" data-i18n="addTodo">
+        添加一件想做的事
+      </button>
+      <button id="save-todos" class="button" data-i18n="save">
+        保存
+      </button>
+    </dialog>
+    <dialog id="settings" class="panel">
+      <form id="settings-form">
+        <div class="panel-top">
+          <h2 data-i18n="editIntro">编辑网站介绍</h2>
+          <button
+            type="button"
+            class="icon-button"
+            data-close
+            aria-label="关闭"
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+        <label>
+          <span data-i18n="siteName">网站名称</span>
+          <input name="name" value={site.name} required maxlength="40" />
+        </label>
+        <label>
+          <span data-i18n="intro">首页介绍</span>
+          <textarea
+            name="intro"
+            rows="3"
+            maxlength="1000"
+          >{site.intro}</textarea>
+        </label>
+        <label>
+          <span data-i18n="aboutText">关于内容</span>
+          <textarea
+            name="about"
+            rows="6"
+            maxlength="10000"
+          >{site.about}</textarea>
+        </label>
+        <button type="submit" class="button" data-i18n="save">
+          保存
+        </button>
+      </form>
+    </dialog>
+    <dialog id="feedback" class="panel feedback" aria-live="polite">
+      <div class="panel-top">
+        <h2 id="feedback-title"></h2>
+        <button class="icon-button" data-close aria-label="关闭">
+          <Icon name="close" />
+        </button>
+      </div>
+      <div id="feedback-progress" class="progress-track" hidden>
+        <span></span>
+      </div>
+      <p id="feedback-text" class="plain-text"></p>
+      <div id="feedback-actions"></div>
+    </dialog>
+    <dialog id="photo-viewer" class="photo-viewer">
+      <button class="viewer-close" data-close aria-label="关闭">
+        <Icon name="close" />
+      </button>
+      <button id="photo-prev" aria-label="上一张">
+        ‹
+      </button>
+      <img alt="" />
+      <button id="photo-next" aria-label="下一张">
+        ›
+      </button>
+      <p id="photo-count"></p>
+    </dialog>
+    <datalist id="places">
+      {[
+        ...new Set(
+          [
+            ...allPosts.map((p) => p.data.place),
+            ...allMoments.map((p) => p.data.place),
+          ].filter(Boolean),
+        ),
+      ].map((p) => (
+        <option value={p} />
+      ))}
+    </datalist>
+    <script id="blog-data" type="application/json" set:html={json} />
+    <script>
+      import '../scripts/app';
+    </script>
+  </body>
+</html>

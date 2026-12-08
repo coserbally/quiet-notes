@@ -1,10 +1,50 @@
-// Media paths in Markdown stay portable; add the deployment prefix at build time.
+// Convert only safe, repository-local image references. Raw HTML stays inert text.
 export function remarkUploadPaths({ base = '/' } = {}) {
-  return tree => {
+  return (tree) => {
+    const prefix = base.replace(/\/$/, '');
     function visit(node) {
-      if ((node.type === 'image' || node.type === 'link') && typeof node.url === 'string' && node.url.startsWith('/uploads/')) {
-        node.url = `${base.replace(/\/$/, '')}${node.url}`;
+      if (node.type === 'html') node.type = 'text';
+      if (node.type === 'code' && node.lang === 'gallery') {
+        try {
+          const group = JSON.parse(node.value);
+          if (
+            !Array.isArray(group.images) ||
+            group.images.length > 9 ||
+            !group.images.length
+          )
+            throw new Error('Invalid gallery');
+          if (
+            !group.images.every(
+              (src) =>
+                typeof src === 'string' &&
+                /^\/uploads\/[a-zA-Z0-9._-]+$/.test(src),
+            )
+          )
+            throw new Error('Invalid image');
+          const layout = ['auto', 'four', 'feature'].includes(group.layout)
+            ? group.layout
+            : 'auto';
+          const aspect = [
+            'original',
+            'square',
+            'landscape',
+            'portrait',
+          ].includes(group.aspect)
+            ? group.aspect
+            : 'square';
+          node.type = 'html';
+          node.value = `<div class="gallery gallery-${layout} aspect-${aspect}${group.images.length === 1 ? ' gallery-single' : ''}">${group.images.map((src, i) => `<a href="${prefix}${src}" data-photo aria-label="${i + 1}"><img src="${prefix}${src}" alt="${i + 1}" loading="lazy" decoding="async"></a>`).join('')}</div>`;
+          return;
+        } catch {
+          /* An invalid gallery remains readable code, never executable HTML. */
+        }
       }
+      if (
+        (node.type === 'image' || node.type === 'link') &&
+        typeof node.url === 'string' &&
+        node.url.startsWith('/uploads/')
+      )
+        node.url = `${prefix}${node.url}`;
       if (node.children) node.children.forEach(visit);
     }
     visit(tree);

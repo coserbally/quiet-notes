@@ -1,0 +1,60 @@
+---
+import { render } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import PostList from '../../components/PostList.astro';
+import Gallery from '../../components/Gallery.astro';
+import { posts, moments, date } from '../../lib/blog';
+export async function getStaticPaths() {
+  const all = await posts(),
+    notes = await moments();
+  return [
+    ...new Set(
+      [
+        ...all
+          .filter((p) => p.data.category === 'travel')
+          .map((p) => p.data.place),
+        ...notes.map((p) => p.data.place),
+      ].filter(Boolean),
+    ),
+  ].map((place) => ({ params: { place }, props: { place } }));
+}
+const { place } = Astro.props;
+const notes = await Promise.all(
+  (await moments())
+    .filter((p) => p.data.place === place)
+    .map(async (entry) => ({ entry, ...(await render(entry)) })),
+);
+---
+
+<Layout title={place}>
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">A PLACE TO REMEMBER</p>
+      <h1>{place}</h1>
+    </div>
+  </section>
+  <h2 class="section-title" data-i18n="travelNotes">
+    游记
+  </h2>
+  <PostList
+    posts={(await posts()).filter(
+      (p) => p.data.category === 'travel' && p.data.place === place,
+    )}
+  />
+  {notes.length > 0 && (
+    <>
+      <h2 class="section-title" data-i18n="relatedMoments">
+        相关随手记
+      </h2>
+      {notes.map(({ entry, Content }) => (
+        <article class="moment">
+          <time>{date(entry.data.date)}</time>
+          <div class="prose">
+            <Content />
+          </div>
+          <Gallery images={entry.data.images} layout={entry.data.layout} />
+        </article>
+      ))}
+    </>
+  )}
+</Layout>

@@ -1,0 +1,1241 @@
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
+type Entry = {
+  id: string;
+  kind: 'moments' | 'posts';
+  body: string;
+  title?: string;
+  description?: string;
+  date: string;
+  category?: string;
+  place?: string;
+  tags?: string[];
+  images: string[];
+  layout?: string;
+  aspect?: string;
+  travelDate?: string;
+};
+type Todo = {
+  id: string;
+  title: string;
+  status: string;
+  description?: string;
+  completedAt?: string;
+  link?: string;
+};
+type Site = { name: string; intro: string; about: string; todos: Todo[] };
+type Photo = { url: string; path?: string; data?: string; mime?: string };
+const data = JSON.parse(document.querySelector('#blog-data')!.textContent!) as {
+  site: Site;
+  entries: Entry[];
+  searchable: { title: string; text: string; type: string; href: string }[];
+};
+const zh: Record<string, string> = {
+  home: '首页',
+  moments: '随手记',
+  life: '人生随笔',
+  research: '科研笔记',
+  travel: '漫步世间',
+  login: 'GitHub 登录',
+  manage: '创作与管理',
+  skip: '跳至正文',
+  masthead: 'A PERSONAL JOURNAL OF LIFE & DISCOVERY',
+  heroEyebrow: 'WORDS WITHIN. WORLDS BEYOND.',
+  tagline: '记录当下，走向远方。',
+  lifeList: '人生的 25 件想做的事',
+  completed: '已完成',
+  todoEmpty: '有些愿望，还没写下。',
+  todoEmptyHint: '不必一次填满，慢慢找到自己想做的 25 件事。',
+  colophon: '把愿望留在这里，把日子过在路上。',
+  footer: '生活不必赶路，文字自有远方。',
+  momentsIntro: '日子里的小片刻，不必成篇，也值得记下。',
+  lifeIntro: '把生活读慢一点，把自己看清一点。',
+  researchIntro: '记录问题、方法和每一次尝试。',
+  travelIntro: '走到哪里，就把故事留在哪里。',
+  writeMoment: '写一条随手记',
+  writeArticle: '写一篇文章',
+  writeTravel: '写一篇游记',
+  time: '时间',
+  jumpTime: '拖动切换年月',
+  edit: '编辑',
+  remove: '移入回收站',
+  emptyMoments: '第一条记录，还在路上。',
+  emptyArticles: '文字，慢慢写。',
+  emptyArticlesHint: '这里还没有文章，等下一次提笔。',
+  searchTitle: '寻找一段文字',
+  keyword: '关键词',
+  searchPlaceholder: '搜索文字、地名或标签',
+  aboutEmpty: '关于这里的故事，留待慢慢写下。',
+  editIntro: '编辑网站介绍',
+  manageTodos: '管理人生清单',
+  drafts: '私人草稿',
+  content: '文章管理',
+  trash: '回收站',
+  logout: '退出登录',
+  title: '标题',
+  category: '分类',
+  summary: '摘要（可选）',
+  tagsLabel: '标签（用逗号分隔）',
+  body: '这一刻，想说什么？',
+  bodyPlaceholder: '从这里开始写……',
+  place: '地名（可选）',
+  date: '记录时间',
+  travelDate: '旅行日期（可选）',
+  photos: '配图 · 最多 9 张',
+  addPhotos: '添加照片',
+  layout: '图片组合',
+  autoGrid: '自动网格',
+  fourGrid: '1:1:1:1 · 四张等大',
+  featureGrid: '2:1:1 · 一大两小',
+  aspect: '单张显示比例',
+  original: '原比例',
+  saveDraft: '保存私人草稿',
+  preview: '预览',
+  publish: '公开发布',
+  publicNote: '发布的文字和照片将公开；私人草稿仅自己可见。',
+  todoLimit: '最多 25 件，不必急着填满。',
+  addTodo: '添加一件想做的事',
+  save: '保存',
+  siteName: '网站名称',
+  intro: '首页介绍',
+  aboutText: '关于内容',
+  done: '已完成',
+  doing: '进行中',
+  wish: '想做',
+  related: '查看相关记录',
+  travelCount: ' 篇游记',
+  noteCount: ' 条随手记',
+  travelNotes: '游记',
+  relatedMoments: '相关随手记',
+  notFound: '这一页，还没有故事。',
+  backHome: '回到首页',
+  signingIn: '正在完成 GitHub 登录…',
+  close: '关闭',
+  failed: '未能完成',
+  unconfigured: '写作服务尚未连接',
+  unconfiguredText:
+    '页面已经准备好。GitHub 登录和私人草稿需要先完成写作服务的部署与账号授权。现阶段可以通过已有后台管理公开内容。',
+  cms: '打开现有后台',
+  publishing: '正在发布',
+  publishWait: '内容已保存，正在等待网站更新。可以关闭此弹窗，稍后继续查看。',
+  success: '发布成功',
+  view: '查看内容',
+  retry: '重试',
+  cancel: '取消',
+  unsaved: '放弃当前未保存的修改？',
+  emptyInput: '请写一点文字，或添加至少一张照片。',
+  fourError: '四张等大布局需要恰好 4 张照片。',
+  featureError: '一大两小布局需要恰好 3 张照片。',
+  needTitle: '请填写文章标题与正文。',
+  deleteConfirm: '将这条记录移入回收站？你可以稍后恢复。',
+  restore: '恢复',
+  emptyList: '这里暂时没有内容。',
+  saving: '正在保存',
+  draftSaved: '私人草稿已保存',
+  draftHint: '草稿不会进入公开仓库，可在另一台设备登录后继续编辑。',
+  checking: '检查发布状态',
+  deployFailed: '部署未完成',
+  deployFailedHint: '内容仍已保留。请查看部署诊断，或稍后重新检查。',
+  moveUp: '前移',
+  moveDown: '后移',
+  delete: '删除',
+  limitPhotos: '最多添加 9 张照片。',
+  invalidPhoto: '仅支持 JPG、PNG、WebP、GIF 图片，每张不超过 8 MB。',
+  stateConflict: '内容已在其他设备更新，请重新打开后再编辑。',
+  signedOut: '已退出登录',
+  loginFailed: '登录未完成，请重试。',
+  nameRequired: '请填写名称。',
+  insertGallery: '在正文插入当前图组',
+};
+const en: Record<string, string> = {
+  home: 'Home',
+  moments: 'Moments',
+  life: 'Life & Essays',
+  research: 'Research Notes',
+  travel: 'Places & Passages',
+  login: 'Sign in with GitHub',
+  manage: 'Write & Manage',
+  skip: 'Skip to content',
+  tagline: 'Keep the moment. Find the distance.',
+  lifeList: '25 things I want to do in life',
+  completed: 'completed',
+  todoEmpty: 'Some wishes are yet to be written.',
+  todoEmptyHint:
+    'There is no rush to fill this list. Let it grow, one wish at a time.',
+  colophon: 'Keep the wishes here. Live the days out there.',
+  footer: 'A little life, a little writing, a world beyond.',
+  momentsIntro: 'Small moments worth keeping, without a whole essay.',
+  lifeIntro: 'Read life a little slower. See yourself a little clearer.',
+  researchIntro: 'Questions, methods, and every attempt along the way.',
+  travelIntro: 'Wherever I go, a story stays.',
+  writeMoment: 'Write a moment',
+  writeArticle: 'Write an article',
+  writeTravel: 'Write a travel story',
+  time: 'TIME',
+  jumpTime: 'Drag to jump to a month',
+  edit: 'Edit',
+  remove: 'Move to trash',
+  emptyMoments: 'The first moment is still on its way.',
+  emptyArticles: 'Words will come, in their own time.',
+  emptyArticlesHint: 'No articles here yet. Waiting for the next page.',
+  searchTitle: 'Find a thought',
+  keyword: 'Keyword',
+  searchPlaceholder: 'Search words, places or tags',
+  aboutEmpty: 'The story of this place is yet to be written.',
+  editIntro: 'Edit site introduction',
+  manageTodos: 'Manage life list',
+  drafts: 'Private drafts',
+  content: 'Manage articles',
+  trash: 'Trash',
+  logout: 'Sign out',
+  title: 'Title',
+  category: 'Category',
+  summary: 'Summary (optional)',
+  tagsLabel: 'Tags (comma-separated)',
+  body: 'What would you like to keep?',
+  bodyPlaceholder: 'Start writing here…',
+  place: 'Place (optional)',
+  date: 'Date and time',
+  travelDate: 'Travel dates (optional)',
+  photos: 'Photos · up to 9',
+  addPhotos: 'Add photos',
+  layout: 'Photo layout',
+  autoGrid: 'Automatic grid',
+  fourGrid: '1:1:1:1 · Four equal',
+  featureGrid: '2:1:1 · One large, two small',
+  aspect: 'Photo aspect ratio',
+  original: 'Original',
+  saveDraft: 'Save private draft',
+  preview: 'Preview',
+  publish: 'Publish publicly',
+  publicNote:
+    'Published words and photos are public. Private drafts are visible only to you.',
+  todoLimit: 'Up to 25 wishes. No need to fill them all today.',
+  addTodo: 'Add a wish',
+  save: 'Save',
+  siteName: 'Site name',
+  intro: 'Home introduction',
+  aboutText: 'About text',
+  done: 'Done',
+  doing: 'In progress',
+  wish: 'A wish',
+  related: 'View related story',
+  travelCount: ' stories',
+  noteCount: ' moments',
+  travelNotes: 'Travel stories',
+  relatedMoments: 'Related moments',
+  notFound: 'No story on this page yet.',
+  backHome: 'Back home',
+  signingIn: 'Completing GitHub sign-in…',
+  close: 'Close',
+  failed: 'Something did not work',
+  unconfigured: 'Writing service not connected',
+  unconfiguredText:
+    'The website is ready. GitHub sign-in and private drafts require the writing service and account authorization to be set up first. You can manage public content in the existing dashboard meanwhile.',
+  cms: 'Open existing dashboard',
+  publishing: 'Publishing',
+  publishWait:
+    'Saved. Waiting for the website to update. You can close this dialog and check again later.',
+  success: 'Published',
+  view: 'View content',
+  retry: 'Retry',
+  cancel: 'Cancel',
+  unsaved: 'Discard your unsaved changes?',
+  emptyInput: 'Write something or add at least one photo.',
+  fourError: 'Four equal layout needs exactly 4 photos.',
+  featureError: 'Featured layout needs exactly 3 photos.',
+  needTitle: 'Please enter an article title and body.',
+  deleteConfirm: 'Move this record to trash? You can restore it later.',
+  restore: 'Restore',
+  emptyList: 'Nothing here yet.',
+  saving: 'Saving',
+  draftSaved: 'Private draft saved',
+  draftHint:
+    'This draft is not in the public repository. Sign in on another device to continue.',
+  checking: 'Check publishing status',
+  deployFailed: 'Deployment did not finish',
+  deployFailedHint:
+    'Your content is still saved. Check the deployment or try again later.',
+  moveUp: 'Earlier',
+  moveDown: 'Later',
+  delete: 'Remove',
+  limitPhotos: 'You can add up to 9 photos.',
+  invalidPhoto: 'Use JPG, PNG, WebP or GIF files, up to 8 MB each.',
+  stateConflict:
+    'This content changed on another device. Please reopen it before editing.',
+  signedOut: 'Signed out',
+  loginFailed: 'Sign-in did not complete. Please try again.',
+  nameRequired: 'Please enter a name.',
+  insertGallery: 'Insert this photo group into the article',
+};
+let language = document.documentElement.dataset.lang === 'en' ? 'en' : 'zh';
+const t = (key: string) =>
+  (language === 'en' ? en[key] : zh[key]) || zh[key] || key;
+const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
+  document.querySelector<T>(s)!;
+function translate() {
+  document.documentElement.lang = language === 'en' ? 'en' : 'zh-CN';
+  document.documentElement.dataset.lang = language;
+  document
+    .querySelectorAll<HTMLElement>('[data-i18n]')
+    .forEach((el) => (el.textContent = t(el.dataset.i18n!)));
+  document
+    .querySelectorAll<HTMLInputElement>('[data-placeholder]')
+    .forEach((el) => (el.placeholder = t(el.dataset.placeholder!)));
+  $('#language').dataset.active = language;
+  $('#language').setAttribute(
+    'aria-label',
+    language === 'en' ? 'Switch to Chinese' : '切换到英语',
+  );
+  try {
+    localStorage.setItem('language', language);
+  } catch {}
+  document.querySelectorAll<HTMLTimeElement>('time[datetime]').forEach((el) => {
+    const value = new Date(el.dateTime);
+    if (!Number.isNaN(value.valueOf()))
+      el.textContent = new Intl.DateTimeFormat(
+        language === 'en' ? 'en-GB' : 'zh-CN',
+        {
+          timeZone: 'Asia/Shanghai',
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+          ...(el.closest('.moment')
+            ? { hour: '2-digit', minute: '2-digit' }
+            : {}),
+        },
+      ).format(value);
+  });
+  renderSearch();
+}
+$('#language').onclick = () => {
+  language = language === 'en' ? 'zh' : 'en';
+  translate();
+};
+$('#theme').onclick = () => {
+  const theme =
+    document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem('theme', theme);
+  } catch {}
+};
+let dirty = false;
+let authorized = false;
+let photos: Photo[] = [];
+let managedSite = structuredClone(data.site);
+let siteSha = '';
+let activeDraft = '';
+const apiRoot = document.body.dataset.api?.replace(/\/$/, '') || '';
+const base = document.body.dataset.base!.replace(/\/$/, '');
+const publicUrl = (path: string) => `${base}/${path.replace(/^\//, '')}`;
+const dialog = (id: string) => $<HTMLDialogElement>(`#${id}`);
+function open(id: string) {
+  const d = dialog(id);
+  if (!d.open) d.showModal();
+}
+function close(d: HTMLDialogElement) {
+  if (d.id === 'composer' && dirty && !confirm(t('unsaved'))) return;
+  d.close();
+}
+document.addEventListener('click', (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLElement>(
+    '[data-open],[data-close],[data-compose],[data-edit],[data-trash]',
+  );
+  if (!button) return;
+  if (button.hasAttribute('data-close')) {
+    close(button.closest('dialog')!);
+    return;
+  }
+  if (button.dataset.open) {
+    if (
+      ['settings', 'todos-editor'].includes(button.dataset.open) &&
+      !authorized
+    ) {
+      login();
+      return;
+    }
+    if (button.dataset.open === 'todos-editor')
+      loadSite()
+        .then(() => {
+          renderTodoEditor();
+          open('todos-editor');
+        })
+        .catch(errorFeedback);
+    else if (button.dataset.open === 'settings')
+      loadSite()
+        .then(() => {
+          const form = $<HTMLFormElement>('#settings-form');
+          for (const name of ['name', 'intro', 'about'])
+            (form.elements.namedItem(name) as HTMLInputElement).value =
+              managedSite[name as 'name' | 'intro' | 'about'];
+          open('settings');
+        })
+        .catch(errorFeedback);
+    else open(button.dataset.open);
+    return;
+  }
+  if (button.dataset.compose) {
+    compose(
+      button.dataset.compose as Entry['kind'],
+      undefined,
+      button.dataset.category,
+    );
+    return;
+  }
+  if (button.dataset.edit)
+    editEntry(button.dataset.kind as Entry['kind'], button.dataset.edit);
+  if (button.dataset.trash)
+    trashEntry(button.dataset.kind!, button.dataset.trash);
+});
+document.querySelectorAll<HTMLDialogElement>('dialog').forEach((d) => {
+  d.addEventListener('click', (e) => {
+    if (e.target === d) {
+      const r = d.getBoundingClientRect();
+      if (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      )
+        close(d);
+    }
+  });
+  if (d.id === 'composer')
+    d.addEventListener('cancel', (e) => {
+      if (dirty && !confirm(t('unsaved'))) e.preventDefault();
+    });
+});
+const feedback = (
+  title: string,
+  message: string,
+  actions: { label: string; run: () => void }[] = [],
+  progress = false,
+) => {
+  $('#feedback-title').textContent = title;
+  $('#feedback-text').textContent = message;
+  $('#feedback-progress').hidden = !progress;
+  const area = $('#feedback-actions');
+  area.replaceChildren();
+  for (const a of actions) {
+    const b = document.createElement('button');
+    b.className = 'button secondary';
+    b.textContent = a.label;
+    b.onclick = a.run;
+    area.append(b);
+  }
+  open('feedback');
+};
+function errorFeedback(error: unknown) {
+  feedback(t('failed'), error instanceof Error ? error.message : String(error));
+}
+function token() {
+  return sessionStorage.getItem('writingSession') || '';
+}
+async function api(path: string, options: RequestInit = {}) {
+  if (!apiRoot) throw new Error(t('unconfiguredText'));
+  const response = await fetch(`${apiRoot}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token()}`,
+      ...options.headers,
+    },
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    if (response.status === 401) {
+      authorized = false;
+      setOwner(false);
+    }
+    throw new Error(result.error || `${response.status}`);
+  }
+  return result;
+}
+function setOwner(value: boolean) {
+  authorized = value;
+  document
+    .querySelectorAll<HTMLElement>('.owner-only')
+    .forEach((e) => (e.hidden = !value));
+  const label = $('#auth span');
+  label.dataset.i18n = value ? 'manage' : 'login';
+  label.textContent = t(value ? 'manage' : 'login');
+}
+async function login() {
+  if (authorized) {
+    open('manage');
+    return;
+  }
+  if (!apiRoot) {
+    feedback(t('unconfigured'), t('unconfiguredText'), [
+      {
+        label: t('cms'),
+        run: () =>
+          window.open(
+            'https://app.pagescms.org/github/coserbally/quiet-notes/main',
+            '_blank',
+            'noopener,noreferrer',
+          ),
+      },
+    ]);
+    return;
+  }
+  try {
+    const health = await fetch(`${apiRoot}/health`, {
+      signal: AbortSignal.timeout(15000),
+    }).then((r) => r.json());
+    if (!health.configured) {
+      feedback(
+        t('unconfigured'),
+        language === 'en'
+          ? 'Complete the one-time GitHub App connection before signing in.'
+          : '先完成一次 GitHub 应用连接，以后即可直接用你的 GitHub 账号登录。',
+        [
+          {
+            label: language === 'en' ? 'Connect GitHub' : '连接 GitHub',
+            run: () => location.assign(`${apiRoot}/setup`),
+          },
+        ],
+      );
+      return;
+    }
+  } catch {
+    feedback(
+      t('failed'),
+      language === 'en'
+        ? 'The writing service could not be reached. Check your network and try again.'
+        : '暂时无法连接写作服务，请检查网络后重试。',
+    );
+    return;
+  }
+  const nonce = crypto.randomUUID();
+  sessionStorage.setItem('authNonce', nonce);
+  location.href = `${apiRoot}/auth/start?redirect=${encodeURIComponent(new URL(publicUrl('auth/callback/'), location.origin).href)}&nonce=${encodeURIComponent(nonce)}`;
+}
+$('#auth').onclick = login;
+async function initAuth() {
+  if (location.pathname.endsWith('/auth/callback/')) {
+    const hash = new URLSearchParams(location.hash.slice(1));
+    const session = hash.get('session');
+    const nonce = hash.get('nonce');
+    const expected = sessionStorage.getItem('authNonce');
+    history.replaceState(null, '', location.pathname);
+    if (!session || !expected || nonce !== expected) {
+      $('#auth-result').textContent = t('loginFailed');
+      return;
+    }
+    sessionStorage.setItem('writingSession', session);
+    sessionStorage.removeItem('authNonce');
+    location.replace(publicUrl(''));
+    return;
+  }
+  if (apiRoot && token()) {
+    try {
+      await api('/session');
+      setOwner(true);
+    } catch {
+      sessionStorage.removeItem('writingSession');
+    }
+  }
+  if (apiRoot && token()) {
+    const pending = sessionStorage.getItem('publishJob');
+    if (pending) monitor(pending);
+  }
+}
+$('#logout').onclick = async () => {
+  try {
+    await api('/logout', { method: 'POST' });
+  } catch {}
+  sessionStorage.removeItem('writingSession');
+  setOwner(false);
+  dialog('manage').close();
+  feedback(t('signedOut'), '');
+};
+function renderSearch() {
+  const query = $<HTMLInputElement>('#search-query')
+    .value.trim()
+    .toLocaleLowerCase();
+  const terms = query.split(/\s+/).filter(Boolean);
+  const hits = terms.length
+    ? data.searchable.filter((p) =>
+        terms.every((term) =>
+          `${p.title} ${p.text}`.toLocaleLowerCase().includes(term),
+        ),
+      )
+    : [];
+  $('#search-status').textContent = query
+    ? language === 'en'
+      ? `${hits.length} result(s)`
+      : `找到 ${hits.length} 条内容`
+    : '';
+  $('#search-results').replaceChildren();
+  for (const hit of hits) {
+    const a = document.createElement('a');
+    a.href = hit.href;
+    a.className = 'search-hit';
+    const meta = document.createElement('small');
+    meta.textContent = t(hit.type === 'moments' ? 'moments' : 'content');
+    const title = document.createElement('span');
+    title.textContent = hit.title;
+    a.append(meta, title);
+    a.onclick = () => dialog('search').close();
+    $('#search-results').append(a);
+  }
+}
+$('#search-query').addEventListener('input', renderSearch);
+const slider = document.querySelector<HTMLInputElement>('#timeline-slider');
+const points = JSON.parse(slider?.dataset.targets || '[]') as {
+  id: string;
+  month: string;
+  date: string;
+}[];
+const monthLinks = [
+  ...document.querySelectorAll<HTMLAnchorElement>('[data-month]'),
+];
+let dragging = false;
+function selectPoint(index: number, scroll = false) {
+  const point = points[index];
+  if (!point) return;
+  monthLinks.forEach((l) =>
+    l.classList.toggle('active', l.dataset.month === point.month),
+  );
+  if (slider) {
+    slider.value = String(index);
+    slider.setAttribute(
+      'aria-valuetext',
+      new Date(point.date).toLocaleString(
+        language === 'en' ? 'en-GB' : 'zh-CN',
+        { timeZone: 'Asia/Shanghai' },
+      ),
+    );
+  }
+  const out = document.querySelector('#timeline-output');
+  if (out) out.textContent = point.month;
+  if (scroll)
+    document
+      .getElementById(point.id)
+      ?.scrollIntoView({ behavior: 'auto', block: 'start' });
+}
+slider?.addEventListener('input', () => {
+  dragging = true;
+  selectPoint(Number(slider.value), true);
+});
+slider?.addEventListener('change', () => {
+  selectPoint(Number(slider.value), true);
+  dragging = false;
+});
+monthLinks.forEach((l) =>
+  l.addEventListener('click', () => {
+    const i = points.findIndex((p) => p.month === l.dataset.month);
+    if (i >= 0) selectPoint(i);
+  }),
+);
+if (points.length) {
+  selectPoint(0);
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (dragging) return;
+      const visible = entries
+        .filter((e) => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (visible) {
+        const i = points.findIndex((p) => p.id === visible.target.id);
+        if (i >= 0) selectPoint(i);
+      }
+    },
+    { rootMargin: '-10% 0px -60% 0px', threshold: 0 },
+  );
+  document
+    .querySelectorAll('.moments-feed .moment')
+    .forEach((el) => observer.observe(el));
+} else monthLinks[0]?.classList.add('active');
+let photoGroup: HTMLAnchorElement[] = [];
+let photoIndex = 0;
+function showPhoto() {
+  const a = photoGroup[photoIndex];
+  if (!a) return;
+  const img = $<HTMLImageElement>('#photo-viewer img');
+  img.src = a.href;
+  img.alt = a.querySelector('img')?.alt || '';
+  $('#photo-count').textContent = `${photoIndex + 1} / ${photoGroup.length}`;
+  $<HTMLButtonElement>('#photo-prev').disabled = photoGroup.length < 2;
+  $<HTMLButtonElement>('#photo-next').disabled = photoGroup.length < 2;
+}
+document.querySelectorAll<HTMLAnchorElement>('[data-photo]').forEach((a) =>
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    photoGroup = [
+      ...a.parentElement!.querySelectorAll<HTMLAnchorElement>('[data-photo]'),
+    ];
+    photoIndex = photoGroup.indexOf(a);
+    showPhoto();
+    open('photo-viewer');
+  }),
+);
+$('#photo-prev').onclick = () => {
+  photoIndex = (photoIndex - 1 + photoGroup.length) % photoGroup.length;
+  showPhoto();
+};
+$('#photo-next').onclick = () => {
+  photoIndex = (photoIndex + 1) % photoGroup.length;
+  showPhoto();
+};
+dialog('photo-viewer').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') $('#photo-prev').click();
+  if (e.key === 'ArrowRight') $('#photo-next').click();
+});
+const form = $<HTMLFormElement>('#compose-form');
+const field = (name: string) =>
+  form.elements.namedItem(name) as HTMLInputElement;
+function localDate(iso?: string) {
+  const d = iso ? new Date(iso) : new Date();
+  return new Date(d.valueOf() - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
+function resetPhotos() {
+  photos.forEach((p) => {
+    if (p.url.startsWith('blob:')) URL.revokeObjectURL(p.url);
+  });
+  photos = [];
+}
+function compose(
+  kind: Entry['kind'],
+  entry?: Entry,
+  category?: string,
+  sha = '',
+) {
+  if (!authorized) {
+    login();
+    return;
+  }
+  if (dirty && !confirm(t('unsaved'))) return;
+  form.reset();
+  resetPhotos();
+  activeDraft = '';
+  field('kind').value = kind;
+  field('id').value = entry?.id || '';
+  field('sha').value = sha;
+  field('date').value = localDate(entry?.date);
+  for (const k of [
+    'body',
+    'title',
+    'description',
+    'category',
+    'place',
+    'travelDate',
+    'layout',
+    'aspect',
+  ]) {
+    if (entry && (entry as any)[k] != null) field(k).value = (entry as any)[k];
+  }
+  field('tags').value = entry?.tags?.join(', ') || '';
+  if (category) field('category').value = category;
+  document
+    .querySelectorAll<HTMLElement>('.article-fields')
+    .forEach((el) => (el.hidden = kind !== 'posts'));
+  field('title').required = kind === 'posts';
+  $('#compose-title').textContent = t(
+    kind === 'posts' ? 'writeArticle' : 'writeMoment',
+  );
+  photos = (entry?.images || []).map((path) => ({
+    path,
+    url: publicUrl(path),
+  }));
+  renderPhotos();
+  dirty = false;
+  open('composer');
+}
+form.addEventListener('input', () => (dirty = true));
+async function editEntry(kind: Entry['kind'], id: string) {
+  try {
+    const result = await api(
+      `/content?kind=${kind}&id=${encodeURIComponent(id)}`,
+    );
+    compose(kind, { ...result.record, id, kind }, undefined, result.sha);
+  } catch (e) {
+    errorFeedback(e);
+  }
+}
+function renderPhotos() {
+  const area = $('#photo-editor');
+  area.replaceChildren();
+  photos.forEach((p, i) => {
+    const item = document.createElement('div');
+    const img = document.createElement('img');
+    img.src = p.url;
+    img.alt = `${i + 1}`;
+    const tools = document.createElement('div');
+    tools.className = 'photo-tools';
+    for (const [key, run] of [
+      [
+        'moveUp',
+        () => {
+          if (i > 0) [photos[i - 1], photos[i]] = [photos[i], photos[i - 1]];
+        },
+      ],
+      [
+        'moveDown',
+        () => {
+          if (i < photos.length - 1)
+            [photos[i], photos[i + 1]] = [photos[i + 1], photos[i]];
+        },
+      ],
+      [
+        'delete',
+        () => {
+          photos.splice(i, 1);
+          if (p.url.startsWith('blob:')) URL.revokeObjectURL(p.url);
+        },
+      ],
+    ] as const) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = t(key);
+      b.disabled =
+        (key === 'moveUp' && i === 0) ||
+        (key === 'moveDown' && i === photos.length - 1);
+      b.onclick = () => {
+        run();
+        dirty = true;
+        renderPhotos();
+      };
+      tools.append(b);
+    }
+    item.append(img, tools);
+    area.append(item);
+  });
+}
+async function photoFromFile(file: File): Promise<Photo> {
+  if (
+    !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(
+      file.type,
+    ) ||
+    file.size > 8 * 1024 * 1024
+  )
+    throw new Error(t('invalidPhoto'));
+  let blob: Blob = file;
+  let mime = file.type;
+  if (file.type !== 'image/gif') {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas
+      .getContext('2d')!
+      .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('Image conversion failed'))),
+        'image/webp',
+        0.86,
+      ),
+    );
+    bitmap.close();
+    mime = blob.type;
+  }
+  const buffer = new Uint8Array(await blob.arrayBuffer());
+  let raw = '';
+  for (let i = 0; i < buffer.length; i += 32768)
+    raw += String.fromCharCode(...buffer.subarray(i, i + 32768));
+  return { url: URL.createObjectURL(blob), data: btoa(raw), mime };
+}
+$<HTMLInputElement>('#photo-input').onchange = async (e) => {
+  const input = e.target as HTMLInputElement;
+  const files = [...(input.files || [])];
+  if (photos.length + files.length > 9) {
+    feedback(t('failed'), t('limitPhotos'));
+    input.value = '';
+    return;
+  }
+  try {
+    for (const f of files) photos.push(await photoFromFile(f));
+    dirty = true;
+    renderPhotos();
+  } catch (e) {
+    errorFeedback(e);
+  }
+  input.value = '';
+};
+function readRecord() {
+  return {
+    kind: field('kind').value,
+    id: field('id').value,
+    expectedSha: field('sha').value,
+    record: {
+      body: field('body').value,
+      title: field('title').value.trim(),
+      description: field('description').value.trim(),
+      category: field('category').value,
+      place: field('place').value.trim(),
+      date: new Date(field('date').value).toISOString(),
+      travelDate: field('travelDate').value.trim(),
+      tags: field('tags')
+        .value.split(/[,，]/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      layout: field('layout').value,
+      aspect: field('aspect').value,
+      images: photos.map((p) => p.path || null),
+    },
+    uploads: photos
+      .map((p, index) =>
+        p.data ? { index, data: p.data, mime: p.mime } : null,
+      )
+      .filter(Boolean),
+  };
+}
+function validate() {
+  if (
+    field('kind').value === 'posts' &&
+    (!field('title').value.trim() || !field('body').value.trim())
+  )
+    throw new Error(t('needTitle'));
+  if (!field('body').value.trim() && !photos.length)
+    throw new Error(t('emptyInput'));
+  if (field('layout').value === 'four' && photos.length !== 4)
+    throw new Error(t('fourError'));
+  if (field('layout').value === 'feature' && photos.length !== 3)
+    throw new Error(t('featureError'));
+}
+$('#preview-button').onclick = () => {
+  try {
+    validate();
+    const area = $('#preview-body');
+    area.replaceChildren();
+    if (field('kind').value === 'posts') {
+      const h = document.createElement('h2');
+      h.textContent = field('title').value;
+      area.append(h);
+    }
+    const text = document.createElement('div');
+    text.className = 'preview-text';
+    text.innerHTML = DOMPurify.sanitize(
+      marked.parse(field('body').value, { async: false }),
+    );
+    area.append(text);
+    const gallery = document.createElement('div');
+    gallery.className = `gallery gallery-${field('layout').value} aspect-${field('aspect').value}${photos.length === 1 ? ' gallery-single' : ''}`;
+    photos.forEach((p) => {
+      const a = document.createElement('a');
+      const img = document.createElement('img');
+      img.src = p.url;
+      img.alt = '';
+      a.append(img);
+      gallery.append(a);
+    });
+    area.append(gallery);
+    open('preview');
+  } catch (e) {
+    errorFeedback(e);
+  }
+};
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    validate();
+    const payload = readRecord();
+    feedback(t('publishing'), t('publishWait'), [], true);
+    const result = await api('/content', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    dirty = false;
+    dialog('composer').close();
+    if (activeDraft)
+      await api(`/drafts/${activeDraft}`, { method: 'DELETE' }).catch(() => {});
+    sessionStorage.setItem('publishJob', result.job);
+    monitor(result.job);
+  } catch (e) {
+    errorFeedback(e);
+  }
+};
+$('#save-draft').onclick = async () => {
+  try {
+    const payload = readRecord();
+    feedback(t('saving'), '', [], true);
+    const result = await api('/drafts', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, draftId: activeDraft || undefined }),
+    });
+    activeDraft = result.id;
+    dirty = false;
+    feedback(t('draftSaved'), t('draftHint'));
+  } catch (e) {
+    errorFeedback(e);
+  }
+};
+let polling = 0;
+async function monitor(id: string) {
+  clearTimeout(polling);
+  try {
+    const job = await api(`/jobs/${encodeURIComponent(id)}`);
+    if (job.status === 'success') {
+      sessionStorage.removeItem('publishJob');
+      feedback(t('success'), '', [
+        {
+          label: t('view'),
+          run: () => location.assign(job.url || publicUrl('')),
+        },
+      ]);
+      return;
+    }
+    if (job.status === 'failure') {
+      sessionStorage.removeItem('publishJob');
+      feedback(t('deployFailed'), t('deployFailedHint'), [
+        { label: t('retry'), run: () => monitor(id) },
+        {
+          label: t('view'),
+          run: () =>
+            window.open(job.diagnostics, '_blank', 'noopener,noreferrer'),
+        },
+      ]);
+      return;
+    }
+    if (dialog('feedback').open)
+      feedback(
+        t('publishing'),
+        t('publishWait'),
+        [{ label: t('close'), run: () => dialog('feedback').close() }],
+        true,
+      );
+    polling = window.setTimeout(() => monitor(id), 12000);
+  } catch (e) {
+    feedback(t('failed'), e instanceof Error ? e.message : String(e), [
+      { label: t('retry'), run: () => monitor(id) },
+    ]);
+  }
+}
+async function trashEntry(kind: string, id: string) {
+  if (!authorized || !confirm(t('deleteConfirm'))) return;
+  try {
+    feedback(t('saving'), '', [], true);
+    const entry = await api(
+      `/content?kind=${kind}&id=${encodeURIComponent(id)}`,
+    );
+    const result = await api('/trash', {
+      method: 'POST',
+      body: JSON.stringify({ kind, id, expectedSha: entry.sha }),
+    });
+    sessionStorage.setItem('publishJob', result.job);
+    monitor(result.job);
+  } catch (e) {
+    errorFeedback(e);
+  }
+}
+async function loadSite() {
+  const result = await api('/site');
+  managedSite = result.record;
+  siteSha = result.sha;
+}
+async function saveSite(next: Site) {
+  feedback(t('saving'), '', [], true);
+  const result = await api('/site', {
+    method: 'POST',
+    body: JSON.stringify({ record: next, expectedSha: siteSha }),
+  });
+  sessionStorage.setItem('publishJob', result.job);
+  managedSite = next;
+  dialog('todos-editor').close();
+  dialog('settings').close();
+  monitor(result.job);
+}
+$('#settings-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target as HTMLFormElement;
+  const values = new FormData(f);
+  try {
+    await saveSite({
+      ...managedSite,
+      name: String(values.get('name')).trim(),
+      intro: String(values.get('intro')),
+      about: String(values.get('about')),
+    });
+  } catch (e) {
+    errorFeedback(e);
+  }
+});
+function renderTodoEditor() {
+  const area = $('#todo-editor-list');
+  area.replaceChildren();
+  managedSite.todos.forEach((todo, i) => {
+    const row = document.createElement('div');
+    row.className = 'todo-editor-row';
+    const textField = (
+      key: 'title' | 'description' | 'completedAt' | 'link',
+      label: string,
+    ) => {
+      const l = document.createElement('label');
+      l.textContent = label;
+      const input = document.createElement('input');
+      input.value = todo[key] || '';
+      if (key === 'completedAt') input.type = 'date';
+      input.oninput = () => (todo[key] = input.value);
+      l.append(input);
+      row.append(l);
+    };
+    textField('title', `${String(i + 1).padStart(2, '0')} · ${t('title')}`);
+    const select = document.createElement('select');
+    for (const value of ['wish', 'doing', 'done']) {
+      const o = document.createElement('option');
+      o.value = value;
+      o.textContent = t(value);
+      o.selected = todo.status === value;
+      select.append(o);
+    }
+    select.onchange = () => (todo.status = select.value);
+    row.append(select);
+    textField('description', t('summary'));
+    textField(
+      'completedAt',
+      language === 'en' ? 'Completion date' : '完成日期',
+    );
+    textField('link', t('related'));
+    const tools = document.createElement('div');
+    tools.className = 'row-tools';
+    for (const [label, run] of [
+      [
+        'moveUp',
+        () => {
+          if (i > 0)
+            [managedSite.todos[i - 1], managedSite.todos[i]] = [
+              managedSite.todos[i],
+              managedSite.todos[i - 1],
+            ];
+        },
+      ],
+      [
+        'moveDown',
+        () => {
+          if (i < managedSite.todos.length - 1)
+            [managedSite.todos[i], managedSite.todos[i + 1]] = [
+              managedSite.todos[i + 1],
+              managedSite.todos[i],
+            ];
+        },
+      ],
+      ['delete', () => managedSite.todos.splice(i, 1)],
+    ] as const) {
+      const b = document.createElement('button');
+      b.className = 'text-button';
+      b.textContent = t(label);
+      b.onclick = () => {
+        run();
+        renderTodoEditor();
+      };
+      tools.append(b);
+    }
+    row.append(tools);
+    area.append(row);
+  });
+  $<HTMLButtonElement>('#add-todo').disabled = managedSite.todos.length >= 25;
+}
+$('#add-todo').onclick = () => {
+  if (managedSite.todos.length < 25) {
+    managedSite.todos.push({
+      id: crypto.randomUUID(),
+      title: '',
+      status: 'wish',
+    });
+    renderTodoEditor();
+  }
+};
+$('#save-todos').onclick = () => {
+  if (managedSite.todos.some((x) => !x.title.trim())) {
+    feedback(t('failed'), t('nameRequired'));
+    return;
+  }
+  saveSite(managedSite).catch(errorFeedback);
+};
+async function managedList(type: 'drafts' | 'content' | 'trash') {
+  try {
+    const result = await api(`/${type}`);
+    const area = $('#managed-list');
+    area.replaceChildren();
+    if (!result.items.length) {
+      area.textContent = t('emptyList');
+      return;
+    }
+    for (const item of result.items) {
+      const row = document.createElement('div');
+      row.className = 'managed-row';
+      const title = document.createElement('span');
+      title.textContent =
+        item.title ||
+        item.record?.title ||
+        item.record?.body?.slice(0, 50) ||
+        item.id;
+      const action = document.createElement('button');
+      action.className = 'text-button';
+      action.textContent = t(type === 'trash' ? 'restore' : 'edit');
+      action.onclick = async () => {
+        try {
+          if (type === 'drafts') {
+            const draft = await api(`/drafts/${item.id}`);
+            compose(
+              draft.kind,
+              { ...draft.record, kind: draft.kind, id: draft.idOriginal || '' },
+              undefined,
+              draft.expectedSha || '',
+            );
+            photos = draft.photos.map((p: Photo) => ({
+              ...p,
+              url: p.path
+                ? publicUrl(p.path)
+                : `data:${p.mime};base64,${p.data}`,
+            }));
+            renderPhotos();
+            activeDraft = item.id;
+          } else if (type === 'content') await editEntry('posts', item.id);
+          else {
+            const job = await api(`/trash/${item.id}/restore`, {
+              method: 'POST',
+            });
+            monitor(job.job);
+          }
+        } catch (e) {
+          errorFeedback(e);
+        }
+      };
+      row.append(title, action);
+      area.append(row);
+    }
+  } catch (e) {
+    errorFeedback(e);
+  }
+}
+$('#drafts-button').onclick = () => managedList('drafts');
+$('#content-button').onclick = () => managedList('content');
+$('#trash-button').onclick = () => managedList('trash');
+window.addEventListener('beforeunload', (e) => {
+  if (dirty) {
+    e.preventDefault();
+  }
+});
+translate();
+initAuth().catch(errorFeedback);
+
+$('#insert-gallery').onclick = () => {
+  try {
+    validate();
+    if (!photos.length) throw new Error(t('limitPhotos'));
+    const textarea = field('body') as unknown as HTMLTextAreaElement;
+    const group = {
+      layout: field('layout').value,
+      aspect: field('aspect').value,
+      images: photos.map((p, index) => p.path || `upload:${index}`),
+    };
+    const snippet = '\n\n```gallery\n' + JSON.stringify(group) + '\n```\n\n';
+    textarea.setRangeText(
+      snippet,
+      textarea.selectionStart,
+      textarea.selectionEnd,
+      'end',
+    );
+    textarea.focus();
+    dirty = true;
+  } catch (e) {
+    errorFeedback(e);
+  }
+};

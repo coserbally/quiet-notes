@@ -1,8 +1,105 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import PostList from '../components/PostList.astro';
-import { posts, categories, url } from '../lib/blog';
-const all=await posts();
+import site from '../data/site.json';
+interface Todo {
+  id: string;
+  title: string;
+  status: string;
+  description?: string;
+  completedAt?: string;
+  link?: string;
+  image?: string;
+}
+const todos = site.todos as Todo[];
+const done = todos.filter((t) => t.status === 'done').length;
 ---
-<Layout><section class="hero"><div class="eyebrow">A QUIET PLACE FOR THOUGHTS</div><h1>在生活的间隙，<br/>留一点<span>空白。</span></h1><p>写下平凡日子里的微光，也记录尚未有答案的问题。<br class="desktop"/>关于生活、研究，以及我们身处的世界。</p><div class="hero-note"><span class="line"></span>慢慢观察，认真思考，自由书写。</div><span class="hero-mark" aria-hidden="true">白</span></section>
-<section class="home-content"><div><div class="section-heading"><h2>最近的文字</h2><a href={url('archive/')}>全部文章 ↗</a></div><PostList posts={all.slice(0,5)}/></div><aside><div class="aside-block"><span class="eyebrow">ABOUT THIS SPACE</span><h2>你好，欢迎停留。</h2><p>这里是一位普通记录者的文字角落。不急着给出结论，先练习把问题看清。</p><a class="text-link" href={url('about/')}>关于这个博客 ↗</a></div><div class="aside-block"><h3>循着兴趣阅读</h3>{Object.entries(categories).map(([k,v])=><a class="category-link" href={url(`category/${k}/`)}><span>{v}</span><span>{all.filter(p=>p.data.category===k).length.toString().padStart(2,'0')}</span></a>)}</div><blockquote>让文字成为一扇窗，<br/>而不是一堵墙。<small>— 写在这里的初衷</small></blockquote><div class="aside-block tiny">此处文章均为建站示例，<br/>可替换为你自己的文字。</div></aside></section></Layout>
+
+<Layout>
+  <section class="home-hero">
+    <p class="eyebrow" data-i18n="heroEyebrow">
+      WORDS WITHIN. WORLDS BEYOND.
+    </p>
+    <h1>{site.name}</h1>
+    <p class="hero-subtitle" data-i18n="tagline">
+      记录当下，走向远方。
+    </p>
+    {site.intro && <p class="intro-text">{site.intro}</p>}
+    <div class="hero-ornament" aria-hidden="true">
+      <span></span>✳<span></span>
+    </div>
+  </section>
+  <section class="life-list">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">A LIFE, STILL UNFOLDING</p>
+        <h2 data-i18n="lifeList">人生的 25 件想做的事</h2>
+      </div>
+      <div class="completion">
+        <strong>{String(done).padStart(2, '0')}</strong>
+        <span>/ 25</span>
+        <small data-i18n="completed">已完成</small>
+      </div>
+    </div>
+    <div class="completion-track">
+      <span style={`width:${(done / 25) * 100}%`}></span>
+    </div>
+    {todos.length > 0 ? (
+      <div class="todo-grid">
+        {todos.map((t, i) => (
+          <details
+            class:list={['todo-item', { 'is-done': t.status === 'done' }]}
+          >
+            <summary>
+              <span class="todo-number">{String(i + 1).padStart(2, '0')}</span>
+              <span class="todo-title">{t.title}</span>
+              <span
+                class="todo-state"
+                data-i18n={
+                  t.status === 'done'
+                    ? 'done'
+                    : t.status === 'doing'
+                      ? 'doing'
+                      : 'wish'
+                }
+              >
+                {t.status === 'done'
+                  ? '已完成'
+                  : t.status === 'doing'
+                    ? '进行中'
+                    : '想做'}
+              </span>
+            </summary>
+            <div class="todo-detail">
+              {t.description && <p>{t.description}</p>}
+              {t.completedAt && <time>{t.completedAt}</time>}
+              {t.link && (
+                <a href={t.link} data-i18n="related">
+                  查看相关记录
+                </a>
+              )}
+            </div>
+          </details>
+        ))}
+      </div>
+    ) : (
+      <div class="todo-empty">
+        <span class="empty-stroke" aria-hidden="true"></span>
+        <h3 data-i18n="todoEmpty">有些愿望，还没写下。</h3>
+        <p data-i18n="todoEmptyHint">
+          不必一次填满，慢慢找到自己想做的 25 件事。
+        </p>
+      </div>
+    )}
+    <button
+      class="text-button owner-only"
+      data-open="todos-editor"
+      hidden
+      data-i18n="manageTodos"
+    >
+      管理人生清单
+    </button>
+  </section>
+  <p class="home-colophon" data-i18n="colophon">
+    把愿望留在这里，把日子过在路上。
+  </p>
+</Layout>
