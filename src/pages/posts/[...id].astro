@@ -2,7 +2,7 @@
 import { render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import Gallery from '../../components/Gallery.astro';
-import { posts, categories, date, url } from '../../lib/blog';
+import { posts, date, url } from '../../lib/blog';
 export async function getStaticPaths() {
   return (await posts()).map((post) => ({
     params: { id: post.id },
@@ -15,17 +15,6 @@ const { Content } = await render(post);
 
 <Layout title={post.data.title} description={post.data.description}>
   <article class="reading">
-    <a
-      class="eyebrow"
-      href={url(
-        post.data.category === 'travel'
-          ? 'travel/'
-          : `category/${post.data.category}/`,
-      )}
-      data-i18n={post.data.category}
-    >
-      {categories[post.data.category]}
-    </a>
     <h1>{post.data.title}</h1>
     <div class="article-meta">
       <time>{date(post.data.date)}</time>
@@ -36,9 +25,6 @@ const { Content } = await render(post);
       )}
       {post.data.travelDate && <span>{post.data.travelDate}</span>}
     </div>
-    {post.data.description && (
-      <p class="article-description">{post.data.description}</p>
-    )}
     <div class="prose">
       <Content />
     </div>
