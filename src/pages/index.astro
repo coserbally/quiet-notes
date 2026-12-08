@@ -8,7 +8,9 @@ import site from '../data/site.json';
     <p class="eyebrow" data-i18n="heroEyebrow">
       WORDS WITHIN. WORLDS BEYOND.
     </p>
-    <h1>{site.name}</h1>
+    <h1 data-i18n={site.name === '行间与远方' ? 'brandName' : undefined}>
+      {site.name}
+    </h1>
     <p class="hero-subtitle" data-i18n="tagline">
       记录当下，走向远方。
     </p>

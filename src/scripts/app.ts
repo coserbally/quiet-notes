@@ -31,6 +31,7 @@ const data = JSON.parse(document.querySelector('#blog-data')!.textContent!) as {
   searchable: { title: string; text: string; type: string; href: string }[];
 };
 const zh: Record<string, string> = {
+  brandName: '行间与远方',
   home: '首页',
   moments: '随手记',
   life: '人生随笔',
@@ -150,6 +151,7 @@ const zh: Record<string, string> = {
   insertGallery: '在正文插入当前图组',
 };
 const en: Record<string, string> = {
+  brandName: 'Between Lines & Beyond',
   home: 'Home',
   moments: 'Moments',
   life: 'Life & Essays',
@@ -277,7 +279,14 @@ const t = (key: string) =>
   (language === 'en' ? en[key] : zh[key]) || zh[key] || key;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
   document.querySelector<T>(s)!;
+const originalPageTitle = document.title;
 function translate() {
+  document.title =
+    data.site.name === '行间与远方' && language === 'en'
+      ? originalPageTitle
+          .replaceAll('行间与远方', en.brandName)
+          .replace('记录当下，走向远方', 'Keep the moment. Find the distance.')
+      : originalPageTitle;
   document.documentElement.lang = language === 'en' ? 'en' : 'zh-CN';
   document.documentElement.dataset.lang = language;
   document

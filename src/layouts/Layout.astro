@@ -148,7 +148,11 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           </div>
         </div>
         <div class="masthead">
-          <a href={url()} class="wordmark">
+          <a
+            href={url()}
+            class="wordmark"
+            data-i18n={site.name === '行间与远方' ? 'brandName' : undefined}
+          >
             {site.name}
           </a>
           <span class="masthead-caption" data-i18n="masthead">
@@ -177,7 +181,12 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         <slot />
       </main>
       <footer>
-        <a href={url()}>{site.name}</a>
+        <a
+          href={url()}
+          data-i18n={site.name === '行间与远方' ? 'brandName' : undefined}
+        >
+          {site.name}
+        </a>
         <span data-i18n="footer">生活不必赶路，文字自有远方。</span>
         <small>© {new Date().getFullYear()}</small>
       </footer>
@@ -209,7 +218,12 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           <Icon name="close" />
         </button>
       </div>
-      <h2 class="serif">{site.name}</h2>
+      <h2
+        class="serif"
+        data-i18n={site.name === '行间与远方' ? 'brandName' : undefined}
+      >
+        {site.name}
+      </h2>
       {site.about ? (
         <p class="plain-text">{site.about}</p>
       ) : (
