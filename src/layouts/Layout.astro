@@ -202,16 +202,12 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       <main id="main">
         <slot />
       </main>
-      <footer>
-        <a
-          href={url()}
-          data-i18n={site.name === '行间与远方' ? 'brandName' : undefined}
-        >
-          {site.name}
-        </a>
-        <span data-i18n="footer">生活不必赶路，文字自有远方。</span>
-        <small>© zepryのblog</small>
-      </footer>
+      {!section && (
+        <footer>
+          <span data-i18n="footer">生活不必赶路，文字自有远方。</span>
+          <small>© zepryのblog</small>
+        </footer>
+      )}
     </div>
     <dialog id="search" class="panel">
       <div class="panel-top">

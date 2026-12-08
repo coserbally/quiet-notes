@@ -16,10 +16,9 @@ const { category, title } = Astro.props;
 <Layout title={title} section={category as 'life' | 'research'}>
   <section class="page-heading">
     <div>
-      <p class="eyebrow">
-        {category === 'life' ? 'ON LIVING' : 'IN THE MAKING'}
-      </p>
-      <h1 data-i18n={category}>{title}</h1>
+      <h1 class="sr-only" data-i18n={category}>
+        {title}
+      </h1>
       <p data-i18n={`${category}Intro`}>
         {category === 'life'
           ? '把生活读慢一点，把自己看清一点。'

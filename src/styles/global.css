@@ -1575,3 +1575,11 @@ html[data-theme='dark'] .section-backdrop::after {
     object-position: 60% 58%;
   }
 }
+
+/* Keep the home footer focused on its closing line. */
+.home-cover footer > span {
+  font-family: 'Songti SC', 'Noto Serif SC', serif;
+  font-size: clamp(15px, 1.3vw, 20px);
+  letter-spacing: 0.08em;
+  color: #fffffff0;
+}
