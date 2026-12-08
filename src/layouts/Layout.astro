@@ -327,17 +327,16 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
               </option>
             </select>
           </label>
-          <label>
-            <span data-i18n="summary">摘要（可选）</span>
-            <input name="description" maxlength="300" />
-          </label>
+          <input type="hidden" name="description" />
           <label>
             <span data-i18n="tagsLabel">标签（用逗号分隔）</span>
             <input name="tags" />
           </label>
         </div>
         <label>
-          <span data-i18n="body">这一刻，想说什么？</span>
+          <span id="body-label" data-i18n="body">
+            这一刻，想说什么？
+          </span>
           <textarea
             name="body"
             rows="7"

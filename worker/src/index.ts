@@ -542,10 +542,10 @@ async function routes(request: Request, env: Env) {
     const target = key(kind, id);
     const old = await getFile(env, session.token, target);
     await checkExpected(old, input.expectedSha);
-    if (!record.body.trim() && !record.images.length)
+    if (kind === 'moments' && !record.body.trim() && !record.images.length)
       throw new HttpError(400, 'Write something or add a photo.');
-    if (kind === 'posts' && (!record.title.trim() || !record.body.trim()))
-      throw new HttpError(400, 'An article needs a title and body.');
+    if (kind === 'posts' && !record.title.trim())
+      throw new HttpError(400, 'An article needs a title.');
     if (
       (record.layout === 'four' && record.images.length !== 4) ||
       (record.layout === 'feature' && record.images.length !== 3)

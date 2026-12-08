@@ -80,6 +80,7 @@ const zh: Record<string, string> = {
   summary: '摘要（可选）',
   tagsLabel: '标签（用逗号分隔）',
   body: '这一刻，想说什么？',
+  bodyOptional: '这一刻，想说什么？（可选）',
   bodyPlaceholder: '从这里开始写……',
   place: '地名（可选）',
   date: '记录时间',
@@ -129,7 +130,7 @@ const zh: Record<string, string> = {
   emptyInput: '请写一点文字，或添加至少一张照片。',
   fourError: '四张等大布局需要恰好 4 张照片。',
   featureError: '一大两小布局需要恰好 3 张照片。',
-  needTitle: '请填写文章标题与正文。',
+  needTitle: '请填写文章标题。',
   deleteConfirm: '将这条记录移入回收站？你可以稍后恢复。',
   restore: '恢复',
   emptyList: '这里暂时没有内容。',
@@ -199,6 +200,7 @@ const en: Record<string, string> = {
   summary: 'Summary (optional)',
   tagsLabel: 'Tags (comma-separated)',
   body: 'What would you like to keep?',
+  bodyOptional: 'What would you like to keep? (optional)',
   bodyPlaceholder: 'Start writing here…',
   place: 'Place (optional)',
   date: 'Date and time',
@@ -250,7 +252,7 @@ const en: Record<string, string> = {
   emptyInput: 'Write something or add at least one photo.',
   fourError: 'Four equal layout needs exactly 4 photos.',
   featureError: 'Featured layout needs exactly 3 photos.',
-  needTitle: 'Please enter an article title and body.',
+  needTitle: 'Please enter an article title.',
   deleteConfirm: 'Move this record to trash? You can restore it later.',
   restore: 'Restore',
   emptyList: 'Nothing here yet.',
@@ -748,6 +750,9 @@ function compose(
     .querySelectorAll<HTMLElement>('.article-fields')
     .forEach((el) => (el.hidden = kind !== 'posts'));
   field('title').required = kind === 'posts';
+  const bodyLabel = $('#body-label');
+  bodyLabel.dataset.i18n = kind === 'posts' ? 'bodyOptional' : 'body';
+  bodyLabel.textContent = t(bodyLabel.dataset.i18n);
   $('#compose-title').textContent = t(
     kind === 'posts' ? 'writeArticle' : 'writeMoment',
   );
@@ -900,12 +905,13 @@ function readRecord() {
   };
 }
 function validate() {
-  if (
-    field('kind').value === 'posts' &&
-    (!field('title').value.trim() || !field('body').value.trim())
-  )
+  if (field('kind').value === 'posts' && !field('title').value.trim())
     throw new Error(t('needTitle'));
-  if (!field('body').value.trim() && !photos.length)
+  if (
+    field('kind').value === 'moments' &&
+    !field('body').value.trim() &&
+    !photos.length
+  )
     throw new Error(t('emptyInput'));
   if (field('layout').value === 'four' && photos.length !== 4)
     throw new Error(t('fourError'));

@@ -1474,22 +1474,7 @@ body:not(.home-cover) > .shell > footer {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(12, 30, 48, 0.56),
-      rgba(12, 30, 48, 0.26) 58%,
-      rgba(12, 30, 48, 0.18) 76%,
-      transparent
-    ),
-    linear-gradient(180deg, transparent 69%, var(--bg) 100%),
-    linear-gradient(
-      90deg,
-      rgba(12, 30, 48, 0.18),
-      transparent 30%,
-      transparent 75%,
-      rgba(12, 30, 48, 0.12)
-    );
+  background: linear-gradient(180deg, transparent 76%, var(--bg) 100%);
 }
 .section-cover[data-section='moments'] .section-backdrop img {
   object-position: 50% 68%;
@@ -1533,9 +1518,20 @@ body:not(.home-cover) > .shell > footer {
   color: #fff;
   text-shadow: 0 2px 18px #10223477;
 }
-.section-cover .page-heading .eyebrow,
 .section-cover .page-heading p:not(.eyebrow) {
-  color: #fffffff0;
+  max-width: 28em;
+  margin: 0;
+  font-family:
+    'Songti SC', 'STSong', 'Noto Serif SC', 'Noto Serif CJK SC', serif;
+  font-size: clamp(20px, 1.8vw, 27px);
+  font-weight: 400;
+  line-height: 1.9;
+  letter-spacing: 0.08em;
+  text-wrap: pretty;
+  color: #fff;
+  text-shadow:
+    0 1px 3px #10223499,
+    0 3px 16px #10223466;
 }
 .section-cover .page-heading .button {
   background: #fffffff0;
@@ -1546,16 +1542,6 @@ body:not(.home-cover) > .shell > footer {
 .section-cover .site-header button:focus-visible,
 .section-cover .site-header a:focus-visible {
   outline-color: #fff;
-}
-html[data-theme='dark'] .section-backdrop::after {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(8, 19, 30, 0.65),
-      rgba(8, 19, 30, 0.35) 65%,
-      transparent
-    ),
-    linear-gradient(180deg, transparent 62%, var(--bg) 100%);
 }
 @media (max-width: 760px) {
   .section-backdrop {
