@@ -1,0 +1,6 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { posts, date, url, categories } from '../lib/blog';
+const all=await posts();const years=[...new Set(all.map(p=>p.data.date.getUTCFullYear()))];
+---
+<Layout title="文章归档 · 留白"><section class="page-heading"><div class="eyebrow">THE ARCHIVE</div><h1>文字的年轮</h1><p>共 {all.length} 篇记录，在时间里慢慢积累。</p></section>{years.map(year=><section class="archive-year"><h2>{year}</h2>{all.filter(p=>p.data.date.getUTCFullYear()===year).map(p=><a class="archive-row" href={url(`posts/${p.id}/`)}><time>{date(p.data.date).slice(5)}</time><span>{p.data.title}</span><small>{categories[p.data.category]}</small></a>)}</section>)}</Layout>

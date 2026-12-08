@@ -1,0 +1,7 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { categories, date, url } from '../lib/blog';
+interface Props { posts: CollectionEntry<'posts'>[] }
+const { posts } = Astro.props;
+---
+<div class="post-list">{posts.map(post=><article class="post-row"><div class="post-meta"><a href={url(`category/${post.data.category}/`)}>{categories[post.data.category]}</a><span>{date(post.data.date)}</span></div><h3><a href={url(`posts/${post.id}/`)}>{post.data.title}</a></h3><p>{post.data.description}</p><div class="post-tags">{post.data.tags.map(tag=><a href={url(`tags/${encodeURIComponent(tag)}/`)}># {tag}</a>)}</div></article>)}</div>

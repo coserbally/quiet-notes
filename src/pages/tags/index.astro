@@ -1,0 +1,6 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { posts, url } from '../../lib/blog';
+const all=await posts();const tags=[...new Set(all.flatMap(p=>p.data.tags))];
+---
+<Layout title="文章标签 · 留白"><section class="page-heading"><div class="eyebrow">CONNECTIONS</div><h1>循着词语，发现文字</h1><p>不同的主题，也许通向同一个问题。</p></section><div class="tag-cloud">{tags.map(tag=><a href={url(`tags/${encodeURIComponent(tag)}/`)}># {tag}<span>{all.filter(p=>p.data.tags.includes(tag)).length}</span></a>)}</div></Layout>

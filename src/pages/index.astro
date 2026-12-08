@@ -1,0 +1,8 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PostList from '../components/PostList.astro';
+import { posts, categories, url } from '../lib/blog';
+const all=await posts();
+---
+<Layout><section class="hero"><div class="eyebrow">A QUIET PLACE FOR THOUGHTS</div><h1>在生活的间隙，<br/>留一点<span>空白。</span></h1><p>写下平凡日子里的微光，也记录尚未有答案的问题。<br class="desktop"/>关于生活、研究，以及我们身处的世界。</p><div class="hero-note"><span class="line"></span>慢慢观察，认真思考，自由书写。</div><span class="hero-mark" aria-hidden="true">白</span></section>
+<section class="home-content"><div><div class="section-heading"><h2>最近的文字</h2><a href={url('archive/')}>全部文章 ↗</a></div><PostList posts={all.slice(0,5)}/></div><aside><div class="aside-block"><span class="eyebrow">ABOUT THIS SPACE</span><h2>你好，欢迎停留。</h2><p>这里是一位普通记录者的文字角落。不急着给出结论，先练习把问题看清。</p><a class="text-link" href={url('about/')}>关于这个博客 ↗</a></div><div class="aside-block"><h3>循着兴趣阅读</h3>{Object.entries(categories).map(([k,v])=><a class="category-link" href={url(`category/${k}/`)}><span>{v}</span><span>{all.filter(p=>p.data.category===k).length.toString().padStart(2,'0')}</span></a>)}</div><blockquote>让文字成为一扇窗，<br/>而不是一堵墙。<small>— 写在这里的初衷</small></blockquote><div class="aside-block tiny">此处文章均为建站示例，<br/>可替换为你自己的文字。</div></aside></section></Layout>
