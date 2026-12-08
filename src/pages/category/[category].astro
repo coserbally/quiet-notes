@@ -13,7 +13,7 @@ export function getStaticPaths() {
 const { category, title } = Astro.props;
 ---
 
-<Layout title={title}>
+<Layout title={title} section={category as 'life' | 'research'}>
   <section class="page-heading">
     <div>
       <p class="eyebrow">

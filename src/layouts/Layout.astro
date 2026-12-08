@@ -2,21 +2,42 @@
 import '../styles/global.css';
 import { getImage } from 'astro:assets';
 import landscape from '../assets/home-landscape.png';
+import momentsCover from '../assets/section-moments.jpg';
+import lifeCover from '../assets/section-life.jpg';
+import researchCover from '../assets/section-research.jpg';
+import travelCover from '../assets/section-travel.jpg';
 import Icon from '../components/Icon.astro';
 import { url, posts, moments } from '../lib/blog';
 import site from '../data/site.json';
 interface Props {
   home?: boolean;
+  section?: 'moments' | 'life' | 'research' | 'travel';
   title?: string;
   description?: string;
 }
 const {
   home = false,
+  section,
   title = site.name,
   description = site.intro || '记录当下，走向远方。',
 } = Astro.props;
 const cover = home
   ? await getImage({ src: landscape, format: 'webp', width: 1672, quality: 88 })
+  : null;
+const sectionImages = {
+  moments: momentsCover,
+  life: lifeCover,
+  research: researchCover,
+  travel: travelCover,
+};
+const sectionImage = section ? sectionImages[section] : null;
+const sectionCover = sectionImage
+  ? await getImage({
+      src: sectionImage,
+      format: 'webp',
+      width: 1600,
+      quality: 86,
+    })
   : null;
 const path = Astro.url.pathname;
 const allPosts = await posts();
@@ -86,7 +107,8 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     </script>
   </head>
   <body
-    class:list={{ 'home-cover': home }}
+    class:list={{ 'home-cover': home, 'section-cover': !!sectionCover }}
+    data-section={section}
     data-api={import.meta.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz'}
     data-base={import.meta.env.BASE_URL}
   >
@@ -101,6 +123,18 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           decoding="async"
         />
         <div class="cover-scrim"></div>
+      </div>
+    )}
+    {sectionCover && sectionImage && (
+      <div class="section-backdrop" aria-hidden="true">
+        <img
+          src={sectionCover.src}
+          width={sectionImage.width}
+          height={sectionImage.height}
+          alt=""
+          fetchpriority="high"
+          decoding="async"
+        />
       </div>
     )}
     <a class="skip" href="#main" data-i18n="skip">
@@ -176,7 +210,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           {site.name}
         </a>
         <span data-i18n="footer">生活不必赶路，文字自有远方。</span>
-        <small>© {new Date().getFullYear()}</small>
+        <small>© zepryのblog</small>
       </footer>
     </div>
     <dialog id="search" class="panel">
