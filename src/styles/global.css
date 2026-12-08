@@ -1250,3 +1250,166 @@ dialog::backdrop {
 .article-owner-actions .danger {
   color: var(--red);
 }
+
+/* Home cover: the photograph stays vivid in the centre; gradients soften its edges. */
+.home-cover {
+  background: #536b85;
+  color: #fff;
+  isolation: isolate;
+}
+.home-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.home-backdrop > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 56%;
+  display: block;
+}
+.home-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(13, 27, 43, 0.53) 0%,
+      rgba(13, 27, 43, 0.17) 25%,
+      transparent 52%,
+      rgba(13, 27, 43, 0.12) 73%,
+      rgba(13, 27, 43, 0.65) 100%
+    ),
+    radial-gradient(
+      ellipse at 50% 45%,
+      transparent 32%,
+      rgba(15, 28, 44, 0.12) 68%,
+      rgba(15, 28, 44, 0.36) 100%
+    );
+}
+.cover-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 19, 30, 0);
+}
+html[data-theme='dark'] .cover-scrim {
+  background: rgba(8, 19, 30, 0.19);
+}
+.home-cover > .shell {
+  max-width: none;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 clamp(24px, 6vw, 100px);
+}
+.home-cover .site-header {
+  flex-shrink: 0;
+}
+.home-cover .masthead {
+  display: none;
+}
+.home-cover .toolbar {
+  padding: 24px 0 18px;
+}
+.home-cover .login,
+.home-cover .language,
+.home-cover .site-header .icon-button {
+  color: #fff;
+  text-shadow: 0 1px 10px #10223466;
+}
+.home-cover .language span,
+.home-cover .tool-divider {
+  color: #ffffff80;
+}
+.home-cover .tool-divider {
+  background: #ffffff55;
+}
+.home-cover nav {
+  justify-content: center;
+  border-color: #ffffff35;
+  gap: clamp(25px, 4vw, 60px);
+}
+.home-cover nav a {
+  color: #ffffffe0;
+}
+.home-cover nav a[aria-current='page'] {
+  color: #fff;
+}
+.home-cover nav a[aria-current='page']::after {
+  background: #fff;
+}
+.home-cover main {
+  flex: 1;
+  min-height: 0;
+}
+.home-cover .home-hero {
+  padding: clamp(70px, 14vh, 170px) 0 65px;
+  text-shadow: 0 2px 25px rgba(17, 36, 57, 0.45);
+}
+.home-cover .home-hero .eyebrow {
+  color: #ffffffe0;
+}
+.home-cover .home-hero h1 {
+  font-size: clamp(43px, 5.4vw, 80px);
+  letter-spacing: 0.18em;
+  margin: 24px 0 18px;
+}
+.home-cover .hero-subtitle {
+  color: #fff;
+}
+.home-cover .intro-text {
+  color: #fffffff0;
+}
+.home-cover footer {
+  margin-top: 20px;
+  border-color: #ffffff30;
+  color: #ffffffcc;
+}
+.home-cover footer > a {
+  color: #fff;
+}
+.home-cover a:focus-visible,
+.home-cover button:focus-visible {
+  outline-color: #fff;
+}
+.home-cover dialog a:focus-visible,
+.home-cover dialog button:focus-visible {
+  outline-color: var(--green);
+}
+@media (max-width: 760px) {
+  .home-backdrop > img {
+    object-position: 82% 50%;
+  }
+  .home-cover > .shell {
+    padding: 0 22px;
+  }
+  .home-cover .toolbar {
+    padding: 18px 0 15px;
+  }
+  .home-cover nav {
+    justify-content: flex-start;
+    gap: 27px;
+  }
+  .home-cover .home-hero {
+    padding: clamp(85px, 17svh, 160px) 0 60px;
+  }
+  .home-cover .home-hero h1 {
+    font-size: clamp(37px, 9vw, 51px);
+    letter-spacing: 0.1em;
+  }
+  .home-cover .hero-subtitle {
+    font-size: 16px;
+    letter-spacing: 3px;
+  }
+  .home-cover .home-hero .eyebrow {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+  }
+  .home-cover footer {
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
+}

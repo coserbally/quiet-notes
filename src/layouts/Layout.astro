@@ -1,16 +1,23 @@
 ---
 import '../styles/global.css';
+import { getImage } from 'astro:assets';
+import landscape from '../assets/home-landscape.png';
 import Icon from '../components/Icon.astro';
 import { url, posts, moments } from '../lib/blog';
 import site from '../data/site.json';
 interface Props {
+  home?: boolean;
   title?: string;
   description?: string;
 }
 const {
+  home = false,
   title = site.name,
   description = site.intro || '记录当下，走向远方。',
 } = Astro.props;
+const cover = home
+  ? await getImage({ src: landscape, format: 'webp', width: 1672, quality: 88 })
+  : null;
 const path = Astro.url.pathname;
 const allPosts = await posts();
 const allMoments = await moments();
@@ -79,9 +86,23 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     </script>
   </head>
   <body
+    class:list={{ 'home-cover': home }}
     data-api={import.meta.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz'}
     data-base={import.meta.env.BASE_URL}
   >
+    {cover && (
+      <div class="home-backdrop" aria-hidden="true">
+        <img
+          src={cover.src}
+          width={1672}
+          height={941}
+          alt=""
+          fetchpriority="high"
+          decoding="async"
+        />
+        <div class="cover-scrim"></div>
+      </div>
+    )}
     <a class="skip" href="#main" data-i18n="skip">
       跳至正文
     </a>
@@ -218,9 +239,6 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         </button>
         <button data-compose="posts" data-i18n="writeArticle">
           写一篇文章
-        </button>
-        <button data-open="todos-editor" data-i18n="manageTodos">
-          管理人生清单
         </button>
         <button data-open="settings" data-i18n="editIntro">
           编辑网站介绍
