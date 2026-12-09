@@ -42,3 +42,42 @@ test('private video drafts retain uploads and remain owner-only',async()=>{
 });
 
 test('video-only moments publish their video and Markdown in one commit',async()=>{const env=makeEnv();const bearer='c'.repeat(64);await env.STORAGE.put(`session:${bearer}`,JSON.stringify({token:'fake-token',expires:Date.now()+100000}));const original=globalThis.fetch;const requests:{url:string;body:any}[]=[];globalThis.fetch=async(input:any,init:any)=>{const url=String(input);const body=init?.body?JSON.parse(init.body):null;requests.push({url,body});if(url.includes('/contents/src/content/moments/'))return new Response('',{status:404});if(url.endsWith('/git/ref/heads/main'))return Response.json({object:{sha:'1'.repeat(40)}});if(url.endsWith('/git/commits/'+'1'.repeat(40)))return Response.json({tree:{sha:'2'.repeat(40)}});if(url.endsWith('/git/blobs'))return Response.json({sha:'5'.repeat(40)});if(url.endsWith('/git/trees'))return Response.json({sha:'3'.repeat(40)});if(url.endsWith('/git/commits'))return Response.json({sha:'4'.repeat(40)});if(url.endsWith('/git/refs/heads/main'))return Response.json({object:{sha:'4'.repeat(40)}});throw new Error(`Unexpected ${url}`)};try{const r=await worker.fetch(new Request('https://test.example/content',{method:'POST',headers:{Authorization:`Bearer ${bearer}`},body:JSON.stringify({kind:'moments',id:'test-only',expectedSha:'',record:{date:'2026-12-09T00:47:00+08:00',body:'',images:[]},uploads:[],videoUpload:{mime:'video/mp4',data:testMp4}})}),env);assert.equal(r.status,200);const tree=requests.find(x=>x.url.endsWith('/git/trees'))!.body;assert.equal(tree.tree.length,2);assert(tree.tree[0].path.endsWith('.mp4'));assert(tree.tree[1].content.includes('video: \"/uploads/'));assert(tree.tree[1].content.includes('2026-12-09T00:47:00+08:00'));assert(tree.tree[1].content.includes('published: true'));assert.equal(requests.filter(x=>x.url.endsWith('/git/commits')).length,1);assert([...env.STORAGE.values.keys()].some(k=>k.startsWith('job:')))}finally{globalThis.fetch=original}});
+
+test('private records and media are stored only in KV and reject anonymous reads',async()=>{
+  const env=makeEnv(),bearer='8'.repeat(64);await env.STORAGE.put(`session:${bearer}`,JSON.stringify({token:'fake-token',expires:Date.now()+100000}));
+  const headers={Authorization:`Bearer ${bearer}`},original=globalThis.fetch;
+  globalThis.fetch=async()=>{throw new Error('Private save must not contact GitHub')};
+  try{
+    const payload={kind:'moments',record:{date:new Date().toISOString(),body:'Private text',images:[null]},uploads:[{index:0,mime:'image/gif',data:btoa('GIF89a-test')}],videoUpload:{mime:'video/mp4',data:testMp4}};
+    let r=await worker.fetch(new Request('https://test.example/private',{method:'POST',headers,body:JSON.stringify(payload)}),env);assert.equal(r.status,200);
+    const saved=await r.json() as any;
+    const url=`https://test.example/private/item?kind=moments&id=${saved.id}`;
+    r=await worker.fetch(new Request(url,{headers}),env);const item=await r.json() as any;assert.equal(item.record.body,'Private text');assert.equal(item.uploads[0].data,payload.uploads[0].data);assert.equal(item.videoUpload.data,testMp4);
+    assert.equal((await worker.fetch(new Request(url),env)).status,401);
+    assert.equal((await worker.fetch(new Request('https://test.example/private'),env)).status,401);
+    const stale=await worker.fetch(new Request('https://test.example/private',{method:'POST',headers,body:JSON.stringify({...payload,id:saved.id,privateVersion:'wrong'})}),env);assert.equal(stale.status,409);
+    const trash=await worker.fetch(new Request('https://test.example/private/trash',{method:'POST',headers,body:JSON.stringify({kind:'moments',id:saved.id,version:saved.version})}),env);assert.equal(trash.status,200);assert.equal((await worker.fetch(new Request(url,{headers}),env)).status,404);
+    const trashKey=[...env.STORAGE.values.keys()].find(k=>k.startsWith('trash:'))!;
+    r=await worker.fetch(new Request(`https://test.example/trash/${trashKey.slice(6)}/restore`,{method:'POST',headers}),env);assert.equal(r.status,200);assert.equal((await r.json() as any).private,true);
+    assert.equal((await worker.fetch(new Request(url,{headers}),env)).status,200);
+  }finally{globalThis.fetch=original;}
+});
+test('public to private removes the public file and keeps an authenticated copy',async()=>{
+  const env=makeEnv(),bearer='7'.repeat(64);await env.STORAGE.put(`session:${bearer}`,JSON.stringify({token:'fake-token',expires:Date.now()+100000}));
+  const headers={Authorization:`Bearer ${bearer}`},original=globalThis.fetch;let tree:any;
+  const content='---\ndate: "2026-12-09T00:00:00Z"\nimages: []\npublished: true\n---\nPrivate after change\n';
+  globalThis.fetch=async(input:any,init:any)=>{const u=String(input),b=init?.body?JSON.parse(init.body):null;
+    if(u.includes('/contents/'))return Response.json({sha:'a'.repeat(40),content:btoa(content)});
+    if(u.endsWith('/git/ref/heads/main'))return Response.json({object:{sha:'1'.repeat(40)}});
+    if(u.endsWith('/git/commits/'+'1'.repeat(40)))return Response.json({tree:{sha:'2'.repeat(40)}});
+    if(u.endsWith('/git/trees')){tree=b;return Response.json({sha:'3'.repeat(40)})}
+    if(u.endsWith('/git/commits'))return Response.json({sha:'4'.repeat(40)});
+    if(u.endsWith('/git/refs/heads/main'))return Response.json({});throw new Error(u);
+  };
+  try{
+    const r=await worker.fetch(new Request('https://test.example/visibility',{method:'POST',headers,body:JSON.stringify({kind:'moments',id:'published-example',expectedSha:'a'.repeat(40),visibility:'private'})}),env);
+    assert.equal(r.status,200);assert.equal(tree.tree.length,1);assert.equal(tree.tree[0].sha,null);assert.equal(tree.tree[0].path,'src/content/moments/published-example.md');
+    assert([...env.STORAGE.values.keys()].some(k=>k==='private:moments:published-example'));
+    assert(![...env.STORAGE.values.keys()].some(k=>k.startsWith('draft:')));
+  }finally{globalThis.fetch=original;}
+});

@@ -40,9 +40,18 @@ const { Content } = await render(post);
         class="text-button"
         data-edit={post.id}
         data-kind="posts"
-        data-i18n="modifyArticle"
+        data-i18n="edit"
       >
-        修改
+        编辑
+      </button>
+      <button
+        type="button"
+        class="text-button"
+        data-permission={post.id}
+        data-kind="posts"
+        data-i18n="permissions"
+      >
+        权限
       </button>
       <button
         type="button"

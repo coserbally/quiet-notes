@@ -37,13 +37,11 @@ const format = (d: Date) =>
       写一条随手记
     </button>
   </section>
+  <section id="private-feed" class="private-feed owner-only" hidden></section>
   {items.length > 0 ? (
     <div class="timeline-layout">
       <aside class="timeline" aria-label="按年月定位">
         <div class="timeline-inner">
-          <span class="timeline-caption" data-i18n="time">
-            时间
-          </span>
           <label for="timeline-slider" class="sr-only" data-i18n="jumpTime">
             拖动切换年月
           </label>
@@ -85,7 +83,7 @@ const format = (d: Date) =>
             class="month-group"
             data-timeline-section={m}
           >
-            <h2 class="month-heading">{m.replace('-', ' / ')}</h2>
+            <h2 class="sr-only">{m.replace('-', ' / ')}</h2>
             {items
               .filter((i) => month(i.entry.data.date) === m)
               .map(({ entry, Content }) => (
@@ -104,12 +102,21 @@ const format = (d: Date) =>
                         编辑
                       </button>
                       <button
+                        type="button"
+                        class="text-button"
+                        data-permission={entry.id}
+                        data-kind="moments"
+                        data-i18n="permissions"
+                      >
+                        权限
+                      </button>
+                      <button
                         data-trash={entry.id}
                         data-kind="moments"
                         class="text-button"
-                        data-i18n="remove"
+                        data-i18n="deleteArticle"
                       >
-                        移入回收站
+                        删除
                       </button>
                     </div>
                   </div>
