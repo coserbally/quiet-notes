@@ -1614,7 +1614,8 @@ html[data-theme='dark'] #theme .theme-moon {
   overflow: visible;
 }
 .welcome-art path {
-  stroke: currentColor;
+  stroke: url(#welcome-ink);
+  filter: url(#welcome-glow);
   stroke-width: 5;
   stroke-linecap: round;
   stroke-linejoin: round;
