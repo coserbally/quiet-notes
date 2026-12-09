@@ -52,6 +52,8 @@
       timer = 0,
       hideTimer = 0,
       failsafe = 0,
+      coverReady = false,
+      readyToLeave = false,
       finished = true;
     let shell;
     const finish = () => {
@@ -70,16 +72,33 @@
     const onKey = (event) => {
       if (event.key === 'Escape') finish();
     };
+    const endWhenReady = () => {
+      if (coverReady) finish();
+      else readyToLeave = true;
+    };
     const start = () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       clearTimeout(failsafe);
       clearTimeout(hideTimer);
       finished = false;
+      coverReady = false;
+      readyToLeave = false;
       welcome.classList.remove('welcome-leaving');
       welcome.hidden = false;
       shell = document.querySelector('.shell');
       if (shell) shell.inert = true;
+      const cover = document.getElementById('home-cover-image');
+      const markReady = () => {
+        coverReady = true;
+        if (readyToLeave) finish();
+      };
+      if (!cover || (cover.complete && cover.naturalWidth > 0)) markReady();
+      else if (cover.decode) cover.decode().then(markReady, markReady);
+      else {
+        cover.addEventListener('load', markReady, { once: true });
+        cover.addEventListener('error', markReady, { once: true });
+      }
       document.addEventListener('keydown', onKey);
       const length = path.getTotalLength();
       path.style.strokeDasharray = `${length} ${length}`;
@@ -92,11 +111,11 @@
         const progress = Math.min(1, elapsed / 2100);
         path.style.strokeDashoffset = String(length * (1 - progress));
         if (progress < 1) frame = requestAnimationFrame(draw);
-        else timer = setTimeout(finish, 600);
+        else timer = setTimeout(endWhenReady, 600);
       };
       frame = requestAnimationFrame(draw);
       // Always release the page if a browser stops delivering animation frames.
-      failsafe = setTimeout(finish, 6000);
+      failsafe = setTimeout(finish, 10000);
     };
     welcome.addEventListener('click', finish);
     if (document.readyState === 'loading')

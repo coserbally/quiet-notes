@@ -25,6 +25,9 @@ const {
 const cover = home
   ? await getImage({ src: landscape, format: 'webp', width: 1672, quality: 88 })
   : null;
+const mobileCover = home
+  ? await getImage({ src: landscape, format: 'webp', width: 840, quality: 72 })
+  : null;
 const sectionImages = {
   moments: momentsCover,
   life: lifeCover,
@@ -91,6 +94,12 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <meta name="color-scheme" content="light dark" />
     <title>{title===site.name?`${site.name} · 记录当下，走向远方`:`${title} · ${site.name}`}</title>
     <link rel="icon" href={url('favicon.svg')} />
+    {cover && mobileCover && (
+      <>
+        <link rel="preload" as="image" href={mobileCover.src} media="(max-width: 760px)" fetchpriority="high" />
+        <link rel="preload" as="image" href={cover.src} media="(min-width: 761px)" fetchpriority="high" />
+      </>
+    )}
     <script is:inline>
       try {
         const t = localStorage.getItem('theme');
@@ -116,14 +125,18 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     {home && <Welcome />}
     {cover && (
       <div class="home-backdrop" aria-hidden="true">
-        <img
-          src={cover.src}
-          width={1672}
-          height={941}
-          alt=""
-          fetchpriority="high"
-          decoding="async"
-        />
+        <picture>
+          {mobileCover && <source media="(max-width: 760px)" srcset={mobileCover.src} type="image/webp" />}
+          <img
+            id="home-cover-image"
+            src={cover.src}
+            width={1672}
+            height={941}
+            alt=""
+            fetchpriority="high"
+            decoding="async"
+          />
+        </picture>
         <div class="cover-scrim"></div>
       </div>
     )}
