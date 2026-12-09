@@ -4,7 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "predev": "node scripts/build-thumbnails.mjs",
     "dev": "astro dev --host 127.0.0.1",
+    "prebuild": "node scripts/build-thumbnails.mjs",
     "build": "astro build",
     "preview": "astro preview --host 127.0.0.1",
     "check": "astro check",
@@ -31,6 +33,7 @@
     "@cloudflare/workers-types": "^5.20261207.1",
     "prettier": "^3.10.2",
     "prettier-plugin-astro": "^1.1.2",
+    "sharp": "^0.35.6",
     "typescript": "^6.0.3",
     "wrangler": "^4.171.1"
   }
