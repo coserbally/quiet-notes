@@ -112,7 +112,11 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       <>
         <script is:inline>
           try {
-            if (localStorage.getItem('quiet-notes-welcome-played') !== '1') {
+            if (
+              sessionStorage.getItem(
+                'quiet-notes-welcome-played-this-tab-v2',
+              ) !== '1'
+            ) {
               document.documentElement.classList.add('welcome-pending');
             }
           } catch {
