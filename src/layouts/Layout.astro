@@ -108,6 +108,24 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <meta name="color-scheme" content="light dark" />
     <title>{title===site.name?`${site.name} · 记录当下，走向远方`:`${title} · ${site.name}`}</title>
     <link rel="icon" href={url('favicon.svg')} />
+    {home && (
+      <>
+        <script is:inline>
+          try {
+            if (localStorage.getItem('quiet-notes-welcome-played') !== '1') {
+              document.documentElement.classList.add('welcome-pending');
+            }
+          } catch {
+            document.documentElement.classList.add('welcome-pending');
+          }
+        </script>
+        <style is:inline>
+          html.welcome-pending .home-cover > .shell {
+            visibility: hidden;
+          }
+        </style>
+      </>
+    )}
     {cover && mobileCover && (
       <>
         <link

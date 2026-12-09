@@ -1683,6 +1683,9 @@ html[data-theme='dark'] #theme .theme-moon {
     opacity 380ms ease,
     visibility 380ms;
 }
+html.welcome-pending .home-cover > .shell {
+  visibility: hidden;
+}
 .welcome-art {
   display: grid;
   justify-items: center;
