@@ -596,6 +596,11 @@ time {
   background: var(--soft);
   border-radius: 3px;
 }
+.gallery picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .gallery img {
   height: 100%;
   width: 100%;
@@ -1787,6 +1792,9 @@ html[data-theme='dark'] #theme .theme-moon {
   height: auto;
   aspect-ratio: auto;
   object-fit: contain;
+}
+.gallery.gallery-single picture {
+  height: auto;
 }
 
 /* The dot and month labels share viewport coordinates instead of separate scales. */
