@@ -45,12 +45,12 @@ const format = (d: Date) =>
           <label for="timeline-slider" class="sr-only" data-i18n="jumpTime">
             拖动切换年月
           </label>
-          {all.length > 1 && (
+          {all.length > 0 && (
             <input
               type="range"
               id="timeline-slider"
               min="0"
-              max={all.length - 1}
+              max={Math.max(1, all.length - 1)}
               value="0"
               step="1"
               aria-valuetext={months[0]}
@@ -63,6 +63,7 @@ const format = (d: Date) =>
               )}
             />
           )}
+          <span class="timeline-track" aria-hidden="true"></span>
           <output id="timeline-output" hidden>
             {months[0]}
           </output>

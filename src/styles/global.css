@@ -1787,3 +1787,102 @@ html[data-theme='dark'] #theme .theme-moon {
   aspect-ratio: auto;
   object-fit: contain;
 }
+
+/* The dot and month labels share viewport coordinates instead of separate scales. */
+.timeline-inner {
+  --rail-height: min(60vh, 460px);
+  height: var(--rail-height);
+  row-gap: 0;
+}
+.timeline-inner #timeline-slider {
+  width: 22px;
+  height: 100%;
+  opacity: 0;
+  position: relative;
+  z-index: 2;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.timeline-track {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 100%;
+  pointer-events: none;
+}
+.timeline-track::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+.timeline-track::after {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: var(--dot-y, 42px);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--green);
+  transform: translate(-50%, -50%);
+}
+.timeline-inner:has(#timeline-slider:focus-visible) .timeline-track {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.timeline-inner .timeline-links {
+  position: relative;
+  height: 100%;
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  display: block;
+}
+.timeline-links a {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 44px;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  transform: translateY(-50%);
+  line-height: 1;
+}
+.timeline-links a.active {
+  height: 84px;
+}
+.timeline-links span,
+.timeline-links strong {
+  line-height: 1;
+  transition: none;
+}
+@media (max-width: 760px) {
+  .timeline-inner {
+    --rail-height: min(60vh, 420px);
+    grid-template-columns: 18px minmax(0, 1fr);
+  }
+  .timeline-inner #timeline-slider,
+  .timeline-track {
+    width: 18px;
+  }
+  .timeline-track::before {
+    left: 8px;
+  }
+  .timeline-track::after {
+    left: 9px;
+  }
+  .timeline-links a {
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .timeline-links a.active {
+    height: 72px;
+  }
+}
