@@ -6,6 +6,11 @@ interface Props {
   aspect?: string;
 }
 const { images, layout = 'auto', aspect = 'square' } = Astro.props;
+const full = (src: string) => url(src.replace(/^\//, ''));
+const preview = (src: string) => {
+  const name = src.match(/^\/uploads\/([a-zA-Z0-9._-]+)\.(?:png|jpe?g|webp)$/i)?.[1];
+  return name ? url(`thumbs/${name}.webp`) : full(src);
+};
 ---
 
 {images.length > 0 && (
@@ -19,12 +24,12 @@ const { images, layout = 'auto', aspect = 'square' } = Astro.props;
   >
     {images.map((src, i) => (
       <a
-        href={url(src.replace(/^\//, ''))}
+        href={full(src)}
         data-photo
         aria-label={`查看图片 ${i + 1}`}
       >
         <img
-          src={url(src.replace(/^\//, ''))}
+          src={preview(src)}
           alt={`配图 ${i + 1}`}
           loading="lazy"
           decoding="async"

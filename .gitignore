@@ -4,6 +4,7 @@ dist/
 .env*
 .DS_Store
 dist-worker/
+public/thumbs/
 .wrangler/
 worker/.wrangler/
 worker/.dev.vars
