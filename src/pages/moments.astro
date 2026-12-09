@@ -1,6 +1,7 @@
 ---
 import { render } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
+import Video from '../components/Video.astro';
 import Gallery from '../components/Gallery.astro';
 import { moments, month, url } from '../lib/blog';
 const all = await moments();
@@ -118,6 +119,7 @@ const format = (d: Date) =>
                     layout={entry.data.layout}
                     aspect={entry.data.aspect}
                   />
+                  <Video src={entry.data.video} />
                   {entry.data.place && (
                     <a
                       class="place-label"

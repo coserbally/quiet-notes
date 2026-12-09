@@ -1,6 +1,7 @@
 ---
 import { render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
+import Video from '../../components/Video.astro';
 import Gallery from '../../components/Gallery.astro';
 import { posts, date, url } from '../../lib/blog';
 export async function getStaticPaths() {
@@ -32,6 +33,7 @@ const { Content } = await render(post);
       images={post.data.images.filter((src) => !post.body?.includes(src))}
       layout={post.data.layout}
     />
+    <Video src={post.data.video} />
     <div class="article-owner-actions owner-only" hidden aria-label="文章管理">
       <button
         type="button"

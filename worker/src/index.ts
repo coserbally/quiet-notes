@@ -38,6 +38,7 @@ const recordSchema = z.object({
     .enum(['original', 'square', 'landscape', 'portrait'])
     .default('square'),
   images: z.array(path.nullable()).max(9).default([]),
+  video: z.union([path.regex(/\.(mp4|webm)$/), z.literal('')]).default(''),
 });
 const siteSchema = z.object({
   name: str(40).min(1),
@@ -68,6 +69,10 @@ const uploadSchema = z.object({
   mime: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
   data: z.string().max(12 * 1024 * 1024),
 });
+const videoUploadSchema = z.object({
+  mime: z.enum(['video/mp4', 'video/webm']),
+  data: z.string().max(14 * 1024 * 1024),
+});
 const payloadSchema = z.object({
   kind: z.enum(['moments', 'posts']),
   id: str(200).default(''),
@@ -77,6 +82,7 @@ const payloadSchema = z.object({
     .default(''),
   record: recordSchema,
   uploads: z.array(uploadSchema).max(9).default([]),
+  videoUpload: videoUploadSchema.optional(),
 });
 type RecordData = z.infer<typeof recordSchema>;
 class HttpError extends Error {
@@ -268,6 +274,31 @@ function validateImage(upload: z.infer<typeof uploadSchema>) {
     (upload.mime === 'image/webp' && isWebp)
   ))
     throw new HttpError(400, 'Image type does not match its contents');
+}
+function validateVideo(upload: z.infer<typeof videoUploadSchema>) {
+  let bytes: string;
+  try {
+    bytes = atob(upload.data);
+  } catch {
+    throw new HttpError(400, 'Invalid video encoding');
+  }
+  if (!bytes.length || bytes.length > 10 * 1024 * 1024)
+    throw new HttpError(413, 'Each video must be between 1 byte and 10 MB');
+  const mp4 =
+    bytes.length >= 24 &&
+    bytes.slice(4, 8) === 'ftyp' &&
+    /^(isom|iso[2-9]|mp4[12]|avc1|M4V |dash)$/.test(bytes.slice(8, 12));
+  const webm =
+    bytes.startsWith('\x1a\x45\xdf\xa3') &&
+    bytes.slice(0, 4096).includes('webm');
+  if (!(
+    (upload.mime === 'video/mp4' && mp4) ||
+    (upload.mime === 'video/webm' && webm)
+  ))
+    throw new HttpError(
+      400,
+      'Use a valid MP4 or WebM video. Convert MOV files to MP4 first.',
+    );
 }
 async function bodyJson(request: Request) {
   if (Number(request.headers.get('Content-Length')) > 20 * 1024 * 1024)
@@ -542,8 +573,14 @@ async function routes(request: Request, env: Env) {
     const target = key(kind, id);
     const old = await getFile(env, session.token, target);
     await checkExpected(old, input.expectedSha);
-    if (kind === 'moments' && !record.body.trim() && !record.images.length)
-      throw new HttpError(400, 'Write something or add a photo.');
+    if (
+      kind === 'moments' &&
+      !record.body.trim() &&
+      !record.images.length &&
+      !record.video &&
+      !input.videoUpload
+    )
+      throw new HttpError(400, 'Write something or add a photo or video.');
     if (kind === 'posts' && !record.title.trim())
       throw new HttpError(400, 'An article needs a title.');
     if (
@@ -581,12 +618,26 @@ async function routes(request: Request, env: Env) {
     }
     if (record.images.some((i) => i === null))
       throw new HttpError(400, 'Missing photo upload');
+    if (input.videoUpload) {
+      validateVideo(input.videoUpload);
+      const videoPath = `/uploads/${crypto.randomUUID()}.${input.videoUpload.mime === 'video/mp4' ? 'mp4' : 'webm'}`;
+      const blob = await github(
+        env,
+        session.token,
+        `${repoPath(env)}/git/blobs`,
+        'POST',
+        { content: input.videoUpload.data, encoding: 'base64' },
+      );
+      files.push({ path: `public${videoPath}`, sha: blob.sha });
+      record.video = videoPath;
+    }
     const meta =
       kind === 'moments'
         ? {
             date: record.date,
             published: true,
             images: record.images,
+            video: record.video,
             layout: record.layout,
             aspect: record.aspect,
             place: record.place,
@@ -603,6 +654,7 @@ async function routes(request: Request, env: Env) {
             place: record.place,
             travelDate: record.travelDate,
             images: record.images,
+            video: record.video,
             layout: record.layout,
           };
     const body = record.body.replace(/upload:(\d+)/g, (_, index) => {
@@ -635,7 +687,8 @@ async function routes(request: Request, env: Env) {
     const id = /^[a-f0-9-]{36}$/.test(raw.draftId)
       ? raw.draftId
       : crypto.randomUUID();
-    const { id: original, ...rest } = input;
+    const { id: original, uploads: discardedUploads, ...rest } = input;
+    if (input.videoUpload) validateVideo(input.videoUpload);
     const photos = input.record.images.map((path, index) => {
       const upload = input.uploads.find((x) => x.index === index);
       if (upload) {
@@ -828,4 +881,4 @@ export default {
     return new Response(response.body, { status: response.status, headers });
   },
 };
-export { recordSchema, siteSchema, validateImage, key };
+export { recordSchema, siteSchema, validateImage, validateVideo, key };
