@@ -65,7 +65,9 @@ const format = (d: Date) =>
               )}
             />
           )}
-          <output id="timeline-output">{months[0]}</output>
+          <output id="timeline-output" hidden>
+            {months[0]}
+          </output>
           <div class="timeline-links">
             {months.map((m, i) => (
               <a href={`#month-${m}`} data-month={m} data-index={i}>

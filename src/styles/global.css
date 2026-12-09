@@ -1676,3 +1676,87 @@ html[data-theme='dark'] #theme .theme-moon {
 #video-editor .entry-video {
   max-height: 280px;
 }
+
+/* Keep the scrubber alongside the month list, with room for the active date. */
+.timeline-layout {
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 36px;
+}
+.timeline-inner {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 18px;
+  border-left: 0;
+  padding-left: 0;
+}
+.timeline-caption {
+  grid-column: 1 / -1;
+}
+#timeline-slider {
+  grid-column: 1;
+  grid-row: 2;
+  height: min(54vh, 420px);
+  margin: 0;
+}
+.timeline-links {
+  grid-column: 2;
+  grid-row: 2;
+  margin: 0;
+  gap: 16px;
+  max-height: min(58vh, 460px);
+  padding: 4px 0 12px;
+}
+.timeline-links a {
+  min-height: 56px;
+  flex-shrink: 0;
+  gap: 7px;
+}
+.timeline-links span,
+.timeline-links strong {
+  transition:
+    font-size 200ms ease,
+    color 200ms ease;
+}
+.timeline-links a.active span {
+  font-size: 33px;
+}
+.timeline-links a.active strong {
+  font-size: 60px;
+}
+@media (max-width: 760px) {
+  .timeline-layout {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .timeline-inner {
+    grid-template-columns: 18px minmax(0, 1fr);
+    column-gap: 8px;
+  }
+  #timeline-slider {
+    width: 18px;
+    height: min(54vh, 360px);
+  }
+  .timeline-links a {
+    min-height: 62px;
+    gap: 0;
+  }
+  .timeline-links span {
+    font-size: 8px;
+  }
+  .timeline-links strong {
+    font-size: 12px;
+  }
+  .timeline-links a.active span {
+    font-size: 24px;
+  }
+  .timeline-links a.active strong {
+    font-size: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timeline-links span,
+  .timeline-links strong {
+    transition: none;
+  }
+}

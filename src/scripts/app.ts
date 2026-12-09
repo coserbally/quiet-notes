@@ -643,9 +643,12 @@ let dragging = false;
 function selectPoint(index: number, scroll = false) {
   const point = points[index];
   if (!point) return;
-  monthLinks.forEach((l) =>
-    l.classList.toggle('active', l.dataset.month === point.month),
-  );
+  monthLinks.forEach((link) => {
+    const active = link.dataset.month === point.month;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'date');
+    else link.removeAttribute('aria-current');
+  });
   if (slider) {
     slider.value = String(index);
     slider.setAttribute(
@@ -679,22 +682,29 @@ monthLinks.forEach((l) =>
 );
 if (points.length) {
   selectPoint(0);
-  const observer = new IntersectionObserver(
-    (entries) => {
-      if (dragging) return;
-      const visible = entries
-        .filter((e) => e.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (visible) {
-        const i = points.findIndex((p) => p.id === visible.target.id);
-        if (i >= 0) selectPoint(i);
-      }
-    },
-    { rootMargin: '-10% 0px -60% 0px', threshold: 0 },
-  );
-  document
-    .querySelectorAll('.moments-feed .moment')
-    .forEach((el) => observer.observe(el));
+  const records = [
+    ...document.querySelectorAll<HTMLElement>('.moments-feed .moment'),
+  ];
+  let scrollFrame = 0;
+  const syncTimeline = () => {
+    scrollFrame = 0;
+    if (dragging) return;
+    const line = Math.min(180, innerHeight * 0.25);
+    const visible = records.find((record) => {
+      const bounds = record.getBoundingClientRect();
+      return bounds.bottom > line && bounds.top < innerHeight;
+    });
+    if (visible) {
+      const index = points.findIndex((point) => point.id === visible.id);
+      if (index >= 0) selectPoint(index);
+    }
+  };
+  const scheduleTimeline = () => {
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(syncTimeline);
+  };
+  addEventListener('scroll', scheduleTimeline, { passive: true });
+  addEventListener('resize', scheduleTimeline);
+  scheduleTimeline();
 } else monthLinks[0]?.classList.add('active');
 let photoGroup: HTMLAnchorElement[] = [];
 let photoIndex = 0;
