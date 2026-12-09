@@ -1,4 +1,5 @@
 import { marked } from 'marked';
+import { activeRecord, timelinePositions } from '../lib/timeline';
 import DOMPurify from 'dompurify';
 type Entry = {
   id: string;
@@ -674,9 +675,47 @@ const monthLinks = [
   ...document.querySelectorAll<HTMLAnchorElement>('[data-month]'),
 ];
 let dragging = false;
+let selectedRecord = 0;
+function alignTimeline() {
+  const rail = document.querySelector<HTMLElement>('.timeline-inner');
+  if (!rail || !monthLinks.length || !points.length) return;
+  const bounds = rail.getBoundingClientRect();
+  const active = monthLinks.findIndex(
+    (link) => link.dataset.month === points[selectedRecord]?.month,
+  );
+  if (active < 0 || !bounds.height) return;
+  const dateCenter = (id: string) => {
+    const record = document.getElementById(id);
+    const date = record?.querySelector('time') || record;
+    const rect = date?.getBoundingClientRect();
+    return rect ? rect.top + rect.height / 2 - bounds.top : 0;
+  };
+  const desired = monthLinks.map((link) =>
+    dateCenter(
+      points.find((point) => point.month === link.dataset.month)?.id || '',
+    ),
+  );
+  const large = innerWidth <= 760 ? 72 : 84;
+  const positions = timelinePositions(
+    desired,
+    active,
+    dateCenter(points[selectedRecord].id),
+    bounds.height,
+    large,
+  );
+  monthLinks.forEach((link, index) => {
+    link.style.top = `${positions[index]}px`;
+    const half = (index === active ? large : 44) / 2;
+    link.hidden =
+      positions[index] < half || positions[index] > bounds.height - half;
+  });
+  rail.style.setProperty('--dot-y', `${positions[active]}px`);
+}
+
 function selectPoint(index: number, scroll = false) {
   const point = points[index];
   if (!point) return;
+  selectedRecord = index;
   monthLinks.forEach((link) => {
     const active = link.dataset.month === point.month;
     link.classList.toggle('active', active);
@@ -699,13 +738,14 @@ function selectPoint(index: number, scroll = false) {
     document
       .getElementById(point.id)
       ?.scrollIntoView({ behavior: 'auto', block: 'start' });
+  alignTimeline();
 }
 slider?.addEventListener('input', () => {
   dragging = true;
-  selectPoint(Number(slider.value), true);
+  selectPoint(Math.min(points.length - 1, Number(slider.value)), true);
 });
 slider?.addEventListener('change', () => {
-  selectPoint(Number(slider.value), true);
+  selectPoint(Math.min(points.length - 1, Number(slider.value)), true);
   dragging = false;
 });
 monthLinks.forEach((l) =>
@@ -723,21 +763,30 @@ if (points.length) {
   const syncTimeline = () => {
     scrollFrame = 0;
     if (dragging) return;
-    const line = Math.min(180, innerHeight * 0.25);
-    const visible = records.find((record) => {
-      const bounds = record.getBoundingClientRect();
-      return bounds.bottom > line && bounds.top < innerHeight;
-    });
-    if (visible) {
-      const index = points.findIndex((point) => point.id === visible.id);
+    const line = Math.min(100, innerHeight * 0.16);
+    const tops = records.map(
+      (record) =>
+        (record.querySelector('time') || record).getBoundingClientRect().top,
+    );
+    const current = records[activeRecord(tops, line)];
+    if (current) {
+      const index = points.findIndex((point) => point.id === current.id);
       if (index >= 0) selectPoint(index);
     }
+    alignTimeline();
   };
   const scheduleTimeline = () => {
     if (!scrollFrame) scrollFrame = requestAnimationFrame(syncTimeline);
   };
   addEventListener('scroll', scheduleTimeline, { passive: true });
   addEventListener('resize', scheduleTimeline);
+  const sizeObserver = new ResizeObserver(scheduleTimeline);
+  document
+    .querySelectorAll('.moments-feed, .timeline-inner')
+    .forEach((element) => sizeObserver.observe(element));
+  document
+    .querySelectorAll('.moments-feed img')
+    .forEach((image) => image.addEventListener('load', scheduleTimeline));
   scheduleTimeline();
 } else monthLinks[0]?.classList.add('active');
 let photoGroup: HTMLAnchorElement[] = [];
