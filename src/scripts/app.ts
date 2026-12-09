@@ -35,6 +35,12 @@ const data = JSON.parse(document.querySelector('#blog-data')!.textContent!) as {
 const zh: Record<string, string> = {
   brandName: '行间与远方',
   aboutOwner: '关于号主',
+  journalStart: '开始记录……',
+  saveDraftShort: '存草稿',
+  savePrivate: '保存',
+  headingFormat: '标题',
+  quoteFormat: '引用',
+  listFormat: '列表',
   permissions: '权限',
   visibility: '谁可以查看',
   publicVisibility: '公开',
@@ -171,6 +177,12 @@ const zh: Record<string, string> = {
 const en: Record<string, string> = {
   brandName: 'Between Lines & Beyond',
   aboutOwner: 'About the author',
+  journalStart: 'Start writing…',
+  saveDraftShort: 'Save draft',
+  savePrivate: 'Save',
+  headingFormat: 'Heading',
+  quoteFormat: 'Quote',
+  listFormat: 'List',
   permissions: 'Permissions',
   visibility: 'Who can view',
   publicVisibility: 'Public',
@@ -896,9 +908,115 @@ function compose(
     : null;
   renderVideo();
   dirty = false;
+  configureJournal(true);
   open('composer');
+  if (dialog('composer').classList.contains('journal-mode'))
+    requestAnimationFrame(() => {
+      growJournalBody();
+      field('title').focus();
+    });
 }
 form.addEventListener('input', () => (dirty = true));
+function journalDate() {
+  const value = new Date(field('date').value);
+  $('#journal-date').textContent = Number.isNaN(value.valueOf())
+    ? ''
+    : new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : 'zh-CN', {
+        month: 'long',
+        day: 'numeric',
+        weekday: 'short',
+      }).format(value);
+}
+function growJournalBody() {
+  if (!dialog('composer').classList.contains('journal-mode')) return;
+  const body = field('body') as unknown as HTMLTextAreaElement;
+  body.style.height = 'auto';
+  body.style.height = `${Math.max(420, body.scrollHeight)}px`;
+}
+function configureJournal(reset = false) {
+  const journal =
+    field('kind').value === 'posts' && field('category').value === 'life';
+  const composer = dialog('composer');
+  composer.classList.toggle('journal-mode', journal);
+  if (reset) {
+    composer.classList.remove('journal-settings-open');
+    $('#journal-format').hidden = true;
+    $('#journal-format-toggle').setAttribute('aria-expanded', 'false');
+    $('#journal-settings-toggle').setAttribute('aria-expanded', 'false');
+  }
+  field('body').dataset.placeholder = journal
+    ? 'journalStart'
+    : 'bodyPlaceholder';
+  field('body').placeholder = t(journal ? 'journalStart' : 'bodyPlaceholder');
+  if (!journal) field('body').style.removeProperty('height');
+  const label =
+    field('visibility').value === 'private' ? 'savePrivate' : 'publish';
+  $('#journal-publish').dataset.i18n = label;
+  $('#journal-publish').textContent = t(label);
+  journalDate();
+  requestAnimationFrame(growJournalBody);
+}
+$('#journal-save').onclick = () => $('#save-draft').click();
+$('#journal-preview').onclick = () => $('#preview-button').click();
+$('#journal-publish').onclick = () => form.requestSubmit();
+$('#journal-format-toggle').onclick = () => {
+  const bar = $('#journal-format');
+  bar.hidden = !bar.hidden;
+  $('#journal-format-toggle').setAttribute(
+    'aria-expanded',
+    String(!bar.hidden),
+  );
+};
+$('#journal-settings-toggle').onclick = () => {
+  const expanded = dialog('composer').classList.toggle('journal-settings-open');
+  $('#journal-settings-toggle').setAttribute('aria-expanded', String(expanded));
+};
+document
+  .querySelectorAll<HTMLElement>('[data-journal-trigger]')
+  .forEach((button) => {
+    button.onclick = () => $('#' + button.dataset.journalTrigger).click();
+  });
+document
+  .querySelectorAll<HTMLElement>('[data-journal-format]')
+  .forEach((button) => {
+    button.onmousedown = (event) => event.preventDefault();
+    button.onclick = () => {
+      const body = field('body') as unknown as HTMLTextAreaElement;
+      const begin = body.selectionStart,
+        end = body.selectionEnd,
+        selected = body.value.slice(begin, end);
+      const pairs: Record<string, [string, string]> = {
+        heading: ['## ', ''],
+        bold: ['**', '**'],
+        italic: ['*', '*'],
+        quote: ['> ', ''],
+        list: ['- ', ''],
+      };
+      const [before, after] = pairs[button.dataset.journalFormat!] || ['', ''];
+      const prefix =
+        ['heading', 'quote', 'list'].includes(button.dataset.journalFormat!) &&
+        begin > 0 &&
+        body.value[begin - 1] !== '\n'
+          ? '\n'
+          : '';
+      body.setRangeText(prefix + before + selected + after, begin, end, 'end');
+      body.focus();
+      body.setSelectionRange(
+        begin + prefix.length + before.length,
+        begin + prefix.length + before.length + selected.length,
+      );
+      dirty = true;
+      growJournalBody();
+    };
+  });
+form.addEventListener('input', (event) => {
+  const name = (event.target as HTMLInputElement).name;
+  if (name === 'body') growJournalBody();
+  if (name === 'date') journalDate();
+});
+field('category').addEventListener('change', () => configureJournal());
+field('visibility').addEventListener('change', () => configureJournal());
+
 async function editEntry(kind: Entry['kind'], id: string) {
   try {
     const result = await api(
@@ -1435,6 +1553,7 @@ async function managedList(type: 'drafts' | 'content' | 'trash') {
             renderVideo();
             field('visibility').value = draft.visibility || 'public';
             field('privateVersion').value = draft.privateVersion || '';
+            configureJournal();
             activeDraft = item.id;
           } else if (type === 'content') await editEntry('posts', item.id);
           else {
@@ -1566,6 +1685,7 @@ async function editPrivate(kind: Entry['kind'], id: string) {
     field('visibility').value = 'private';
     field('visibility').disabled = true;
     field('privateVersion').value = item.version;
+    configureJournal();
     photos = item.record.images.map((path: string | null, index: number) => {
       const upload = item.uploads.find(
         (p: { index: number }) => p.index === index,

@@ -336,6 +336,109 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     </dialog>
     <dialog id="composer" class="panel composer">
       <form id="compose-form">
+        <div class="journal-toolbar">
+          <div class="journal-toolbar-start">
+            <button
+              type="button"
+              class="journal-round"
+              data-close
+              aria-label="返回 / Back"
+            >
+              <Icon name="back" />
+            </button>
+            <span id="journal-date"></span>
+          </div>
+          <div class="journal-tools">
+            <button
+              type="button"
+              class="journal-round"
+              data-journal-trigger="photo-input"
+              aria-label="添加照片 / Add photos"
+              title="添加照片 / Add photos"
+            >
+              <Icon name="photo" />
+            </button>
+            <button
+              type="button"
+              class="journal-round"
+              data-journal-trigger="video-input"
+              aria-label="添加视频 / Add video"
+              title="添加视频 / Add video"
+            >
+              <Icon name="video" />
+            </button>
+            <button
+              type="button"
+              class="journal-round"
+              id="journal-format-toggle"
+              aria-expanded="false"
+              aria-controls="journal-format"
+              aria-label="文字格式 / Text formatting"
+            >
+              Aa
+            </button>
+          </div>
+          <div class="journal-toolbar-end">
+            <button
+              type="button"
+              class="journal-round"
+              id="journal-settings-toggle"
+              aria-expanded="false"
+              aria-label="更多设置 / More settings"
+              title="更多设置 / More settings"
+            >
+              <Icon name="more" />
+            </button>
+            <button
+              type="button"
+              class="journal-round journal-draft"
+              id="journal-save"
+              data-i18n="saveDraftShort"
+            >
+              存草稿
+            </button>
+            <button
+              type="button"
+              class="button journal-publish"
+              id="journal-publish"
+              data-i18n="publish"
+            >
+              公开发布
+            </button>
+          </div>
+        </div>
+        <div id="journal-format" class="journal-format" hidden>
+          <button
+            type="button"
+            data-journal-format="heading"
+            data-i18n="headingFormat"
+          >
+            标题
+          </button>
+          <button type="button" data-journal-format="bold">
+            <strong>B</strong>
+          </button>
+          <button type="button" data-journal-format="italic">
+            <em>I</em>
+          </button>
+          <button
+            type="button"
+            data-journal-format="quote"
+            data-i18n="quoteFormat"
+          >
+            引用
+          </button>
+          <button
+            type="button"
+            data-journal-format="list"
+            data-i18n="listFormat"
+          >
+            列表
+          </button>
+          <button type="button" id="journal-preview" data-i18n="preview">
+            预览
+          </button>
+        </div>
         <div class="panel-top">
           <h2 id="compose-title" data-i18n="writeMoment">
             写一条随手记
@@ -353,7 +456,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         <input type="hidden" name="id" />
         <input type="hidden" name="sha" />
         <input type="hidden" name="privateVersion" />
-        <label>
+        <label class="journal-setting">
           <span data-i18n="permissions">权限</span>
           <select name="visibility">
             <option value="public" data-i18n="publicVisibility">
@@ -365,11 +468,16 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           </select>
         </label>
         <div class="article-fields" hidden>
-          <label>
+          <label class="journal-title-field">
             <span data-i18n="title">标题</span>
-            <input name="title" maxlength="160" />
+            <input
+              name="title"
+              maxlength="160"
+              data-placeholder="title"
+              placeholder="标题"
+            />
           </label>
-          <label>
+          <label class="journal-setting">
             <span data-i18n="category">分类</span>
             <select name="category">
               <option value="life" data-i18n="life">
@@ -384,12 +492,12 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             </select>
           </label>
           <input type="hidden" name="description" />
-          <label>
+          <label class="journal-setting">
             <span data-i18n="tagsLabel">标签（用逗号分隔）</span>
             <input name="tags" />
           </label>
         </div>
-        <label>
+        <label class="journal-body-field">
           <span id="body-label" data-i18n="body">
             这一刻，想说什么？
           </span>
@@ -401,7 +509,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             placeholder="从这里开始写……"
           ></textarea>
         </label>
-        <div class="field-pair">
+        <div class="field-pair journal-setting">
           <label>
             <span data-i18n="place">地名（可选）</span>
             <input
@@ -417,12 +525,12 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           </label>
         </div>
         <div class="article-fields" hidden>
-          <label>
+          <label class="journal-setting">
             <span data-i18n="travelDate">旅行日期（可选）</span>
             <input name="travelDate" maxlength="100" />
           </label>
         </div>
-        <div class="upload-head">
+        <div class="upload-head journal-setting">
           <span data-i18n="photos">配图 · 最多 9 张</span>
           <label class="upload-button">
             <span data-i18n="addPhotos">添加照片</span>
@@ -436,7 +544,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           </label>
         </div>
         <div id="photo-editor"></div>
-        <div class="upload-head">
+        <div class="upload-head journal-setting">
           <span data-i18n="videoLabel">视频 · 最多 1 个，10 MB 以内</span>
           <label class="upload-button">
             <span data-i18n="addVideo">添加 / 替换视频</span>
@@ -448,20 +556,20 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             />
           </label>
         </div>
-        <p class="muted" data-i18n="videoHint">
+        <p class="muted journal-setting" data-i18n="videoHint">
           支持 MP4、WebM。手机拍摄的 MOV 请先转换为 MP4。
         </p>
         <div id="video-editor"></div>
         <button
           type="button"
           id="insert-gallery"
-          class="text-button article-fields"
+          class="text-button article-fields journal-setting"
           hidden
           data-i18n="insertGallery"
         >
           在正文插入当前图组
         </button>
-        <div class="field-pair">
+        <div class="field-pair journal-setting">
           <label>
             <span data-i18n="layout">图片组合</span>
             <select name="layout">
@@ -509,7 +617,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             公开发布
           </button>
         </div>
-        <p class="form-note" data-i18n="publicNote">
+        <p class="form-note journal-setting" data-i18n="publicNote">
           发布的文字和照片将公开；私人草稿仅自己可见。
         </p>
       </form>
