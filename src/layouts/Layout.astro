@@ -7,6 +7,7 @@ import lifeCover from '../assets/section-life.jpg';
 import researchCover from '../assets/section-research.jpg';
 import travelCover from '../assets/section-travel.jpg';
 import Icon from '../components/Icon.astro';
+import Welcome from '../components/Welcome.astro';
 import { url, posts, moments } from '../lib/blog';
 import site from '../data/site.json';
 interface Props {
@@ -112,6 +113,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     data-api={import.meta.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz'}
     data-base={import.meta.env.BASE_URL}
   >
+    {home && <Welcome />}
     {cover && (
       <div class="home-backdrop" aria-hidden="true">
         <img
@@ -236,17 +238,13 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     </dialog>
     <dialog id="about" class="panel">
       <div class="panel-top">
-        <span class="eyebrow">ABOUT THIS JOURNAL</span>
+        <h2 class="serif" data-i18n="aboutOwner">
+          关于号主
+        </h2>
         <button class="icon-button" data-close aria-label="关闭">
           <Icon name="close" />
         </button>
       </div>
-      <h2
-        class="serif"
-        data-i18n={site.name === '行间与远方' ? 'brandName' : undefined}
-      >
-        {site.name}
-      </h2>
       {site.about ? (
         <p class="plain-text">{site.about}</p>
       ) : (
@@ -385,6 +383,22 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           </label>
         </div>
         <div id="photo-editor"></div>
+        <div class="upload-head">
+          <span data-i18n="videoLabel">视频 · 最多 1 个，10 MB 以内</span>
+          <label class="upload-button">
+            <span data-i18n="addVideo">添加 / 替换视频</span>
+            <input
+              id="video-input"
+              type="file"
+              accept="video/mp4,video/webm,.mp4,.webm"
+              hidden
+            />
+          </label>
+        </div>
+        <p class="muted" data-i18n="videoHint">
+          支持 MP4、WebM。手机拍摄的 MOV 请先转换为 MP4。
+        </p>
+        <div id="video-editor"></div>
         <button
           type="button"
           id="insert-gallery"

@@ -11,6 +11,7 @@ type Entry = {
   place?: string;
   tags?: string[];
   images: string[];
+  video?: string;
   layout?: string;
   aspect?: string;
   travelDate?: string;
@@ -32,6 +33,13 @@ const data = JSON.parse(document.querySelector('#blog-data')!.textContent!) as {
 };
 const zh: Record<string, string> = {
   brandName: '行间与远方',
+  aboutOwner: '关于号主',
+  videoLabel: '视频 · 最多 1 个，10 MB 以内',
+  addVideo: '添加 / 替换视频',
+  videoHint: '支持 MP4、WebM。手机拍摄的 MOV 请先转换为 MP4。',
+  removeVideo: '移除视频',
+  invalidVideo: '请选择 10 MB 以内的 MP4 或 WebM 视频。MOV 请先转换为 MP4。',
+  mediaLimit: '本次上传内容过大，请减少图片或压缩视频后重试。',
   home: '首页',
   moments: '随手记',
   life: '人生随笔',
@@ -127,7 +135,7 @@ const zh: Record<string, string> = {
   retry: '重试',
   cancel: '取消',
   unsaved: '放弃当前未保存的修改？',
-  emptyInput: '请写一点文字，或添加至少一张照片。',
+  emptyInput: '请写一点文字，或添加照片或视频。',
   fourError: '四张等大布局需要恰好 4 张照片。',
   featureError: '一大两小布局需要恰好 3 张照片。',
   needTitle: '请填写文章标题。',
@@ -153,6 +161,14 @@ const zh: Record<string, string> = {
 };
 const en: Record<string, string> = {
   brandName: 'Between Lines & Beyond',
+  aboutOwner: 'About the author',
+  videoLabel: 'Video · one file, up to 10 MB',
+  addVideo: 'Add / replace video',
+  videoHint: 'MP4 and WebM supported. Convert MOV videos to MP4 first.',
+  removeVideo: 'Remove video',
+  invalidVideo:
+    'Choose an MP4 or WebM video up to 10 MB. Convert MOV to MP4 first.',
+  mediaLimit: 'This upload is too large. Reduce photos or compress the video.',
   home: 'Home',
   moments: 'Moments',
   life: 'Life & Essays',
@@ -249,7 +265,7 @@ const en: Record<string, string> = {
   retry: 'Retry',
   cancel: 'Cancel',
   unsaved: 'Discard your unsaved changes?',
-  emptyInput: 'Write something or add at least one photo.',
+  emptyInput: 'Write something or add a photo or video.',
   fourError: 'Four equal layout needs exactly 4 photos.',
   featureError: 'Featured layout needs exactly 3 photos.',
   needTitle: 'Please enter an article title.',
@@ -353,6 +369,7 @@ $('#theme').onclick = () => {
 let dirty = false;
 let authorized = false;
 let photos: Photo[] = [];
+let video: Photo | null = null;
 let managedSite = structuredClone(data.site);
 let siteSha = '';
 let activeDraft = '';
@@ -728,6 +745,8 @@ function resetPhotos() {
     if (p.url.startsWith('blob:')) URL.revokeObjectURL(p.url);
   });
   photos = [];
+  if (video?.url.startsWith('blob:')) URL.revokeObjectURL(video.url);
+  video = null;
 }
 function compose(
   kind: Entry['kind'],
@@ -776,6 +795,10 @@ function compose(
     url: publicUrl(path),
   }));
   renderPhotos();
+  video = entry?.video
+    ? { path: entry.video, url: publicUrl(entry.video) }
+    : null;
+  renderVideo();
   dirty = false;
   open('composer');
 }
@@ -839,6 +862,62 @@ function renderPhotos() {
     area.append(item);
   });
 }
+function renderVideo() {
+  const area = $('#video-editor');
+  area.replaceChildren();
+  if (!video) return;
+  const player = document.createElement('video');
+  player.src = video.url;
+  player.controls = true;
+  player.playsInline = true;
+  player.preload = 'metadata';
+  player.className = 'entry-video';
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'text-button';
+  remove.dataset.i18n = 'removeVideo';
+  remove.textContent = t('removeVideo');
+  remove.onclick = () => {
+    if (video?.url.startsWith('blob:')) URL.revokeObjectURL(video.url);
+    video = null;
+    dirty = true;
+    renderVideo();
+  };
+  area.append(player, remove);
+}
+$('#video-input').onchange = async (event) => {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const mime =
+      file.type ||
+      (file.name.toLowerCase().endsWith('.mp4')
+        ? 'video/mp4'
+        : file.name.toLowerCase().endsWith('.webm')
+          ? 'video/webm'
+          : '');
+    if (
+      !['video/mp4', 'video/webm'].includes(mime) ||
+      !file.size ||
+      file.size > 10 * 1024 * 1024
+    )
+      throw new Error(t('invalidVideo'));
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = () => reject(new Error(t('invalidVideo')));
+      reader.readAsDataURL(file);
+    });
+    if (video?.url.startsWith('blob:')) URL.revokeObjectURL(video.url);
+    video = { url: URL.createObjectURL(file), data, mime };
+    dirty = true;
+    renderVideo();
+  } catch (error) {
+    errorFeedback(error);
+  }
+  input.value = '';
+};
 async function photoFromFile(file: File): Promise<Photo> {
   if (
     !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(
@@ -898,6 +977,7 @@ function readRecord() {
     expectedSha: field('sha').value,
     record: {
       body: field('body').value,
+      video: video?.path || '',
       title: field('title').value.trim(),
       description: field('description').value.trim(),
       category: field('category').value,
@@ -912,6 +992,9 @@ function readRecord() {
       aspect: field('aspect').value,
       images: photos.map((p) => p.path || null),
     },
+    videoUpload: video?.data
+      ? { data: video.data, mime: video.mime }
+      : undefined,
     uploads: photos
       .map((p, index) =>
         p.data ? { index, data: p.data, mime: p.mime } : null,
@@ -920,12 +1003,15 @@ function readRecord() {
   };
 }
 function validate() {
+  if (JSON.stringify(readRecord()).length > 19 * 1024 * 1024)
+    throw new Error(t('mediaLimit'));
   if (field('kind').value === 'posts' && !field('title').value.trim())
     throw new Error(t('needTitle'));
   if (
     field('kind').value === 'moments' &&
     !field('body').value.trim() &&
-    !photos.length
+    !photos.length &&
+    !video
   )
     throw new Error(t('emptyInput'));
   if (field('layout').value === 'four' && photos.length !== 4)
@@ -960,6 +1046,15 @@ $('#preview-button').onclick = () => {
       gallery.append(a);
     });
     area.append(gallery);
+    if (video) {
+      const player = document.createElement('video');
+      player.src = video.url;
+      player.controls = true;
+      player.playsInline = true;
+      player.preload = 'metadata';
+      player.className = 'entry-video';
+      area.append(player);
+    }
     open('preview');
   } catch (e) {
     errorFeedback(e);
@@ -988,6 +1083,8 @@ form.onsubmit = async (e) => {
 $('#save-draft').onclick = async () => {
   try {
     const payload = readRecord();
+    if (JSON.stringify(payload).length > 19 * 1024 * 1024)
+      throw new Error(t('mediaLimit'));
     feedback(t('saving'), '', [], true);
     const result = await api('/drafts', {
       method: 'POST',
@@ -1220,6 +1317,13 @@ async function managedList(type: 'drafts' | 'content' | 'trash') {
                 : `data:${p.mime};base64,${p.data}`,
             }));
             renderPhotos();
+            if (draft.videoUpload)
+              video = {
+                data: draft.videoUpload.data,
+                mime: draft.videoUpload.mime,
+                url: `data:${draft.videoUpload.mime};base64,${draft.videoUpload.data}`,
+              };
+            renderVideo();
             activeDraft = item.id;
           } else if (type === 'content') await editEntry('posts', item.id);
           else {

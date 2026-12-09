@@ -1583,3 +1583,96 @@ html[data-theme='dark'] #theme .theme-sun {
 html[data-theme='dark'] #theme .theme-moon {
   display: inline-flex;
 }
+
+/* A short, dismissible handwritten greeting on the first home visit. */
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    opacity 380ms ease,
+    visibility 380ms;
+}
+.welcome-art {
+  display: grid;
+  justify-items: center;
+  width: min(320px, 70vw);
+}
+.welcome-art svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.welcome-art path {
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: welcome-write 1.55s cubic-bezier(0.35, 0, 0.3, 1) 100ms forwards;
+}
+.welcome-greeting {
+  font-family: 'Songti SC', 'STSong', serif;
+  font-size: clamp(24px, 5vw, 32px);
+  letter-spacing: 0.3em;
+  padding-left: 0.3em;
+  opacity: 0;
+  animation: welcome-appear 600ms ease 850ms forwards;
+}
+.welcome-hint {
+  margin-top: 42px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  opacity: 0;
+  animation: welcome-appear 500ms ease 1300ms forwards;
+}
+.welcome-leaving {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@keyframes welcome-write {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes welcome-appear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome {
+    display: none !important;
+  }
+}
+
+.entry-video {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  margin: 20px 0;
+  border-radius: 6px;
+  background: #121715;
+  object-fit: contain;
+}
+#video-editor .entry-video {
+  max-height: 280px;
+}

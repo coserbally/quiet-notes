@@ -19,6 +19,11 @@ const posts = defineCollection({
     travelDate: z.string().default(''),
     cover: z.string().default(''),
     images,
+    video: z
+      .string()
+      .regex(/^\/uploads\/[a-zA-Z0-9._-]+\.(mp4|webm)$/)
+      .or(z.literal(''))
+      .default(''),
     layout,
   }),
 });
@@ -27,6 +32,11 @@ const moments = defineCollection({
   schema: z.object({
     date: z.coerce.date(),
     images,
+    video: z
+      .string()
+      .regex(/^\/uploads\/[a-zA-Z0-9._-]+\.(mp4|webm)$/)
+      .or(z.literal(''))
+      .default(''),
     layout,
     aspect: z
       .enum(['original', 'square', 'landscape', 'portrait'])

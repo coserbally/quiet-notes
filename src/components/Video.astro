@@ -1,0 +1,18 @@
+---
+import { url } from '../lib/blog';
+interface Props {
+  src?: string;
+}
+const { src } = Astro.props;
+---
+
+{src && (
+  <video
+    class="entry-video"
+    src={url(src.replace(/^\//, ''))}
+    controls
+    playsinline
+    preload="metadata"
+    aria-label="视频 / Video"
+  ></video>
+)}
