@@ -191,6 +191,39 @@ nav a[aria-current='page']:after {
   width: 100%;
   left: 0;
 }
+nav a[data-nav-pending] {
+  color: var(--green);
+}
+nav a[data-nav-pending]::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: currentColor;
+}
+body.nav-pending::before {
+  content: '';
+  position: fixed;
+  z-index: 10000;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--green);
+  transform-origin: left;
+  animation: nav-loading 1s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes nav-loading {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
+}
 .home-hero {
   text-align: center;
   padding: 73px 0 47px;
@@ -1478,6 +1511,11 @@ body:not(.home-cover) > .shell > footer {
   height: 100%;
   object-fit: cover;
 }
+.section-backdrop picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .section-backdrop::after {
   content: '';
   position: absolute;
@@ -1519,6 +1557,9 @@ body:not(.home-cover) > .shell > footer {
 }
 .section-cover nav a[aria-current='page']::after {
   background: #fff;
+}
+.section-cover nav a[data-nav-pending] {
+  color: #fff;
 }
 .section-cover .page-heading {
   min-height: 245px;
