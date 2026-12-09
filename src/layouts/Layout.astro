@@ -6,6 +6,7 @@ import momentsCover from '../assets/section-moments-clear.png';
 import lifeCover from '../assets/section-life.jpg';
 import researchCover from '../assets/section-research.jpg';
 import travelCover from '../assets/section-travel.jpg';
+import coverPlaceholders from '../data/cover-placeholders.json';
 import Icon from '../components/Icon.astro';
 import Welcome from '../components/Welcome.astro';
 import { url, posts, moments } from '../lib/blog';
@@ -51,6 +52,11 @@ const mobileSectionCover = sectionImage
       quality: 72,
     })
   : null;
+const backdropPlaceholder = home
+  ? coverPlaceholders.home
+  : section
+    ? coverPlaceholders[section]
+    : null;
 const path = Astro.url.pathname;
 const allPosts = await posts();
 const allMoments = await moments();
@@ -162,7 +168,11 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
   >
     {home && <Welcome />}
     {cover && (
-      <div class="home-backdrop" aria-hidden="true">
+      <div
+        class="home-backdrop"
+        aria-hidden="true"
+        style={`--cover-placeholder: url("${backdropPlaceholder}")`}
+      >
         <picture>
           {mobileCover && (
             <source
@@ -185,7 +195,11 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       </div>
     )}
     {sectionCover && mobileSectionCover && sectionImage && (
-      <div class="section-backdrop" aria-hidden="true">
+      <div
+        class="section-backdrop"
+        aria-hidden="true"
+        style={`--cover-placeholder: url("${backdropPlaceholder}")`}
+      >
         <picture>
           <source
             media="(max-width: 760px)"
@@ -203,6 +217,35 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         </picture>
       </div>
     )}
+    <script is:inline>
+      (() => {
+        const backdrop = document.querySelector(
+          '.home-backdrop, .section-backdrop',
+        );
+        const image = backdrop?.querySelector('img');
+        if (!image) return;
+        const reveal = () => backdrop.classList.add('is-loaded');
+        const decode = () => {
+          if (image.decode)
+            image.decode().then(reveal, () => {
+              if (image.naturalWidth) reveal();
+            });
+          else reveal();
+        };
+        if (image.complete && image.naturalWidth) decode();
+        else image.addEventListener('load', decode, { once: true });
+      })();
+    </script>
+    <noscript>
+      <style>
+        .home-backdrop img,
+        .section-backdrop img {
+          opacity: 1;
+          filter: none;
+          transform: none;
+        }
+      </style>
+    </noscript>
     <a class="skip" href="#main" data-i18n="skip">
       跳至正文
     </a>

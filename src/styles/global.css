@@ -1302,6 +1302,9 @@ dialog::backdrop {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  background-image: var(--cover-placeholder);
+  background-size: cover;
+  background-position: 50% 56%;
 }
 .home-backdrop > picture,
 .home-backdrop img {
@@ -1312,6 +1315,28 @@ dialog::backdrop {
 .home-backdrop img {
   object-fit: cover;
   object-position: 50% 56%;
+}
+.home-backdrop img,
+.section-backdrop img {
+  opacity: 0;
+  filter: blur(14px);
+  transform: scale(1.035);
+  transition:
+    opacity 800ms ease,
+    filter 1100ms ease,
+    transform 1100ms ease;
+}
+.home-backdrop.is-loaded img,
+.section-backdrop.is-loaded img {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-backdrop img,
+  .section-backdrop img {
+    transition: none;
+  }
 }
 .home-backdrop::after {
   content: '';
@@ -1423,6 +1448,9 @@ html[data-theme='dark'] .cover-scrim {
   outline-color: var(--green);
 }
 @media (max-width: 760px) {
+  .home-backdrop {
+    background-position: 82% 50%;
+  }
   .home-backdrop img {
     object-position: 82% 50%;
   }
@@ -1504,6 +1532,9 @@ body:not(.home-cover) > .shell > footer {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  background-image: var(--cover-placeholder);
+  background-size: cover;
+  background-position: center;
 }
 .section-backdrop img {
   display: block;
