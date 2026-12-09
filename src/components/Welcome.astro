@@ -7,10 +7,7 @@
 >
   <span class="welcome-art" aria-hidden="true">
     <svg viewBox="20 15 300 175" fill="none">
-      <path
-        pathLength="1"
-        d="M46 149 C60 120 89 72 88 49 C87 27 67 36 62 61 C55 91 53 126 47 150 C60 125 77 110 88 116 C101 123 82 147 94 151 C105 156 119 135 127 123 C140 105 157 114 149 128 C144 137 125 141 123 132 C118 148 133 158 150 148 C172 135 203 72 200 47 C197 25 181 40 175 60 C167 87 160 129 168 145 C175 161 194 140 206 118 C220 94 239 54 231 41 C221 24 208 53 204 73 C199 100 193 139 205 149 C216 158 231 142 240 128 C255 104 280 110 277 130 C274 149 250 164 241 146 C231 126 252 107 269 114 C281 120 282 139 297 132"
-      />
+      <path d="M46 149 C60 120 89 72 88 49 C87 27 67 36 62 61 C55 91 53 126 47 150 C60 125 77 110 88 116 C101 123 82 147 94 151 C105 156 119 135 127 123 C140 105 157 114 149 128 C144 137 125 141 123 132 C118 148 133 158 150 148 C172 135 203 72 200 47 C197 25 181 40 175 60 C167 87 160 129 168 145 C175 161 194 140 206 118 C220 94 239 54 231 41 C221 24 208 53 204 73 C199 100 193 139 205 149 C216 158 231 142 240 128 C255 104 280 110 277 130 C274 149 250 164 241 146 C231 126 252 107 269 114 C281 120 282 139 297 132" />
     </svg>
     <span class="welcome-greeting">你好</span>
     <span class="welcome-hint">点击任意处进入 · Tap to enter</span>
@@ -21,34 +18,73 @@
   (() => {
     const welcome = document.getElementById('welcome');
     if (!welcome) return;
-    const reducedMotion = matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
-    welcome.hidden = false;
-    let finished = false;
+    const path = welcome.querySelector('path');
+    const greeting = welcome.querySelector('.welcome-greeting');
+    const hint = welcome.querySelector('.welcome-hint');
+    let frame = 0,
+      timer = 0,
+      hideTimer = 0,
+      failsafe = 0,
+      finished = true;
     let shell;
     const finish = () => {
       if (finished) return;
       finished = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      clearTimeout(failsafe);
       welcome.classList.add('welcome-leaving');
       if (shell) shell.inert = false;
       document.removeEventListener('keydown', onKey);
-      setTimeout(() => {
+      hideTimer = setTimeout(() => {
         welcome.hidden = true;
       }, 400);
     };
     const onKey = (event) => {
       if (event.key === 'Escape') finish();
     };
-    welcome.addEventListener('click', finish, { once: true });
-    document.addEventListener('keydown', onKey);
-    const ready = () => {
+    const start = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      clearTimeout(failsafe);
+      clearTimeout(hideTimer);
+      finished = false;
+      welcome.classList.remove('welcome-leaving');
+      welcome.hidden = false;
       shell = document.querySelector('.shell');
-      if (shell && !finished) shell.inert = true;
+      if (shell) shell.inert = true;
+      document.addEventListener('keydown', onKey);
+      const length = path.getTotalLength();
+      path.style.strokeDasharray = `${length} ${length}`;
+      path.style.strokeDashoffset = String(length);
+      greeting.style.opacity = '0';
+      hint.style.opacity = '0';
+      let began;
+      const draw = (now) => {
+        if (finished) return;
+        if (began === undefined) began = now;
+        const elapsed = now - began;
+        const progress = Math.min(1, elapsed / 2100);
+        path.style.strokeDashoffset = String(length * (1 - progress));
+        greeting.style.opacity = String(
+          Math.min(1, Math.max(0, (elapsed - 1400) / 500)),
+        );
+        hint.style.opacity = String(
+          Math.min(1, Math.max(0, (elapsed - 2000) / 400)),
+        );
+        if (progress < 1 || elapsed < 2400) frame = requestAnimationFrame(draw);
+        else timer = setTimeout(finish, 600);
+      };
+      frame = requestAnimationFrame(draw);
+      // Always release the page if a browser stops delivering animation frames.
+      failsafe = setTimeout(finish, 6000);
     };
+    welcome.addEventListener('click', finish);
     if (document.readyState === 'loading')
-      document.addEventListener('DOMContentLoaded', ready, { once: true });
-    else ready();
-    setTimeout(finish, reducedMotion ? 1000 : 2600);
+      document.addEventListener('DOMContentLoaded', start, { once: true });
+    else start();
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) start();
+    });
   })();
 </script>
