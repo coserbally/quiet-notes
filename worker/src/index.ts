@@ -319,7 +319,7 @@ async function checkExpected(file: any, expected: string) {
       'Content changed on another device. Reopen it before editing.',
     );
 }
-async function routes(request: Request, env: Env) {
+async function routes(request: Request, env: Env): Promise<Response> {
   const privateConfig = await env.STORAGE.get('config:github');
   if (privateConfig) {
     const config = JSON.parse(privateConfig);
@@ -516,6 +516,174 @@ async function routes(request: Request, env: Env) {
     await env.STORAGE.delete(`session:${bearer}`);
     return json({ ok: true });
   }
+  // Private records live only in authenticated KV, including new media uploads.
+  if (route === '/private' && request.method === 'GET') {
+    const list = await env.STORAGE.list({ prefix: 'private:' });
+    const items = [];
+    for (const item of list.keys) {
+      const raw = await env.STORAGE.get(item.name);
+      if (raw) {
+        const d = JSON.parse(raw);
+        items.push({
+          id: d.id,
+          kind: d.kind,
+          title:
+            d.record.title ||
+            d.record.body.slice(0, 60) ||
+            d.record.place ||
+            'Private record',
+          date: d.record.date,
+          version: d.version,
+        });
+      }
+    }
+    return json({ items: items.sort((a, b) => b.date.localeCompare(a.date)) });
+  }
+  if (route === '/private' && request.method === 'POST') {
+    const raw = await bodyJson(request);
+    const input = payloadSchema.parse(raw);
+    const id =
+      input.id ||
+      `${new Date().toISOString().slice(0, 10)}-${crypto.randomUUID().slice(0, 12)}`;
+    key(input.kind, id);
+    const storageKey = `private:${input.kind}:${id}`;
+    const previous = await env.STORAGE.get(storageKey);
+    if (
+      (previous ? JSON.parse(previous).version : '') !==
+      (raw.privateVersion || '')
+    )
+      throw new HttpError(
+        409,
+        'Private record changed. Reopen it before editing.',
+      );
+    if (input.kind === 'posts' && !input.record.title.trim())
+      throw new HttpError(400, 'An article needs a title.');
+    if (
+      input.kind === 'moments' &&
+      !input.record.body.trim() &&
+      !input.record.images.length &&
+      !input.record.video &&
+      !input.videoUpload
+    )
+      throw new HttpError(400, 'Write something or add media.');
+    for (const upload of input.uploads) validateImage(upload);
+    const indexes = input.uploads.map((x) => x.index);
+    if (
+      new Set(indexes).size !== indexes.length ||
+      input.uploads.some(
+        (x) =>
+          x.index >= input.record.images.length ||
+          input.record.images[x.index] !== null,
+      ) ||
+      input.record.images.some((p, i) => p === null && !indexes.includes(i))
+    )
+      throw new HttpError(400, 'Invalid photo uploads');
+    if (input.videoUpload) validateVideo(input.videoUpload);
+    if (
+      (input.record.layout === 'four' && input.record.images.length !== 4) ||
+      (input.record.layout === 'feature' && input.record.images.length !== 3)
+    )
+      throw new HttpError(400, 'Photo count does not match selected layout.');
+    const item = {
+      ...input,
+      id,
+      expectedSha: '',
+      version: crypto.randomUUID(),
+      updated: Date.now(),
+    };
+    await env.STORAGE.put(storageKey, JSON.stringify(item));
+    return json({ ok: true, id, version: item.version, private: true });
+  }
+  if (route === '/private/item' && request.method === 'GET') {
+    const kind = u.searchParams.get('kind') || '',
+      id = u.searchParams.get('id') || '';
+    key(kind, id);
+    const raw = await env.STORAGE.get(`private:${kind}:${id}`);
+    if (!raw) throw new HttpError(404, 'Private record not found');
+    return json(JSON.parse(raw));
+  }
+  if (route === '/private/trash' && request.method === 'POST') {
+    const raw = await bodyJson(request);
+    key(raw.kind, raw.id);
+    const storageKey = `private:${raw.kind}:${raw.id}`,
+      item = await env.STORAGE.get(storageKey);
+    if (!item) throw new HttpError(404, 'Private record not found');
+    if (JSON.parse(item).version !== raw.version)
+      throw new HttpError(409, 'Private record changed. Reopen it.');
+    await env.STORAGE.put(
+      `trash:${crypto.randomUUID()}`,
+      JSON.stringify({
+        privateItem: JSON.parse(item),
+        title:
+          JSON.parse(item).record.title ||
+          JSON.parse(item).record.body.slice(0, 50) ||
+          raw.id,
+      }),
+    );
+    await env.STORAGE.delete(storageKey);
+    return json({ private: true, ok: true });
+  }
+  if (route === '/visibility' && request.method === 'POST') {
+    const raw = await bodyJson(request);
+    key(raw.kind, raw.id);
+    const storageKey = `private:${raw.kind}:${raw.id}`;
+    if (raw.visibility === 'private') {
+      const target = key(raw.kind, raw.id),
+        file = await getFile(env, session.token, target);
+      if (!file) throw new HttpError(404, 'Record not found');
+      await checkExpected(file, raw.expectedSha);
+      if (await env.STORAGE.get(storageKey))
+        throw new HttpError(
+          409,
+          'A private record with this ID already exists',
+        );
+      const record = recordSchema.parse(
+        await parseMarkdown(decode(file.content)),
+      );
+      const item = {
+        kind: raw.kind,
+        id: raw.id,
+        expectedSha: '',
+        record,
+        uploads: [],
+        version: crypto.randomUUID(),
+        updated: Date.now(),
+      };
+      await env.STORAGE.put(storageKey, JSON.stringify(item));
+      let sha;
+      try {
+        sha = await commit(
+          env,
+          session,
+          [{ path: target, sha: null }],
+          'Make record private',
+        );
+      } catch (error) {
+        await env.STORAGE.delete(storageKey);
+        throw error;
+      }
+      return json(await newJob(env, sha, env.SITE_URL));
+    }
+    if (raw.visibility === 'public') {
+      const stored = await env.STORAGE.get(storageKey);
+      if (!stored) throw new HttpError(404, 'Private record not found');
+      const item = JSON.parse(stored);
+      if (item.version !== raw.version)
+        throw new HttpError(409, 'Private record changed. Reopen it.');
+      const response = await routes(
+        new Request(new URL('/content', request.url), {
+          method: 'POST',
+          headers: request.headers,
+          body: JSON.stringify(item),
+        }),
+        env,
+      );
+      if (response.ok) await env.STORAGE.delete(storageKey);
+      return response;
+    }
+    throw new HttpError(400, 'Invalid visibility');
+  }
+
   if (route === '/site') {
     const file = await getFile(env, session.token, 'src/data/site.json');
     if (!file) throw new HttpError(404, 'Site configuration not found');
@@ -702,6 +870,12 @@ async function routes(request: Request, env: Env) {
       JSON.stringify({
         ...rest,
         idOriginal: original,
+        visibility: raw.visibility === 'private' ? 'private' : 'public',
+        privateVersion:
+          typeof raw.privateVersion === 'string' &&
+          /^[a-f0-9-]{36}$/.test(raw.privateVersion)
+            ? raw.privateVersion
+            : '',
         photos,
         updated: Date.now(),
       }),
@@ -780,6 +954,18 @@ async function routes(request: Request, env: Env) {
     const raw = await env.STORAGE.get(`trash:${id}`);
     if (!raw) throw new HttpError(404, 'Record not found');
     const item = JSON.parse(raw);
+    if (item.privateItem) {
+      const d = item.privateItem;
+      const storageKey = `private:${d.kind}:${d.id}`;
+      if (await env.STORAGE.get(storageKey))
+        throw new HttpError(409, 'This private record already exists');
+      await env.STORAGE.put(
+        storageKey,
+        JSON.stringify({ ...d, version: crypto.randomUUID() }),
+      );
+      await env.STORAGE.delete(`trash:${id}`);
+      return json({ private: true, ok: true });
+    }
     const exists = await getFile(env, session.token, item.path);
     if (exists)
       throw new HttpError(409, 'A record with this name already exists.');

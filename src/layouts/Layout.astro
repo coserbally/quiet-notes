@@ -261,6 +261,44 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         编辑网站介绍
       </button>
     </dialog>
+    <dialog id="permissions" class="panel">
+      <div class="panel-top">
+        <h2 data-i18n="permissions">权限</h2>
+        <button type="button" class="icon-button" data-close aria-label="关闭">
+          <Icon name="close" />
+        </button>
+      </div>
+      <form id="permission-form">
+        <label>
+          <span data-i18n="visibility">谁可以查看</span>
+          <select id="visibility-choice">
+            <option value="public" data-i18n="publicVisibility">
+              公开
+            </option>
+            <option value="private" data-i18n="privateVisibility">
+              仅自己可见
+            </option>
+          </select>
+        </label>
+        <p class="muted" data-i18n="visibilityHint">
+          仅自己可见的内容需要登录后查看。已公开过的内容仍可能存在于 GitHub
+          历史或他人保存的副本中。
+        </p>
+        <button class="button" type="submit" data-i18n="save">
+          保存
+        </button>
+      </form>
+    </dialog>
+    <dialog id="private-viewer" class="panel composer">
+      <div class="panel-top">
+        <h2 data-i18n="privateVisibility">仅自己可见</h2>
+        <button type="button" class="icon-button" data-close aria-label="关闭">
+          <Icon name="close" />
+        </button>
+      </div>
+      <div id="private-body"></div>
+      <div id="private-actions" class="moment-actions"></div>
+    </dialog>
     <dialog id="manage" class="panel">
       <div class="panel-top">
         <h2 data-i18n="manage">创作与管理</h2>
@@ -277,6 +315,9 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         </button>
         <button data-open="settings" data-i18n="editIntro">
           编辑网站介绍
+        </button>
+        <button id="private-button" data-i18n="privateRecords">
+          仅自己可见
         </button>
         <button id="drafts-button" data-i18n="drafts">
           私人草稿
@@ -311,6 +352,18 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         <input type="hidden" name="kind" value="moments" />
         <input type="hidden" name="id" />
         <input type="hidden" name="sha" />
+        <input type="hidden" name="privateVersion" />
+        <label>
+          <span data-i18n="permissions">权限</span>
+          <select name="visibility">
+            <option value="public" data-i18n="publicVisibility">
+              公开
+            </option>
+            <option value="private" data-i18n="privateVisibility">
+              仅自己可见
+            </option>
+          </select>
+        </label>
         <div class="article-fields" hidden>
           <label>
             <span data-i18n="title">标题</span>

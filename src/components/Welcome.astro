@@ -20,12 +20,10 @@
 <script is:inline>
   (() => {
     const welcome = document.getElementById('welcome');
-    if (!welcome || matchMedia('(prefers-reduced-motion: reduce)').matches)
-      return;
-    try {
-      if (sessionStorage.getItem('welcome-seen')) return;
-      sessionStorage.setItem('welcome-seen', '1');
-    } catch {}
+    if (!welcome) return;
+    const reducedMotion = matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
     welcome.hidden = false;
     let finished = false;
     let shell;
@@ -51,6 +49,6 @@
     if (document.readyState === 'loading')
       document.addEventListener('DOMContentLoaded', ready, { once: true });
     else ready();
-    setTimeout(finish, 2200);
+    setTimeout(finish, reducedMotion ? 1000 : 2600);
   })();
 </script>

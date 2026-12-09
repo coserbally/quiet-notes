@@ -34,6 +34,14 @@ const data = JSON.parse(document.querySelector('#blog-data')!.textContent!) as {
 const zh: Record<string, string> = {
   brandName: '行间与远方',
   aboutOwner: '关于号主',
+  permissions: '权限',
+  visibility: '谁可以查看',
+  publicVisibility: '公开',
+  privateVisibility: '仅自己可见',
+  privateRecords: '仅自己可见的内容',
+  privateSaved: '已保存，仅自己可见。',
+  visibilityHint:
+    '仅自己可见的内容需要登录后查看。已公开过的内容仍可能存在于 GitHub 历史或他人保存的副本中。',
   videoLabel: '视频 · 最多 1 个，10 MB 以内',
   addVideo: '添加 / 替换视频',
   videoHint: '支持 MP4、WebM。手机拍摄的 MOV 请先转换为 MP4。',
@@ -162,6 +170,14 @@ const zh: Record<string, string> = {
 const en: Record<string, string> = {
   brandName: 'Between Lines & Beyond',
   aboutOwner: 'About the author',
+  permissions: 'Permissions',
+  visibility: 'Who can view',
+  publicVisibility: 'Public',
+  privateVisibility: 'Only me',
+  privateRecords: 'Private records',
+  privateSaved: 'Saved. Only you can view this.',
+  visibilityHint:
+    'Private records require your sign-in. Previously public content may remain in GitHub history or copies saved by others.',
   videoLabel: 'Video · one file, up to 10 MB',
   addVideo: 'Add / replace video',
   videoHint: 'MP4 and WebM supported. Convert MOV videos to MP4 first.',
@@ -387,7 +403,7 @@ function close(d: HTMLDialogElement) {
 }
 document.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLElement>(
-    '[data-open],[data-close],[data-compose],[data-edit],[data-trash]',
+    '[data-open],[data-close],[data-compose],[data-edit],[data-trash],[data-permission]',
   );
   if (!button) return;
   if (button.hasAttribute('data-close')) {
@@ -430,6 +446,11 @@ document.addEventListener('click', (event) => {
     );
     return;
   }
+  if (button.dataset.permission)
+    showPermissions(
+      button.dataset.kind as Entry['kind'],
+      button.dataset.permission,
+    );
   if (button.dataset.edit)
     editEntry(button.dataset.kind as Entry['kind'], button.dataset.edit);
   if (button.dataset.trash)
@@ -501,6 +522,18 @@ async function api(path: string, options: RequestInit = {}) {
 }
 function setOwner(value: boolean) {
   authorized = value;
+  if (!value) {
+    document.querySelector('#private-feed')?.replaceChildren();
+    document.querySelector('#private-body')?.replaceChildren();
+    document.querySelector('#private-actions')?.replaceChildren();
+    document.querySelector<HTMLDialogElement>('#private-viewer')?.close();
+    document.querySelector('#managed-list')?.replaceChildren();
+    if (field('visibility').value === 'private') {
+      form.reset();
+      resetPhotos();
+      dialog('composer').close();
+    }
+  }
   document
     .querySelectorAll<HTMLElement>('.owner-only')
     .forEach((e) => (e.hidden = !value));
@@ -580,6 +613,7 @@ async function initAuth() {
     try {
       await api('/session');
       setOwner(true);
+      refreshPrivateFeed().catch(errorFeedback);
     } catch {
       sessionStorage.removeItem('writingSession');
     }
@@ -773,6 +807,9 @@ function compose(
   resetPhotos();
   activeDraft = '';
   field('kind').value = kind;
+  field('visibility').value = 'public';
+  field('visibility').disabled = !!entry?.id;
+  field('privateVersion').value = '';
   field('id').value = entry?.id || '';
   field('sha').value = sha;
   field('date').value = localDate(entry?.date);
@@ -983,6 +1020,8 @@ $<HTMLInputElement>('#photo-input').onchange = async (e) => {
 function readRecord() {
   return {
     kind: field('kind').value,
+    visibility: field('visibility').value,
+    privateVersion: field('privateVersion').value,
     id: field('id').value,
     expectedSha: field('sha').value,
     record: {
@@ -1076,7 +1115,8 @@ form.onsubmit = async (e) => {
     validate();
     const payload = readRecord();
     feedback(t('publishing'), t('publishWait'), [], true);
-    const result = await api('/content', {
+    const isPrivate = field('visibility').value === 'private';
+    const result = await api(isPrivate ? '/private' : '/content', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -1084,6 +1124,11 @@ form.onsubmit = async (e) => {
     dialog('composer').close();
     if (activeDraft)
       await api(`/drafts/${activeDraft}`, { method: 'DELETE' }).catch(() => {});
+    if (isPrivate) {
+      await refreshPrivateFeed();
+      feedback(t('success'), t('privateSaved'));
+      return;
+    }
     sessionStorage.setItem('publishJob', result.job);
     monitor(result.job);
   } catch (e) {
@@ -1316,7 +1361,12 @@ async function managedList(type: 'drafts' | 'content' | 'trash') {
             const draft = await api(`/drafts/${item.id}`);
             compose(
               draft.kind,
-              { ...draft.record, kind: draft.kind, id: draft.idOriginal || '' },
+              {
+                ...draft.record,
+                images: [],
+                kind: draft.kind,
+                id: draft.idOriginal || '',
+              },
               undefined,
               draft.expectedSha || '',
             );
@@ -1334,13 +1384,18 @@ async function managedList(type: 'drafts' | 'content' | 'trash') {
                 url: `data:${draft.videoUpload.mime};base64,${draft.videoUpload.data}`,
               };
             renderVideo();
+            field('visibility').value = draft.visibility || 'public';
+            field('privateVersion').value = draft.privateVersion || '';
             activeDraft = item.id;
           } else if (type === 'content') await editEntry('posts', item.id);
           else {
             const job = await api(`/trash/${item.id}/restore`, {
               method: 'POST',
             });
-            monitor(job.job);
+            if (job.private) {
+              await refreshPrivateFeed();
+              feedback(t('success'), t('privateSaved'));
+            } else monitor(job.job);
           }
         } catch (e) {
           errorFeedback(e);
@@ -1387,3 +1442,216 @@ $('#insert-gallery').onclick = () => {
     errorFeedback(e);
   }
 };
+
+type PrivateItem = {
+  id: string;
+  kind: Entry['kind'];
+  title: string;
+  date: string;
+  version: string;
+};
+let permissionTarget: {
+  kind: Entry['kind'];
+  id: string;
+  private: boolean;
+  version?: string;
+} | null = null;
+function privateActions(item: PrivateItem) {
+  const area = document.createElement('div');
+  area.className = 'moment-actions';
+  for (const [label, action] of [
+    ['edit', () => editPrivate(item.kind, item.id)],
+    [
+      'permissions',
+      () => showPermissions(item.kind, item.id, true, item.version),
+    ],
+    ['deleteArticle', () => deletePrivate(item)],
+  ] as [string, () => void][]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'text-button';
+    button.dataset.i18n = label;
+    button.textContent = t(label);
+    button.onclick = action;
+    area.append(button);
+  }
+  return area;
+}
+async function loadPrivateList(area: HTMLElement, momentsOnly = false) {
+  const result = await api('/private');
+  area.replaceChildren();
+  const items = (result.items as PrivateItem[]).filter(
+    (item) => !momentsOnly || item.kind === 'moments',
+  );
+  if (!items.length) {
+    if (!momentsOnly) area.textContent = t('emptyList');
+    return;
+  }
+  const heading = document.createElement('h3');
+  heading.dataset.i18n = 'privateRecords';
+  heading.textContent = t('privateRecords');
+  area.append(heading);
+  for (const item of items) {
+    const row = document.createElement('div');
+    row.className = 'private-row';
+    const title = document.createElement('button');
+    title.type = 'button';
+    title.className = 'text-button private-row-title';
+    title.textContent = item.title;
+    title.onclick = () => viewPrivate(item);
+    row.append(title, privateActions(item));
+    area.append(row);
+  }
+}
+async function refreshPrivateFeed() {
+  const area = document.querySelector<HTMLElement>('#private-feed');
+  if (area && authorized) await loadPrivateList(area, true);
+}
+async function privateData(kind: Entry['kind'], id: string) {
+  return api(`/private/item?kind=${kind}&id=${encodeURIComponent(id)}`);
+}
+async function editPrivate(kind: Entry['kind'], id: string) {
+  try {
+    const item = await privateData(kind, id);
+    compose(kind, { ...item.record, images: [], id, kind });
+    field('visibility').value = 'private';
+    field('visibility').disabled = true;
+    field('privateVersion').value = item.version;
+    photos = item.record.images.map((path: string | null, index: number) => {
+      const upload = item.uploads.find(
+        (p: { index: number }) => p.index === index,
+      );
+      return upload
+        ? { ...upload, url: `data:${upload.mime};base64,${upload.data}` }
+        : { path, url: publicUrl(path!) };
+    });
+    if (item.videoUpload)
+      video = {
+        ...item.videoUpload,
+        url: `data:${item.videoUpload.mime};base64,${item.videoUpload.data}`,
+      };
+    renderPhotos();
+    renderVideo();
+    dialog('private-viewer').close();
+  } catch (error) {
+    errorFeedback(error);
+  }
+}
+async function viewPrivate(item: PrivateItem) {
+  try {
+    const value = await privateData(item.kind, item.id),
+      area = $('#private-body');
+    area.replaceChildren();
+    const heading = document.createElement('h2');
+    heading.textContent = value.record.title || t('privateVisibility');
+    area.append(heading);
+    const photoUrls = value.record.images.map(
+      (path: string | null, index: number) => {
+        const upload = value.uploads.find(
+          (p: { index: number }) => p.index === index,
+        );
+        return upload
+          ? `data:${upload.mime};base64,${upload.data}`
+          : publicUrl(path!);
+      },
+    );
+    const prose = document.createElement('div');
+    prose.className = 'prose';
+    prose.innerHTML = DOMPurify.sanitize(
+      marked.parse(
+        value.record.body.replace(
+          /upload:(\d+)/g,
+          (_: string, n: string) => photoUrls[Number(n)] || '',
+        ),
+        { async: false },
+      ),
+    );
+    area.append(prose);
+    const gallery = document.createElement('div');
+    gallery.className = `gallery gallery-${value.record.layout} aspect-${value.record.aspect}`;
+    photoUrls.forEach((src: string) => {
+      const image = document.createElement('img');
+      image.src = src;
+      image.alt = '';
+      gallery.append(image);
+    });
+    area.append(gallery);
+    if (value.videoUpload || value.record.video) {
+      const player = document.createElement('video');
+      player.controls = true;
+      player.playsInline = true;
+      player.className = 'entry-video';
+      player.src = value.videoUpload
+        ? `data:${value.videoUpload.mime};base64,${value.videoUpload.data}`
+        : publicUrl(value.record.video);
+      area.append(player);
+    }
+    $('#private-actions').replaceChildren(
+      privateActions({ ...item, version: value.version }),
+    );
+    open('private-viewer');
+  } catch (error) {
+    errorFeedback(error);
+  }
+}
+async function deletePrivate(item: PrivateItem) {
+  if (!confirm(t('deleteConfirm'))) return;
+  try {
+    await api('/private/trash', { method: 'POST', body: JSON.stringify(item) });
+    dialog('private-viewer').close();
+    await refreshPrivateFeed();
+    await loadPrivateList($('#managed-list'));
+    feedback(t('success'), '');
+  } catch (error) {
+    errorFeedback(error);
+  }
+}
+function showPermissions(
+  kind: Entry['kind'],
+  id: string,
+  isPrivate = false,
+  version?: string,
+) {
+  if (!authorized) return;
+  permissionTarget = { kind, id, private: isPrivate, version };
+  $<HTMLSelectElement>('#visibility-choice').value = isPrivate
+    ? 'private'
+    : 'public';
+  open('permissions');
+}
+$('#permission-form').onsubmit = async (event) => {
+  event.preventDefault();
+  if (!permissionTarget) return;
+  const visibility = $<HTMLSelectElement>('#visibility-choice').value;
+  if ((visibility === 'private') === permissionTarget.private) {
+    dialog('permissions').close();
+    return;
+  }
+  try {
+    const target = permissionTarget;
+    const entry = target.private
+      ? null
+      : await api(
+          `/content?kind=${target.kind}&id=${encodeURIComponent(target.id)}`,
+        );
+    const result = await api('/visibility', {
+      method: 'POST',
+      body: JSON.stringify({
+        kind: target.kind,
+        id: target.id,
+        visibility,
+        version: target.version,
+        expectedSha: entry?.sha || '',
+      }),
+    });
+    dialog('permissions').close();
+    dialog('private-viewer').close();
+    await refreshPrivateFeed();
+    sessionStorage.setItem('publishJob', result.job);
+    monitor(result.job);
+  } catch (error) {
+    errorFeedback(error);
+  }
+};
+$('#private-button').onclick = () =>
+  loadPrivateList($('#managed-list')).catch(errorFeedback);
