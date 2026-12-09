@@ -1802,3 +1802,21 @@ html[data-theme='dark'] #theme .theme-moon {
     flex-direction: column;
   }
 }
+
+/* A single photo keeps its complete composition, including older square posts. */
+.gallery.gallery-single {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  max-width: 590px;
+}
+.gallery.gallery-single > a {
+  aspect-ratio: auto;
+  grid-row: auto;
+  background: transparent;
+}
+.gallery.gallery-single img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
+}

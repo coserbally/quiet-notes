@@ -1568,7 +1568,7 @@ async function viewPrivate(item: PrivateItem) {
     );
     area.append(prose);
     const gallery = document.createElement('div');
-    gallery.className = `gallery gallery-${value.record.layout} aspect-${value.record.aspect}`;
+    gallery.className = `gallery gallery-${value.record.layout} aspect-${value.record.aspect}${photoUrls.length === 1 ? ' gallery-single' : ''}`;
     photoUrls.forEach((src: string) => {
       const image = document.createElement('img');
       image.src = src;
