@@ -47,10 +47,10 @@
   (() => {
     const welcome = document.getElementById('welcome');
     if (!welcome) return;
-    const playedKey = 'quiet-notes-welcome-played';
+    const playedKey = 'quiet-notes-welcome-played-this-tab-v2';
     try {
-      if (localStorage.getItem(playedKey) === '1') return;
-      localStorage.setItem(playedKey, '1');
+      if (sessionStorage.getItem(playedKey) === '1') return;
+      sessionStorage.setItem(playedKey, '1');
     } catch {}
     const path = welcome.querySelector('path');
     let frame = 0,
