@@ -5,6 +5,7 @@ import Video from '../components/Video.astro';
 import Gallery from '../components/Gallery.astro';
 import { moments, month, url } from '../lib/blog';
 const all = await moments();
+const firstPhotoId = all.find((entry) => entry.data.images.length > 0)?.id;
 const items = await Promise.all(
   all.map(async (entry) => ({ entry, ...(await render(entry)) })),
 );
@@ -128,6 +129,7 @@ const format = (d: Date) =>
                     images={entry.data.images}
                     layout={entry.data.layout}
                     aspect={entry.data.aspect}
+                    priority={entry.id === firstPhotoId}
                   />
                   <Video src={entry.data.video} />
                   {entry.data.place && (

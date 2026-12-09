@@ -4,12 +4,13 @@ interface Props {
   images: string[];
   layout?: string;
   aspect?: string;
+  priority?: boolean;
 }
-const { images, layout = 'auto', aspect = 'square' } = Astro.props;
+const { images, layout = 'auto', aspect = 'square', priority = false } = Astro.props;
 const full = (src: string) => url(src.replace(/^\//, ''));
-const preview = (src: string) => {
+const thumbnail = (src: string) => {
   const name = src.match(/^\/uploads\/([a-zA-Z0-9._-]+)\.(?:png|jpe?g|webp)$/i)?.[1];
-  return name ? url(`thumbs/${name}.webp`) : full(src);
+  return name;
 };
 ---
 
@@ -28,12 +29,18 @@ const preview = (src: string) => {
         data-photo
         aria-label={`查看图片 ${i + 1}`}
       >
-        <img
-          src={preview(src)}
-          alt={`配图 ${i + 1}`}
-          loading="lazy"
-          decoding="async"
-        />
+        <picture>
+          {thumbnail(src) && (
+            <source media="(max-width: 640px)" srcset={url(`thumbs/${thumbnail(src)}-small.webp`)} type="image/webp" />
+          )}
+          <img
+            src={thumbnail(src) ? url(`thumbs/${thumbnail(src)}.webp`) : full(src)}
+            alt={`配图 ${i + 1}`}
+            loading={priority && i === 0 ? 'eager' : 'lazy'}
+            fetchpriority={priority && i === 0 ? 'high' : undefined}
+            decoding="async"
+          />
+        </picture>
       </a>
     ))}
   </div>
