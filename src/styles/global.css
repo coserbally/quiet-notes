@@ -1270,12 +1270,15 @@ dialog::backdrop {
   overflow: hidden;
   pointer-events: none;
 }
-.home-backdrop > img {
+.home-backdrop > picture,
+.home-backdrop img {
   width: 100%;
   height: 100%;
+  display: block;
+}
+.home-backdrop img {
   object-fit: cover;
   object-position: 50% 56%;
-  display: block;
 }
 .home-backdrop::after {
   content: '';
@@ -1387,7 +1390,7 @@ html[data-theme='dark'] .cover-scrim {
   outline-color: var(--green);
 }
 @media (max-width: 760px) {
-  .home-backdrop > img {
+  .home-backdrop img {
     object-position: 82% 50%;
   }
   .home-cover > .shell {
