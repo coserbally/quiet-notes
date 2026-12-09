@@ -1790,7 +1790,7 @@ html[data-theme='dark'] #theme .theme-moon {
 
 /* The dot and month labels share viewport coordinates instead of separate scales. */
 .timeline-inner {
-  --rail-height: min(60vh, 460px);
+  --rail-height: calc(100svh - 80px);
   height: var(--rail-height);
   row-gap: 0;
 }
@@ -1865,7 +1865,7 @@ html[data-theme='dark'] #theme .theme-moon {
 }
 @media (max-width: 760px) {
   .timeline-inner {
-    --rail-height: min(60vh, 420px);
+    --rail-height: calc(100svh - 50px);
     grid-template-columns: 18px minmax(0, 1fr);
   }
   .timeline-inner #timeline-slider,
