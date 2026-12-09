@@ -49,8 +49,8 @@
     if (!welcome) return;
     const playedKey = 'quiet-notes-welcome-played';
     try {
-      if (sessionStorage.getItem(playedKey) === '1') return;
-      sessionStorage.setItem(playedKey, '1');
+      if (localStorage.getItem(playedKey) === '1') return;
+      localStorage.setItem(playedKey, '1');
     } catch {}
     const path = welcome.querySelector('path');
     let frame = 0,
