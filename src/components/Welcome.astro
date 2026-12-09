@@ -69,6 +69,7 @@
       clearTimeout(failsafe);
       welcome.classList.add('welcome-leaving');
       if (shell) shell.inert = false;
+      document.documentElement.classList.remove('welcome-pending');
       document.removeEventListener('keydown', onKey);
       hideTimer = setTimeout(() => {
         welcome.hidden = true;
