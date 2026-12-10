@@ -691,7 +691,7 @@ time {
   font-size: 24px;
 }
 .reading {
-  max-width: 710px;
+  max-width: 900px;
   margin: 58px auto 0;
 }
 .reading h1 {
@@ -2111,6 +2111,38 @@ html.welcome-pending .home-cover > .shell {
   flex-wrap: wrap;
   gap: 8px;
   padding: 0 0 18px;
+}
+.journal-mode #compose-form > .journal-stickers {
+  order: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 6px;
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.journal-stickers[hidden] {
+  display: none !important;
+}
+.journal-stickers button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 24px;
+}
+.journal-stickers button:hover {
+  background: var(--soft);
+}
+.journal-stickers span {
+  font-size: 11px;
 }
 .journal-format button {
   min-width: 40px;

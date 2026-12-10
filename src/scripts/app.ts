@@ -958,7 +958,9 @@ function configureJournal(reset = false) {
   if (reset) {
     composer.classList.remove('journal-settings-open');
     $('#journal-format').hidden = true;
+    $('#journal-stickers').hidden = true;
     $('#journal-format-toggle').setAttribute('aria-expanded', 'false');
+    $('#journal-sticker-toggle').setAttribute('aria-expanded', 'false');
     $('#journal-settings-toggle').setAttribute('aria-expanded', 'false');
   }
   field('body').dataset.placeholder = journal
@@ -984,6 +986,32 @@ $('#journal-format-toggle').onclick = () => {
     String(!bar.hidden),
   );
 };
+$('#journal-sticker-toggle').onclick = () => {
+  const panel = $('#journal-stickers');
+  panel.hidden = !panel.hidden;
+  $('#journal-sticker-toggle').setAttribute(
+    'aria-expanded',
+    String(!panel.hidden),
+  );
+};
+document
+  .querySelectorAll<HTMLButtonElement>('[data-sticker]')
+  .forEach((button) => {
+    button.onmousedown = (event) => event.preventDefault();
+    button.onclick = () => {
+      const body = field('body') as unknown as HTMLTextAreaElement;
+      const start = body.selectionStart;
+      body.setRangeText(
+        button.dataset.sticker || '',
+        start,
+        body.selectionEnd,
+        'end',
+      );
+      body.dispatchEvent(new Event('input', { bubbles: true }));
+      body.focus();
+      growJournalBody();
+    };
+  });
 $('#journal-settings-toggle').onclick = () => {
   const expanded = dialog('composer').classList.toggle('journal-settings-open');
   $('#journal-settings-toggle').setAttribute('aria-expanded', String(expanded));
