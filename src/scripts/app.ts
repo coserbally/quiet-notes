@@ -806,8 +806,25 @@ let photoIndex = 0;
 function showPhoto() {
   const a = photoGroup[photoIndex];
   if (!a) return;
-  const img = $<HTMLImageElement>('#photo-viewer img');
-  img.src = a.href;
+  const img = $<HTMLImageElement>('#photo-viewer .photo-full');
+  const placeholder = $<HTMLImageElement>('#photo-viewer .photo-placeholder');
+  const fullSrc = a.href;
+  const previewSrc = a.querySelector('img')?.currentSrc;
+  img.dataset.fullSrc = fullSrc;
+  img.classList.remove('is-loaded');
+  img.removeAttribute('src');
+  placeholder.src = previewSrc || fullSrc;
+  placeholder.alt = a.querySelector('img')?.alt || '';
+  const fullImage = new Image();
+  fullImage.src = fullSrc;
+  fullImage.decode().then(
+    () => {
+      if (img.dataset.fullSrc !== fullSrc) return;
+      img.src = fullSrc;
+      requestAnimationFrame(() => img.classList.add('is-loaded'));
+    },
+    () => {},
+  );
   img.alt = a.querySelector('img')?.alt || '';
   $('#photo-count').textContent = `${photoIndex + 1} / ${photoGroup.length}`;
   $<HTMLButtonElement>('#photo-prev').disabled = photoGroup.length < 2;

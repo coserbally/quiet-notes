@@ -970,16 +970,39 @@ dialog::backdrop {
   margin-top: 15px;
 }
 .photo-viewer {
-  padding: 46px 36px 25px;
-  max-width: 96vw;
-  overflow: hidden;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(96vw, 1280px);
+  max-height: 96dvh;
+  padding: 42px 42px 14px;
+  overflow: visible;
+  text-align: center;
 }
-.photo-viewer img {
-  display: block;
-  max-width: 80vw;
-  max-height: 75dvh;
-  object-fit: contain;
+.photo-stage {
+  display: grid;
+  max-width: min(88vw, 1200px);
+  max-height: calc(88dvh - 70px);
   margin: auto;
+}
+.photo-stage img {
+  grid-area: 1 / 1;
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(88dvh - 70px);
+  object-fit: contain;
+}
+.photo-placeholder {
+  filter: blur(14px);
+  opacity: 0.72;
+}
+.photo-full {
+  opacity: 0;
+  transition: opacity 700ms ease;
+}
+.photo-full.is-loaded {
+  opacity: 1;
 }
 .viewer-close {
   position: absolute;
@@ -1259,8 +1282,13 @@ dialog::backdrop {
   .panel-top h2 {
     font-size: 23px;
   }
-  .photo-viewer img {
-    max-width: 78vw;
+  .photo-stage {
+    max-width: calc(100vw - 40px);
+    max-height: calc(88dvh - 70px);
+  }
+  .photo-viewer {
+    max-width: calc(100vw - 16px);
+    padding: 42px 20px 12px;
   }
   .home-colophon {
     margin-top: 28px;

@@ -836,7 +836,10 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       <button id="photo-prev" aria-label="上一张">
         ‹
       </button>
-      <img alt="" />
+      <span class="photo-stage">
+        <img class="photo-placeholder" alt="" aria-hidden="true" />
+        <img class="photo-full" alt="" />
+      </span>
       <button id="photo-next" aria-label="下一张">
         ›
       </button>
