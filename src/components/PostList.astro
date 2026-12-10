@@ -1,6 +1,7 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { date, url } from '../lib/blog';
+import TravelMarker from './TravelMarker.astro';
 interface Props {
   posts: CollectionEntry<'posts'>[];
 }
@@ -10,7 +11,12 @@ const { posts } = Astro.props;
 <div class="post-list">
   {posts.map((p) => (
     <article class="post-row">
-      <time datetime={p.data.date.toISOString()}>{date(p.data.date)}</time>
+      <div class="post-row-aside">
+        {p.data.category === 'travel' && (
+          <TravelMarker destination={p.data.destination} />
+        )}
+        <time datetime={p.data.date.toISOString()}>{date(p.data.date)}</time>
+      </div>
       <div>
         <h2>
           <a href={url(`posts/${p.id}/`)}>{p.data.title}</a>

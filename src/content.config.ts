@@ -16,6 +16,7 @@ const posts = defineCollection({
     tags: z.preprocess((v) => v ?? [], z.array(z.string())),
     draft: z.boolean().default(false),
     place: z.string().default(''),
+    destination: z.string().default(''),
     travelDate: z.string().default(''),
     cover: z.string().default(''),
     images,

@@ -7,6 +7,7 @@ import lifeCover from '../assets/section-life.jpg';
 import researchCover from '../assets/section-research.jpg';
 import travelCover from '../assets/section-travel.jpg';
 import coverPlaceholders from '../data/cover-placeholders.json';
+import destinations from '../data/travel-destinations.json';
 import Icon from '../components/Icon.astro';
 import Welcome from '../components/Welcome.astro';
 import { url, posts, moments } from '../lib/blog';
@@ -705,6 +706,18 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           ></textarea>
         </label>
         <div class="field-pair journal-setting">
+          <label class="travel-destination-setting" hidden>
+            <span data-i18n="travelDestination">国家 / 省份（搜索选择）</span>
+            <input
+              name="destination-search"
+              list="travel-destinations"
+              maxlength="100"
+              autocomplete="off"
+              data-placeholder="travelDestinationPlaceholder"
+              placeholder="搜索国家或省份"
+            />
+          </label>
+          <input type="hidden" name="destination" />
           <label>
             <span data-i18n="place">地名（可选）</span>
             <input
@@ -921,6 +934,16 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         ),
       ].map((p) => (
         <option value={p} />
+      ))}
+    </datalist>
+    <datalist id="travel-destinations">
+      {Object.entries(destinations.countries)
+        .filter(([code]) => code !== 'CN')
+        .map(([code, name]) => (
+          <option value={name} data-destination-code={code} />
+        ))}
+      {Object.entries(destinations.provinces).map(([code, province]) => (
+        <option value={province.name} data-destination-code={code} />
       ))}
     </datalist>
     <script id="blog-data" type="application/json" set:html={json} />

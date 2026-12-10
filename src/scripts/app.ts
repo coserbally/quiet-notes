@@ -1,6 +1,7 @@
 import { marked } from 'marked';
 import { activeRecord, timelinePositions } from '../lib/timeline';
 import DOMPurify from 'dompurify';
+import destinations from '../data/travel-destinations.json';
 type Entry = {
   id: string;
   kind: 'moments' | 'posts';
@@ -10,6 +11,7 @@ type Entry = {
   date: string;
   category?: string;
   place?: string;
+  destination?: string;
   tags?: string[];
   images: string[];
   video?: string;
@@ -32,6 +34,34 @@ const data = JSON.parse(document.querySelector('#blog-data')!.textContent!) as {
   entries: Entry[];
   searchable: { title: string; text: string; type: string; href: string }[];
 };
+const destinationCodesByName = new Map<string, string>([
+  ...Object.entries(destinations.countries)
+    .filter(([code]) => code !== 'CN')
+    .map(
+      ([code, name]) =>
+        [name.trim().toLocaleLowerCase(), code] as [string, string],
+    ),
+  ...Object.entries(destinations.provinces).map(
+    ([code, province]) =>
+      [province.name.trim().toLocaleLowerCase(), code] as [string, string],
+  ),
+]);
+function destinationCode(value: string) {
+  const normalized = value.trim().toLocaleLowerCase();
+  return (
+    (normalized in destinations.countries ||
+    normalized in destinations.provinces
+      ? normalized
+      : destinationCodesByName.get(normalized)) || ''
+  );
+}
+function destinationLabel(code: string) {
+  return (
+    (destinations.provinces as Record<string, { name: string }>)[code]?.name ||
+    (destinations.countries as Record<string, string>)[code] ||
+    ''
+  );
+}
 const zh: Record<string, string> = {
   brandName: '行间与远方',
   aboutOwner: '关于号主',
@@ -106,6 +136,9 @@ const zh: Record<string, string> = {
   bodyOptional: '这一刻，想说什么？（可选）',
   bodyPlaceholder: '从这里开始写……',
   place: '地名（可选）',
+  travelDestination: '国家 / 省份（搜索选择）',
+  travelDestinationPlaceholder: '搜索国家或省份',
+  invalidTravelDestination: '请从搜索建议中选择国家或省份。',
   date: '记录时间',
   travelDate: '旅行日期（可选）',
   photos: '配图 · 最多 9 张',
@@ -248,6 +281,10 @@ const en: Record<string, string> = {
   bodyOptional: 'What would you like to keep? (optional)',
   bodyPlaceholder: 'Start writing here…',
   place: 'Place (optional)',
+  travelDestination: 'Country / province (search)',
+  travelDestinationPlaceholder: 'Search a country or province',
+  invalidTravelDestination:
+    'Choose a country or province from the suggestions.',
   date: 'Date and time',
   travelDate: 'Travel dates (optional)',
   photos: 'Photos · up to 9',
@@ -891,12 +928,17 @@ function compose(
   field('id').value = entry?.id || '';
   field('sha').value = sha;
   field('date').value = localDate(entry?.date);
+  $<HTMLInputElement>('[name="destination-search"]').value = destinationLabel(
+    entry?.destination || '',
+  );
+  field('destination').value = entry?.destination || '';
   for (const k of [
     'body',
     'title',
     'description',
     'category',
     'place',
+    'destination',
     'travelDate',
     'layout',
     'aspect',
@@ -934,6 +976,17 @@ function compose(
     });
 }
 form.addEventListener('input', () => (dirty = true));
+$<HTMLInputElement>('[name="destination-search"]').addEventListener(
+  'input',
+  (event) => {
+    const input = event.currentTarget as HTMLInputElement;
+    const code = destinationCode(input.value);
+    field('destination').value = code;
+    input.setCustomValidity(
+      input.value.trim() && !code ? t('invalidTravelDestination') : '',
+    );
+  },
+);
 function journalDate() {
   const value = new Date(field('date').value);
   $('#journal-date').textContent = Number.isNaN(value.valueOf())
@@ -954,6 +1007,14 @@ function configureJournal(reset = false) {
   const journal =
     field('kind').value === 'posts' && field('category').value === 'life';
   const composer = dialog('composer');
+  composer
+    .querySelectorAll<HTMLElement>('.travel-destination-setting')
+    .forEach((el) => {
+      el.hidden =
+        field('kind').value !== 'posts' || field('category').value !== 'travel';
+    });
+  $<HTMLInputElement>('[name="destination-search"]').required =
+    field('kind').value === 'posts' && field('category').value === 'travel';
   composer.classList.toggle('journal-mode', journal);
   if (reset) {
     composer.classList.remove('journal-settings-open');
@@ -1243,6 +1304,7 @@ function readRecord() {
       description: field('description').value.trim(),
       category: field('category').value,
       place: field('place').value.trim(),
+      destination: destinationCode(field('destination').value),
       date: new Date(field('date').value).toISOString(),
       travelDate: field('travelDate').value.trim(),
       tags: field('tags')
