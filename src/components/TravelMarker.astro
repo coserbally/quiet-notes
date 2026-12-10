@@ -1,0 +1,63 @@
+---
+import destinations from '../data/travel-destinations.json';
+interface Props {
+  destination?: string;
+}
+const { destination = '' } = Astro.props;
+const province = (
+  destinations.provinces as Record<
+    string,
+    { name: string; glyph: string; path: string }
+  >
+)[destination];
+const country = (destinations.countries as Record<string, string>)[destination];
+const flag = /^[A-Z]{2}$/.test(destination)
+  ? String.fromCodePoint(
+      ...[...destination].map((letter) => 127397 + letter.charCodeAt(0)),
+    )
+  : '';
+const colors = [
+  '#d8e8df',
+  '#e9dfc7',
+  '#d9e8ef',
+  '#ece0d4',
+  '#e2e4c9',
+  '#e4d8ed',
+  '#f0e5b9',
+  '#d2e9e7',
+];
+const color =
+  colors[
+    [...destination].reduce((sum, char) => sum + char.charCodeAt(0), 0) %
+      colors.length
+  ];
+---
+
+{province ? (
+  <span
+    class="travel-marker province-marker"
+    title={province.name}
+    aria-label={province.name}
+  >
+    <svg viewBox="0 0 100 62" role="img" aria-hidden="true">
+      <path
+        d={province.path}
+        fill={color}
+        stroke="currentColor"
+        stroke-width="1.1"
+        stroke-linejoin="round"
+      />
+      <text x="50" y="33" text-anchor="middle" dominant-baseline="middle">
+        {province.glyph}
+      </text>
+    </svg>
+  </span>
+) : country && flag ? (
+  <span
+    class="travel-marker country-marker"
+    title={country}
+    aria-label={country}
+  >
+    {flag}
+  </span>
+) : null}
