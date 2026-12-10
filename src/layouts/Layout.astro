@@ -506,6 +506,17 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             >
               Aa
             </button>
+            <button
+              type="button"
+              class="journal-round"
+              id="journal-sticker-toggle"
+              aria-expanded="false"
+              aria-controls="journal-stickers"
+              aria-label="表情包 / Stickers"
+              title="表情包 / Stickers"
+            >
+              ☺
+            </button>
           </div>
           <div class="journal-toolbar-end">
             <button
@@ -566,6 +577,61 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           </button>
           <button type="button" id="journal-preview" data-i18n="preview">
             预览
+          </button>
+        </div>
+        <div
+          id="journal-stickers"
+          class="journal-stickers"
+          hidden
+          aria-label="常用表情包"
+        >
+          <button type="button" data-sticker="😂" aria-label="笑哭">
+            😂<span>笑哭</span>
+          </button>
+          <button type="button" data-sticker="🥹" aria-label="感动">
+            🥹<span>感动</span>
+          </button>
+          <button type="button" data-sticker="😭" aria-label="哭哭">
+            😭<span>哭哭</span>
+          </button>
+          <button type="button" data-sticker="🥰" aria-label="喜欢">
+            🥰<span>喜欢</span>
+          </button>
+          <button type="button" data-sticker="😅" aria-label="尴尬">
+            😅<span>尴尬</span>
+          </button>
+          <button type="button" data-sticker="😎" aria-label="酷">
+            😎<span>酷</span>
+          </button>
+          <button type="button" data-sticker="🤔" aria-label="思考">
+            🤔<span>思考</span>
+          </button>
+          <button type="button" data-sticker="🙃" aria-label="无奈">
+            🙃<span>无奈</span>
+          </button>
+          <button type="button" data-sticker="🥲" aria-label="苦笑">
+            🥲<span>苦笑</span>
+          </button>
+          <button type="button" data-sticker="🤩" aria-label="星星眼">
+            🤩<span>星星眼</span>
+          </button>
+          <button type="button" data-sticker="👍" aria-label="点赞">
+            👍<span>点赞</span>
+          </button>
+          <button type="button" data-sticker="❤️" aria-label="爱心">
+            ❤️<span>爱心</span>
+          </button>
+          <button type="button" data-sticker="🐶" aria-label="狗头">
+            🐶<span>狗头</span>
+          </button>
+          <button type="button" data-sticker="🐱" aria-label="猫猫">
+            🐱<span>猫猫</span>
+          </button>
+          <button type="button" data-sticker="🎉" aria-label="庆祝">
+            🎉<span>庆祝</span>
+          </button>
+          <button type="button" data-sticker="🙏" aria-label="感谢">
+            🙏<span>感谢</span>
           </button>
         </div>
         <div class="panel-top">
