@@ -47,7 +47,13 @@ const destinationCodesByName = new Map<string, string>([
   ),
 ]);
 function destinationCode(value: string) {
-  const normalized = value.trim().toLocaleLowerCase();
+  const trimmed = value.trim();
+  if (
+    Object.hasOwn(destinations.countries, trimmed) ||
+    Object.hasOwn(destinations.provinces, trimmed)
+  )
+    return trimmed;
+  const normalized = trimmed.toLocaleLowerCase();
   return (
     (normalized in destinations.countries ||
     normalized in destinations.provinces
