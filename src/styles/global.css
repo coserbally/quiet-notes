@@ -736,7 +736,8 @@ main {
     background: var(--travel-photo, none) center / cover;
     opacity: var(--travel-photo-opacity, .26);
   }
-  .travel-carousel-controls, .travel-carousel-hint { display: none; }
+  .travel-carousel-controls { display: flex; }
+  .travel-carousel-hint { display: none; }
   .travel-slide, .travel-slide-link { height: auto; }
   .travel-slide-link { gap: 16px; }
   .travel-slide-art { height: auto; min-height: 220px; aspect-ratio: 1.5; }
@@ -2012,15 +2013,20 @@ body:not(.home-cover) > .shell > footer {
   outline-color: #fff;
 }
 @media (max-width: 760px) {
-  .section-backdrop {
-    height: 400px;
-  }
+  .section-backdrop { height: 400px; }
   .section-cover .page-heading {
     min-height: 255px;
     padding-top: 35px;
     padding-bottom: 35px;
     justify-content: center;
     gap: 17px;
+  }
+  .section-cover[data-section='travel'] .section-backdrop { height: 300px; }
+  .section-cover[data-section='travel'] .page-heading {
+    min-height: 100px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    gap: 8px;
   }
   .section-cover[data-section='moments'] .section-backdrop img {
     object-position: 55% 62%;
