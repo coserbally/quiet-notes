@@ -7,7 +7,7 @@ const { posts } = Astro.props;
 ---
 
 {posts.length > 0 && (
-  <section class="travel-carousel" aria-label="游记国旗轮播" data-travel-carousel tabindex="0">
+  <section class="travel-carousel" aria-label="游记国旗轮播" data-travel-carousel tabindex="0" style={posts[0].data.cover ? `--travel-photo: url('${url(posts[0].data.cover.replace(/^\//, ''))}'); --travel-photo-opacity: ${posts[0].data.coverOpacity / 100}` : undefined}>
     <div class="travel-carousel-viewport">
       {posts.map((post, index) => (
         <article class="travel-slide" data-travel-slide aria-hidden={index !== 0 ? 'true' : 'false'} hidden={index !== 0} style={post.data.cover ? `--travel-photo: url('${url(post.data.cover.replace(/^\//, ''))}'); --travel-photo-opacity: ${post.data.coverOpacity / 100}` : undefined}>
@@ -42,6 +42,12 @@ const { posts } = Astro.props;
     let startY = 0;
     const show = (offset: number) => {
       current = (current + offset + slides.length) % slides.length;
+      const activeSlide = slides[current];
+      for (const property of ['--travel-photo', '--travel-photo-opacity']) {
+        const value = activeSlide.style.getPropertyValue(property);
+        if (value) carousel.style.setProperty(property, value);
+        else carousel.style.removeProperty(property);
+      }
       slides.forEach((slide, index) => {
         const active = index === current;
         slide.hidden = !active;
