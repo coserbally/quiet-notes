@@ -6,7 +6,7 @@ import site from '../data/site.json';
 <Layout home>
   <section class="home-hero">
     <p class="eyebrow">A PERSONAL UNIVERSE</p>
-    <h1>{site.name}</h1>
+    <h1 class="home-logo-heading"><img class="home-logo" src={`${import.meta.env.BASE_URL}ethanverse-hero-logo.png`} alt={site.name} width="2172" height="724" decoding="async" /></h1>
     <p class="hero-subtitle">Stories, moments, and ideas by Ethan.</p>
     {site.intro && <p class="intro-text">{site.intro}</p>}
   </section>

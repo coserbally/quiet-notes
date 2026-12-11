@@ -108,7 +108,8 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
     <title>{title === site.name ? site.name : `${title} · ${site.name}`}</title>
-    <link rel="icon" href={url('favicon.svg?v=ethanverse-gradient')} type="image/svg+xml" />
+    <link rel="icon" href={url('favicon.png?v=ethanverse-orbit-20261211')} type="image/png" />
+    <link rel="apple-touch-icon" href={url('apple-touch-icon.png?v=ethanverse-orbit-20261211')} />
     {home && (
       <>
         <script is:inline>
@@ -351,7 +352,13 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       {!section && (
         <footer>
           <span data-i18n="footer">生活不必赶路，文字自有远方。</span>
-          <small>© Ethanverse · Ethan</small>
+          <a class="brand-lockup footer-brand" href={url('')} aria-label="Ethanverse 首页">
+            <svg class="brand-symbol" viewBox="0 0 36 36" aria-hidden="true">
+              <path d="M8 7h19M8 7v22M8 18h15M8 29h19" />
+              <circle cx="29" cy="7" r="2" />
+            </svg>
+            <span>Ethanverse</span>
+          </a>
         </footer>
       )}
     </div>
