@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PostList from '../components/PostList.astro';
+import TravelCarousel from '../components/TravelCarousel.astro';
 import { posts, moments, url } from '../lib/blog';
 const all = (await posts()).filter((p) => p.data.category === 'travel');
 const notes = await moments();
@@ -50,5 +51,5 @@ const places = [
       ))}
     </div>
   )}
-  <PostList posts={all} />
+  {all.length > 0 ? <TravelCarousel posts={all} /> : <PostList posts={all} />}
 </Layout>
