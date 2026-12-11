@@ -693,18 +693,27 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             <input name="tags" />
           </label>
         </div>
-        <label class="journal-body-field">
+        <div class="journal-body-field">
           <span id="body-label" data-i18n="body">
             这一刻，想说什么？
           </span>
+          <div
+            id="journal-visual-editor"
+            aria-label="随笔正文编辑器"
+            hidden
+          ></div>
+          <p id="journal-photo-tip" data-i18n="journalPhotoTip">
+            拖动图片左侧的 ⋮⋮ 调整位置，拖动右下角圆点调整大小。
+          </p>
           <textarea
             name="body"
+            aria-labelledby="body-label"
             rows="7"
             maxlength="50000"
             data-placeholder="bodyPlaceholder"
             placeholder="从这里开始写……"
           ></textarea>
-        </label>
+        </div>
         <div class="field-pair journal-setting">
           <label class="travel-destination-setting" hidden>
             <span data-i18n="travelDestination">国家 / 省份（搜索选择）</span>

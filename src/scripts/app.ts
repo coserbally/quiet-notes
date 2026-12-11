@@ -2,6 +2,7 @@ import { marked } from 'marked';
 import { activeRecord, timelinePositions } from '../lib/timeline';
 import DOMPurify from 'dompurify';
 import destinations from '../data/travel-destinations.json';
+import { createJournalEditor } from './journal-editor';
 type Entry = {
   id: string;
   kind: 'moments' | 'posts';
@@ -214,6 +215,7 @@ const zh: Record<string, string> = {
   insertGallery: '在正文插入当前图组',
   insertPhotoHere: '插入光标处',
   photoSize: '正文尺寸',
+  journalPhotoTip: '拖动图片左侧的 ⋮⋮ 调整位置，拖动右下角圆点调整大小。',
 };
 const en: Record<string, string> = {
   brandName: 'Between Lines & Beyond',
@@ -367,6 +369,8 @@ const en: Record<string, string> = {
   insertGallery: 'Insert this photo group into the article',
   insertPhotoHere: 'Insert at cursor',
   photoSize: 'Article size',
+  journalPhotoTip:
+    'Drag ⋮⋮ beside a photo to move it; drag the bottom-right dot to resize it.',
 };
 let language = document.documentElement.dataset.lang === 'en' ? 'en' : 'zh';
 const originalContent = new Map<Text, string>();
@@ -499,6 +503,8 @@ $('#theme').onclick = () => {
 let dirty = false;
 let authorized = false;
 let photos: Photo[] = [];
+let visualEditor: ReturnType<typeof createJournalEditor> | null = null;
+let journalUsedPhotos = new Set<number>();
 let video: Photo | null = null;
 let managedSite = structuredClone(data.site);
 let siteSha = '';
@@ -1034,6 +1040,7 @@ function compose(
   configureJournal(true);
   renderPhotos();
   open('composer');
+  refreshVisualEditor();
   if (dialog('composer').classList.contains('journal-mode'))
     requestAnimationFrame(() => {
       growJournalBody();
@@ -1082,6 +1089,7 @@ function configureJournal(reset = false) {
     field('kind').value === 'posts' && field('category').value === 'travel';
   composer.classList.toggle('journal-mode', journal);
   if (!reset) renderPhotos();
+  if (!reset) refreshVisualEditor();
   if (reset) {
     composer.classList.remove('journal-settings-open');
     $('#journal-format').hidden = true;
@@ -1101,6 +1109,26 @@ function configureJournal(reset = false) {
   $('#journal-publish').textContent = t(label);
   journalDate();
   requestAnimationFrame(growJournalBody);
+}
+function refreshVisualEditor() {
+  visualEditor?.destroy();
+  visualEditor = null;
+  const host = $('#journal-visual-editor');
+  host.replaceChildren();
+  const journal = dialog('composer').classList.contains('journal-mode');
+  host.hidden = !journal;
+  if (!journal) return;
+  journalUsedPhotos = new Set(photos.map((_, index) => index));
+  visualEditor = createJournalEditor(
+    host,
+    field('body').value,
+    () => photos,
+    (markdown, used) => {
+      journalUsedPhotos = used;
+      field('body').value = markdown;
+      field('body').dispatchEvent(new Event('input', { bubbles: true }));
+    },
+  );
 }
 $('#journal-save').onclick = () => $('#save-draft').click();
 $('#journal-preview').onclick = () => $('#preview-button').click();
@@ -1126,6 +1154,10 @@ document
   .forEach((button) => {
     button.onmousedown = (event) => event.preventDefault();
     button.onclick = () => {
+      if (visualEditor) {
+        visualEditor.insertText(button.dataset.sticker || '');
+        return;
+      }
       const body = field('body') as unknown as HTMLTextAreaElement;
       const start = body.selectionStart;
       body.setRangeText(
@@ -1157,6 +1189,10 @@ document
   .forEach((button) => {
     button.onmousedown = (event) => event.preventDefault();
     button.onclick = () => {
+      if (visualEditor) {
+        visualEditor.format(button.dataset.journalFormat || '');
+        return;
+      }
       const body = field('body') as unknown as HTMLTextAreaElement;
       const begin = body.selectionStart,
         end = body.selectionEnd,
@@ -1487,7 +1523,10 @@ $<HTMLInputElement>('#photo-input').onchange = async (e) => {
   }
   try {
     for (const f of files) photos.push(await photoFromFile(f));
-    if (dialog('composer').classList.contains('journal-mode')) {
+    if (visualEditor) {
+      for (let index = firstIndex; index < photos.length; index++)
+        visualEditor.insertPhoto(photos[index]);
+    } else if (dialog('composer').classList.contains('journal-mode')) {
       let at = insertionPoint;
       for (let index = firstIndex; index < photos.length; index++) {
         insertPhoto(photos[index], index, at);
@@ -1502,6 +1541,15 @@ $<HTMLInputElement>('#photo-input').onchange = async (e) => {
   input.value = '';
 };
 function readRecord() {
+  const selected = photos
+    .map((_, index) => index)
+    .filter((index) => !visualEditor || journalUsedPhotos.has(index));
+  const body = visualEditor
+    ? field('body').value.replace(/upload:(\d+)/g, (full, value) => {
+        const index = selected.indexOf(Number(value));
+        return index >= 0 ? `upload:${index}` : full;
+      })
+    : field('body').value;
   return {
     kind: field('kind').value,
     visibility: field('visibility').value,
@@ -1509,7 +1557,7 @@ function readRecord() {
     id: field('id').value,
     expectedSha: field('sha').value,
     record: {
-      body: field('body').value,
+      body,
       video: video?.path || '',
       title: field('title').value.trim(),
       description: field('description').value.trim(),
@@ -1524,15 +1572,16 @@ function readRecord() {
         .filter(Boolean),
       layout: field('layout').value,
       aspect: field('aspect').value,
-      images: photos.map((p) => p.path || null),
+      images: selected.map((index) => photos[index].path || null),
     },
     videoUpload: video?.data
       ? { data: video.data, mime: video.mime }
       : undefined,
-    uploads: photos
-      .map((p, index) =>
-        p.data ? { index, data: p.data, mime: p.mime } : null,
-      )
+    uploads: selected
+      .map((oldIndex, index) => {
+        const p = photos[oldIndex];
+        return p.data ? { index, data: p.data, mime: p.mime } : null;
+      })
       .filter(Boolean),
   };
 }
@@ -1578,6 +1627,13 @@ function renderInlineGalleries(
       const gallery = document.createElement('div');
       const width = inlinePhotoWidths.includes(group.width) ? group.width : 100;
       gallery.className = `gallery gallery-${['auto', 'four', 'feature'].includes(group.layout) ? group.layout : 'auto'} aspect-${['square', 'landscape', 'portrait', 'original'].includes(group.aspect) ? group.aspect : 'original'}${indexes.length === 1 ? ` gallery-single inline-photo-width-${width}` : ''}`;
+      if (
+        indexes.length === 1 &&
+        Number.isInteger(group.size) &&
+        group.size >= 80 &&
+        group.size <= 900
+      )
+        gallery.style.setProperty('--inline-photo-size', `${group.size}px`);
       indexes.forEach((index: number) => {
         inline.add(index);
         const link = document.createElement('a');
@@ -1618,7 +1674,8 @@ $('#preview-button').onclick = () => {
     const gallery = document.createElement('div');
     gallery.className = `gallery gallery-${field('layout').value} aspect-${field('aspect').value}${photos.length === 1 ? ' gallery-single' : ''}`;
     photos.forEach((p, index) => {
-      if (inline.has(index)) return;
+      if (inline.has(index) || (visualEditor && !journalUsedPhotos.has(index)))
+        return;
       const a = document.createElement('a');
       const img = document.createElement('img');
       img.src = p.url;
@@ -1909,6 +1966,7 @@ async function managedList(type: 'drafts' | 'content' | 'trash') {
                 : `data:${p.mime};base64,${p.data}`,
             }));
             renderPhotos();
+            refreshVisualEditor();
             if (draft.videoUpload)
               video = {
                 data: draft.videoUpload.data,
@@ -2066,6 +2124,7 @@ async function editPrivate(kind: Entry['kind'], id: string) {
       };
     renderPhotos();
     renderVideo();
+    refreshVisualEditor();
     dialog('private-viewer').close();
   } catch (error) {
     errorFeedback(error);

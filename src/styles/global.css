@@ -1977,6 +1977,10 @@ html.welcome-pending .home-cover > .shell {
 .preview-text .inline-photo-width-100 {
   width: 100% !important;
 }
+.prose .gallery.gallery-single[style*='--inline-photo-size:'],
+.preview-text .gallery.gallery-single[style*='--inline-photo-size:'] {
+  width: min(100%, var(--inline-photo-size)) !important;
+}
 @media (max-width: 760px) {
   .prose .gallery.gallery-single,
   .preview-text .gallery.gallery-single {
@@ -2258,7 +2262,7 @@ html.welcome-pending .home-cover > .shell {
   margin-bottom: 0;
 }
 .journal-mode .journal-body-field textarea {
-  display: block;
+  display: none;
   min-height: 52vh;
   border: 0;
   background: transparent;
@@ -2269,14 +2273,82 @@ html.welcome-pending .home-cover > .shell {
   font-size: 18px;
   line-height: 2;
 }
+.journal-mode #journal-visual-editor {
+  display: block;
+  min-height: 52vh;
+  padding: 16px 0;
+  font-size: 18px;
+  line-height: 2;
+}
+.journal-mode #journal-visual-editor .tiptap {
+  min-height: 52vh;
+  outline: none;
+}
+.journal-mode #journal-visual-editor .tiptap p {
+  margin: 0 0 1em;
+}
+.journal-mode #journal-visual-editor .tiptap img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 14px 0;
+  cursor: grab;
+}
+.journal-mode #journal-visual-editor .tiptap img:active {
+  cursor: grabbing;
+}
+.journal-mode #journal-visual-editor .tiptap img.ProseMirror-selectednode {
+  outline: 2px solid var(--green);
+}
+.journal-mode #journal-visual-editor [data-resize-wrapper] {
+  max-width: 100%;
+}
+.journal-mode #journal-visual-editor [data-resize-handle] {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 1px 4px #0004;
+  cursor: nwse-resize;
+  z-index: 2;
+}
+.journal-drag-handle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--green);
+  cursor: grab;
+  font-size: 20px;
+  line-height: 1;
+  z-index: 6;
+}
+.journal-drag-handle:active {
+  cursor: grabbing;
+}
+.journal-mode #journal-visual-editor .tiptap:empty::before {
+  content: '从这里开始写……';
+  color: var(--muted);
+}
+#journal-photo-tip {
+  display: none;
+}
+.journal-mode #journal-photo-tip {
+  display: block;
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
 .journal-mode .journal-title-field input:focus,
 .journal-mode .journal-body-field textarea:focus {
   outline: none;
   box-shadow: none;
 }
 .journal-mode #compose-form > #photo-editor {
-  order: 4;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: none;
 }
 .journal-mode #insert-gallery {
   display: none;
