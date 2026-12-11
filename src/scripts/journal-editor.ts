@@ -128,6 +128,28 @@ export function createJournalEditor(
     content: articleHtml(body, getPhotos()),
     onUpdate: ({ editor }) => serialize(editor),
   });
+  const scrollHost = element.closest<HTMLDialogElement>('#composer');
+  let manualScrollUntil = 0;
+  let followFrame = 0;
+  const pauseFollowing = () => { manualScrollUntil = performance.now() + 1500; };
+  const followCaret = () => {
+    if (!scrollHost || window.innerWidth <= 760 || performance.now() < manualScrollUntil) return;
+    if (!editor.isFocused || !editor.state.selection.empty) return;
+    const caret = editor.view.coordsAtPos(editor.state.selection.head);
+    const viewport = scrollHost.getBoundingClientRect();
+    const top = viewport.top + viewport.height / 3;
+    const bottom = viewport.top + viewport.height * 2 / 3;
+    if (caret.top >= top && caret.bottom <= bottom) return;
+    const target = scrollHost.scrollTop + caret.top - (viewport.top + viewport.height / 2);
+    scrollHost.scrollTop = Math.max(0, Math.min(target, scrollHost.scrollHeight - scrollHost.clientHeight));
+  };
+  const onInput = () => {
+    cancelAnimationFrame(followFrame);
+    followFrame = requestAnimationFrame(followCaret);
+  };
+  element.addEventListener('input', onInput);
+  scrollHost?.addEventListener('wheel', pauseFollowing, { passive: true });
+  scrollHost?.addEventListener('touchmove', pauseFollowing, { passive: true });
   return {
     insertPhoto(photo: JournalPhoto) {
       editor
@@ -163,6 +185,10 @@ export function createJournalEditor(
       editor.commands.focus();
     },
     destroy() {
+      cancelAnimationFrame(followFrame);
+      element.removeEventListener('input', onInput);
+      scrollHost?.removeEventListener('wheel', pauseFollowing);
+      scrollHost?.removeEventListener('touchmove', pauseFollowing);
       editor.destroy();
     },
   };

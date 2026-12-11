@@ -17,7 +17,6 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
   const logoButton = document.querySelector<HTMLButtonElement>('.home-logo-button');
   let replayTimer: number;
   logoButton?.addEventListener('click', () => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     window.clearTimeout(replayTimer);
     logoButton.classList.remove('is-animating');
     void logoButton.offsetWidth;
