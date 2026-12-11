@@ -1774,14 +1774,6 @@ html[data-theme='dark'] .cover-scrim {
   .home-logo-button .logo-wordmark:nth-child(8) { --letter-delay: .82s; }
   .home-logo-button .logo-wordmark:nth-child(9) { --letter-delay: .92s; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .home-logo-button.is-animating .logo-e,
-  .home-logo-button.is-animating .logo-orbit,
-  .home-logo-button.is-animating .logo-star,
-  .home-logo-button.is-animating .logo-wordmark {
-    animation: logo-reveal .25s ease-out;
-  }
-}
 @keyframes logo-draw { to { stroke-dashoffset: 0; } }
 @keyframes logo-twinkle {
   0% { opacity: 0; transform: scale(.55); }
