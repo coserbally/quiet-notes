@@ -509,7 +509,7 @@ main {
   .post-row-aside .travel-marker {
     position: absolute;
     left: calc((100% - 100vw) / 2 + 8px);
-    top: 22px;
+    top: 28px;
     width: clamp(90px, calc((100vw - 100%) / 2 - 16px), 215px);
     height: clamp(70px, calc(25vw - 250px), 110px);
     z-index: 1;
