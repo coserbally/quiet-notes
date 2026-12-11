@@ -718,13 +718,28 @@ main {
     width: calc(100% + 44px);
     margin-left: -22px;
     padding: 24px 22px 36px;
+    overflow: visible;
   }
   .travel-carousel-viewport {
     width: 100%;
     max-width: 560px;
-    height: min(62svh, 550px);
-    min-height: 280px;
+    height: auto;
+    min-height: 0;
   }
+  .travel-carousel::before { display: none; }
+  .travel-slide { margin-bottom: 28px; padding: 20px 12px; }
+  .travel-slide::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--travel-photo, none) center / cover;
+    opacity: var(--travel-photo-opacity, .26);
+  }
+  .travel-carousel-controls, .travel-carousel-hint { display: none; }
+  .travel-slide, .travel-slide-link { height: auto; }
+  .travel-slide-link { gap: 16px; }
+  .travel-slide-art { height: auto; min-height: 220px; aspect-ratio: 1.5; }
   .travel-slide-art .country-marker { font-size: min(70vw, 39svh); }
   .travel-slide-info { max-width: 100%; }
   .travel-slide-info strong { overflow-wrap: anywhere; line-height: 1.4; }
@@ -1784,6 +1799,15 @@ html[data-theme='dark'] .cover-scrim {
   0% { stroke-dashoffset: 1; fill-opacity: 0; }
   75% { stroke-dashoffset: 0; fill-opacity: 0; }
   100% { stroke-dashoffset: 0; fill-opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-logo-button.is-animating .home-logo {
+    animation: logo-reduced-feedback .45s ease-out;
+  }
+}
+@keyframes logo-reduced-feedback {
+  0% { opacity: .45; }
+  100% { opacity: 1; }
 }
 .home-cover .hero-subtitle {
   color: #fff;
