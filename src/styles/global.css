@@ -1956,6 +1956,33 @@ html.welcome-pending .home-cover > .shell {
 .gallery.gallery-single picture {
   height: auto;
 }
+.prose .gallery.gallery-single,
+.preview-text .gallery.gallery-single {
+  width: 100%;
+  max-width: 100%;
+}
+.prose .inline-photo-width-25,
+.preview-text .inline-photo-width-25 {
+  width: 25% !important;
+}
+.prose .inline-photo-width-50,
+.preview-text .inline-photo-width-50 {
+  width: 50% !important;
+}
+.prose .inline-photo-width-75,
+.preview-text .inline-photo-width-75 {
+  width: 75% !important;
+}
+.prose .inline-photo-width-100,
+.preview-text .inline-photo-width-100 {
+  width: 100% !important;
+}
+@media (max-width: 760px) {
+  .prose .gallery.gallery-single,
+  .preview-text .gallery.gallery-single {
+    min-width: min(100%, 180px);
+  }
+}
 
 /* The dot and month labels share viewport coordinates instead of separate scales. */
 .timeline-inner {
@@ -2249,6 +2276,23 @@ html.welcome-pending .home-cover > .shell {
 }
 .journal-mode #compose-form > #photo-editor {
   order: 4;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.journal-mode #insert-gallery {
+  display: none;
+}
+.journal-mode #photo-editor .photo-tools {
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.journal-mode #photo-editor .photo-tools select {
+  max-width: 90px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
 }
 .journal-mode #compose-form > #video-editor {
   order: 5;
