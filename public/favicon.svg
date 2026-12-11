@@ -1,6 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs><linearGradient id="logo" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#cb4ac5"/><stop offset=".32" stop-color="#6754d4"/><stop offset=".62" stop-color="#2569cd"/><stop offset="1" stop-color="#43b978"/></linearGradient></defs>
-  <rect width="64" height="64" rx="14" fill="#fff"/>
-  <path d="M19 17h27M19 17v30M19 32h21M19 47h27" fill="none" stroke="url(#logo)" stroke-width="4" stroke-linecap="square"/>
-  <circle cx="47" cy="17" r="3" fill="#30ad92"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Ethanverse</title>
+  <style>
+    .mark { stroke: #243d65; }
+    .star { fill: #6b70d8; }
+    @media (prefers-color-scheme: dark) {
+      .mark { stroke: #eef0ff; }
+      .star { fill: #b8bdff; }
+    }
+  </style>
+  <path class="mark" d="M8 8h16M8 8v17M8 16h12M8 25h16" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="star" d="M25 3c.6 2.6 1.4 3.4 4 4-2.6.6-3.4 1.4-4 4-.6-2.6-1.4-3.4-4-4 2.6-.6 3.4-1.4 4-4Z"/>
 </svg>
