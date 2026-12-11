@@ -1322,6 +1322,14 @@ function renderPhotos() {
       }
       size.value = String(inlinePhotoWidth(reference));
       size.onchange = () => {
+        if (
+          !inlineGalleryBlocks(field('body').value).some(({ group }) =>
+            group.images.includes(reference),
+          )
+        ) {
+          const body = field('body') as unknown as HTMLTextAreaElement;
+          insertPhoto(p, i, body.selectionStart);
+        }
         resizeInlinePhoto(reference, Number(size.value));
         dirty = true;
       };
