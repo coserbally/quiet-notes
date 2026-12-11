@@ -365,12 +365,60 @@ const en: Record<string, string> = {
   insertGallery: 'Insert this photo group into the article',
 };
 let language = document.documentElement.dataset.lang === 'en' ? 'en' : 'zh';
+const originalContent = new Map<Text, string>();
+const translatedContent = new Map<Text, string>();
+let translationRun = 0;
+async function translateContent() {
+  const run = ++translationRun;
+  if (language === 'zh') {
+    for (const [node, value] of originalContent) node.textContent = value;
+    return;
+  }
+  const nodes: Text[] = [];
+  document.querySelectorAll('.post-row h2 a, .post-row p, .reading h1, .reading .prose, .moment-text, .place-label').forEach(root => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      const value = node.textContent || '';
+      if (!value.trim() || !/[\u3400-\u9fff]/u.test(value)) continue;
+      if (translatedContent.has(node as Text)) {
+        node.textContent = translatedContent.get(node as Text)!;
+        continue;
+      }
+      if (originalContent.has(node as Text)) continue;
+      originalContent.set(node as Text, value);
+      nodes.push(node as Text);
+    }
+  });
+  const apiUrl = document.body.dataset.api;
+  if (!apiUrl) return;
+  for (let i = 0; i < nodes.length; i += 12) {
+    const batch = nodes.slice(i, i + 12);
+    try {
+      const response = await fetch(`${apiUrl}/translate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texts: batch.map(node => originalContent.get(node)) }),
+      });
+      if (!response.ok) throw new Error('Translation unavailable');
+      const result = await response.json() as { texts: string[] };
+      if (run !== translationRun || language !== 'en') return;
+      batch.forEach((node, index) => {
+        translatedContent.set(node, result.texts[index]);
+        node.textContent = result.texts[index];
+      });
+    } catch {
+      // Keep the original text when translation is unavailable.
+    }
+  }
+}
 const t = (key: string) =>
   (language === 'en' ? en[key] : zh[key]) || zh[key] || key;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
   document.querySelector<T>(s)!;
 const originalPageTitle = document.title;
 function translate() {
+  void translateContent();
   document.title =
     data.site.name === '行间与远方' && language === 'en'
       ? originalPageTitle

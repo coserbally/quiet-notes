@@ -4,6 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-08",
   "workers_dev": true,
+  "ai": { "binding": "AI" },
   "vars": {
     "OWNER_ID": "267226459",
     "REPO": "coserbally/quiet-notes",
