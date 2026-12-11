@@ -618,11 +618,24 @@ main {
   line-height: 1;
 }
 .travel-carousel {
+  position: relative;
+  isolation: isolate;
   width: 100vw;
   margin-left: calc(50% - 50vw);
   padding: clamp(24px, 4vw, 64px) 16px 48px;
   text-align: center;
   overflow: hidden;
+}
+.travel-carousel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--travel-photo, none);
+  background-size: cover;
+  background-position: center;
+  opacity: var(--travel-photo-opacity, .26);
 }
 .travel-carousel-viewport {
   position: relative;
@@ -640,16 +653,6 @@ main {
 .travel-slide {
   position: relative;
   isolation: isolate;
-}
-.travel-slide[style*='--travel-photo']::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image: var(--travel-photo);
-  background-size: cover;
-  background-position: center;
-  opacity: var(--travel-photo-opacity, .26);
 }
 .travel-slide-art { position: relative; z-index: 1; }
 .travel-slide-link {
