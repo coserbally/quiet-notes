@@ -1,4 +1,4 @@
-# 行间与远方
+# Ethanverse
 
 在线访问：[coserbally.github.io/quiet-notes](https://coserbally.github.io/quiet-notes/)
 

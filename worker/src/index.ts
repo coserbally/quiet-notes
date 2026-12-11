@@ -199,7 +199,7 @@ async function commit(
       tree: tree.sha,
       parents: [ref.object.sha],
       author: {
-        name: '行间与远方',
+        name: 'Ethanverse',
         email: '267226459+coserbally@users.noreply.github.com',
       },
     },
@@ -387,7 +387,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
       .replaceAll('"', '&quot;')
       .replaceAll('<', '&lt;');
     return new Response(
-      `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>连接 GitHub · 行间与远方</title><style>body{font:16px/1.9 system-ui;max-width:620px;margin:12vh auto;padding:25px;color:#28382f;background:#f8f7f3}h1{font:32px serif}button,a{display:inline-block;background:#365b48;color:#fff;padding:12px 25px;border:0;border-radius:4px;font:inherit}small{color:#74796f}</style><h1>为你的博客连接 GitHub</h1><p>创建由你拥有的私人 GitHub App。安装时仅选择 quiet-notes 仓库。</p><p>权限：读写博客文件、读取自动部署状态。不需要访问邮箱、其他仓库或账号设置。</p><form action="https://github.com/settings/apps/new?state=${state}" method="post"><input type="hidden" name="manifest" value="${value}"><button>前往 GitHub 检查并创建</button></form><p><small>密钥仅保存在 Cloudflare 私有存储，不返回到浏览器或公开源码。</small></p></html>`,
+      `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>连接 GitHub · Ethanverse</title><style>body{font:16px/1.8 system-ui;max-width:620px;margin:12vh auto;padding:25px;color:#202a2e;background:#f7f7f4}h1{font:32px system-ui;font-weight:600}button,a{display:inline-block;background:#315c68;color:#fff;padding:12px 25px;border:0;border-radius:4px;font:inherit}small{color:#697579}</style><h1>为你的博客连接 GitHub</h1><p>创建由你拥有的私人 GitHub App。安装时仅选择 quiet-notes 仓库。</p><p>权限：读写博客文件、读取自动部署状态。不需要访问邮箱、其他仓库或账号设置。</p><form action="https://github.com/settings/apps/new?state=${state}" method="post"><input type="hidden" name="manifest" value="${value}"><button>前往 GitHub 检查并创建</button></form><p><small>密钥仅保存在 Cloudflare 私有存储，不返回到浏览器或公开源码。</small></p></html>`,
       {
         headers: {
           'Content-Type': 'text/html; charset=utf-8',

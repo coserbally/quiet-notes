@@ -22,7 +22,7 @@ const {
   home = false,
   section,
   title = site.name,
-  description = site.intro || '记录当下，走向远方。',
+  description = site.intro || 'Ethanverse — Stories, moments, and ideas by Ethan.',
 } = Astro.props;
 const cover = home
   ? await getImage({ src: landscape, format: 'webp', width: 1672, quality: 88 })
@@ -107,8 +107,8 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
-    <title>{home ? 'BLOG of Ethan' : title===site.name?`${site.name} · 记录当下，走向远方`:`${title} · ${site.name}`}</title>
-    <link rel="icon" href={url('favicon.svg')} />
+    <title>{title === site.name ? site.name : `${title} · ${site.name}`}</title>
+    <link rel="icon" href={url('favicon.svg?v=ethanverse')} type="image/svg+xml" />
     {home && (
       <>
         <script is:inline>
@@ -276,6 +276,14 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       <header class="site-header">
         <div class="toolbar">
           <div class="tools-left">
+            <a class="brand-lockup" href={url('')} aria-label="Ethanverse 首页">
+              <svg class="brand-symbol" viewBox="0 0 36 36" aria-hidden="true">
+                <path d="M8 7h19M8 7v22M8 18h15M8 29h19" />
+                <circle cx="29" cy="7" r="2" />
+              </svg>
+              <span>Ethanverse</span>
+            </a>
+            <span class="tool-divider"></span>
             <button
               id="language"
               class="language"
@@ -342,7 +350,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       {!section && (
         <footer>
           <span data-i18n="footer">生活不必赶路，文字自有远方。</span>
-          <small>© zepryのblog</small>
+          <small>© Ethanverse · Ethan</small>
         </footer>
       )}
     </div>

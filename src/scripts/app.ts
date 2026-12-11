@@ -70,7 +70,7 @@ function destinationLabel(code: string) {
   );
 }
 const zh: Record<string, string> = {
-  brandName: '行间与远方',
+  brandName: 'Ethanverse',
   aboutOwner: '关于号主',
   journalStart: '开始记录……',
   saveDraftShort: '存草稿',
@@ -102,13 +102,13 @@ const zh: Record<string, string> = {
   skip: '跳至正文',
   masthead: 'A PERSONAL JOURNAL OF LIFE & DISCOVERY',
   heroEyebrow: 'WORDS WITHIN. WORLDS BEYOND.',
-  tagline: '记录当下，走向远方。',
+  tagline: '记录生活，探索世界。',
   lifeList: '人生的 25 件想做的事',
   completed: '已完成',
   todoEmpty: '有些愿望，还没写下。',
   todoEmptyHint: '不必一次填满，慢慢找到自己想做的 25 件事。',
   colophon: '把愿望留在这里，把日子过在路上。',
-  footer: '生活不必赶路，文字自有远方。',
+  footer: '以文字记录生活，以好奇心探索世界。',
   momentsIntro: '日子里的小片刻，不必成篇，也值得记下。',
   lifeIntro: '把生活读慢一点，把自己看清一点。',
   researchIntro: '记录问题、方法和每一次尝试。',
@@ -218,7 +218,7 @@ const zh: Record<string, string> = {
   journalPhotoTip: '拖动图片左侧的 ⋮⋮ 调整位置，拖动右下角圆点调整大小。',
 };
 const en: Record<string, string> = {
-  brandName: 'Between Lines & Beyond',
+  brandName: 'Ethanverse',
   aboutOwner: 'About the author',
   journalStart: 'Start writing…',
   saveDraftShort: 'Save draft',
@@ -249,7 +249,7 @@ const en: Record<string, string> = {
   login: 'Sign in with GitHub',
   manage: 'Write & Manage',
   skip: 'Skip to content',
-  tagline: 'Keep the moment. Find the distance.',
+  tagline: 'Stories, moments, and ideas by Ethan.',
   lifeList: '25 things I want to do in life',
   completed: 'completed',
   todoEmpty: 'Some wishes are yet to be written.',
@@ -433,12 +433,7 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
 const originalPageTitle = document.title;
 function translate() {
   void translateContent();
-  document.title =
-    data.site.name === '行间与远方' && language === 'en'
-      ? originalPageTitle
-          .replaceAll('行间与远方', en.brandName)
-          .replace('记录当下，走向远方', 'Keep the moment. Find the distance.')
-      : originalPageTitle;
+  document.title = originalPageTitle;
   document.documentElement.lang = language === 'en' ? 'en' : 'zh-CN';
   document.documentElement.dataset.lang = language;
   document

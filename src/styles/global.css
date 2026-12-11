@@ -1,12 +1,24 @@
 :root {
-  --bg: #f8f7f3;
-  --paper: #fffefa;
-  --ink: #28382f;
-  --muted: #74796f;
-  --line: #dedfd5;
-  --green: #365b48;
-  --soft: #edf0e6;
+  --bg: #f7f7f4;
+  --paper: #fff;
+  --ink: #202a2e;
+  --muted: #697579;
+  --line: #dce2e2;
+  --green: #315c68;
+  --brand: #315c68;
+  --brand-soft: #e8f0f1;
+  --soft: #edf1ef;
   --red: #9a4545;
+  --radius-sm: 4px;
+  --radius-md: 9px;
+  --radius-lg: 16px;
+  --space-1: 6px;
+  --space-2: 12px;
+  --space-3: 20px;
+  --space-4: 32px;
+  --motion-fast: 160ms;
+  --motion-base: 240ms;
+  --ease-brand: cubic-bezier(.2,.7,.2,1);
   color-scheme: light;
   font-family:
     -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei',
@@ -14,13 +26,15 @@
   font-size: 16px;
 }
 html[data-theme='dark'] {
-  --bg: #171e1a;
-  --paper: #202923;
-  --ink: #e6e8dd;
-  --muted: #abb5a8;
-  --line: #364439;
-  --green: #afc9ad;
-  --soft: #26352b;
+  --bg: #171d20;
+  --paper: #20292d;
+  --ink: #e7edef;
+  --muted: #aab8bc;
+  --line: #38464b;
+  --green: #8eb6bf;
+  --brand: #8eb6bf;
+  --brand-soft: #293b40;
+  --soft: #263337;
   --red: #e0a3a3;
   color-scheme: dark;
 }
@@ -109,6 +123,33 @@ h3,
   display: flex;
   align-items: center;
   gap: 20px;
+}
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  transition: color var(--motion-fast) var(--ease-brand);
+}
+.brand-lockup:hover {
+  color: var(--brand);
+}
+.brand-symbol {
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+.brand-symbol circle {
+  fill: var(--brand);
+  stroke: none;
 }
 .tools-right {
   gap: 23px;
@@ -325,7 +366,7 @@ body.nav-pending::before {
   display: block;
   margin: 0 auto 24px;
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
   transform: rotate(-8deg);
   position: relative;
 }
@@ -456,7 +497,7 @@ main {
   color: var(--bg);
   padding: 10px 20px;
   border: 1px solid var(--green);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 14px;
   white-space: nowrap;
 }
@@ -676,7 +717,7 @@ time {
   aspect-ratio: 1;
   overflow: hidden;
   background: var(--soft);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 .gallery picture {
   display: block;
@@ -821,7 +862,7 @@ dialog {
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   max-height: 90dvh;
   box-shadow: 0 16px 90px #0002;
 }
@@ -873,7 +914,7 @@ dialog::backdrop {
   width: 100%;
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 11px 13px;
   color: var(--ink);
   font-size: 15px;
@@ -897,7 +938,7 @@ dialog::backdrop {
   border: 1px solid var(--line);
   background: var(--bg);
   font-size: 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .management-grid button:hover {
   border-color: var(--green);
@@ -924,7 +965,7 @@ dialog::backdrop {
   width: 100%;
   height: 100px;
   object-fit: cover;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 .photo-tools {
   display: flex;
@@ -990,7 +1031,7 @@ dialog::backdrop {
   border: 1px solid var(--line);
   padding: 15px;
   margin: 15px 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .todo-editor-row .row-tools {
   display: flex;
@@ -1504,7 +1545,9 @@ html[data-theme='dark'] .cover-scrim {
 }
 .home-cover .home-hero h1 {
   font-size: clamp(43px, 5.4vw, 80px);
-  letter-spacing: 0.18em;
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  font-weight: 650;
+  letter-spacing: -0.055em;
   margin: 24px 0 18px;
 }
 .home-cover .hero-subtitle {
@@ -1568,7 +1611,7 @@ html[data-theme='dark'] .cover-scrim {
 
 html[data-lang='en'] .home-cover .home-hero h1 {
   font-size: clamp(36px, 5vw, 70px);
-  letter-spacing: 0.025em;
+  letter-spacing: -0.055em;
   line-height: 1.25;
   max-width: 20ch;
   margin-left: auto;
@@ -1811,7 +1854,7 @@ html.welcome-pending .home-cover > .shell {
   width: 100%;
   max-height: 70vh;
   margin: 20px 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: #121715;
   object-fit: contain;
 }
@@ -2034,7 +2077,7 @@ html.welcome-pending .home-cover > .shell {
 .timeline-inner:has(#timeline-slider:focus-visible) .timeline-track {
   outline: 2px solid var(--green);
   outline-offset: 2px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 .timeline-inner .timeline-links {
   position: relative;
@@ -2150,7 +2193,7 @@ html.welcome-pending .home-cover > .shell {
 }
 .journal-tools {
   padding: 3px 8px;
-  border-radius: 28px;
+  border-radius: var(--radius-lg);
   background: var(--soft);
   gap: 3px;
 }
@@ -2180,13 +2223,13 @@ html.welcome-pending .home-cover > .shell {
   white-space: nowrap;
 }
 .journal-draft {
-  border-radius: 22px;
+  border-radius: var(--radius-lg);
   padding-inline: 14px;
   font-size: 13px;
 }
 .journal-publish {
   white-space: nowrap;
-  border-radius: 22px;
+  border-radius: var(--radius-lg);
   font-size: 13px;
   min-height: 44px;
 }
@@ -2205,7 +2248,7 @@ html.welcome-pending .home-cover > .shell {
   padding: 10px;
   margin-bottom: 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--paper);
 }
 .journal-stickers[hidden] {
@@ -2217,7 +2260,7 @@ html.welcome-pending .home-cover > .shell {
   gap: 3px;
   padding: 8px 4px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--ink);
   cursor: pointer;
@@ -2233,7 +2276,7 @@ html.welcome-pending .home-cover > .shell {
   min-width: 40px;
   padding: 7px 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--soft);
   color: var(--ink);
   cursor: pointer;
@@ -2318,7 +2361,7 @@ html.welcome-pending .home-cover > .shell {
   place-items: center;
   width: 28px;
   height: 32px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--soft);
   color: var(--green);
   cursor: grab;
@@ -2362,7 +2405,7 @@ html.welcome-pending .home-cover > .shell {
   max-width: 90px;
   padding: 4px 6px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--paper);
   color: var(--ink);
 }
