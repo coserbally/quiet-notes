@@ -35,8 +35,14 @@ export function remarkUploadPaths({ base = '/' } = {}) {
           const width = [25, 50, 75, 100].includes(group.width)
             ? group.width
             : 100;
+          const size =
+            Number.isInteger(group.size) &&
+            group.size >= 80 &&
+            group.size <= 900
+              ? group.size
+              : null;
           node.type = 'html';
-          node.value = `<div class="gallery gallery-${layout} aspect-${aspect}${group.images.length === 1 ? ` gallery-single inline-photo-width-${width}` : ''}">${group.images.map((src, i) => `<a href="${prefix}${src}" data-photo aria-label="${i + 1}"><img src="${prefix}${src}" alt="${i + 1}" loading="lazy" decoding="async"></a>`).join('')}</div>`;
+          node.value = `<div class="gallery gallery-${layout} aspect-${aspect}${group.images.length === 1 ? ` gallery-single inline-photo-width-${width}` : ''}"${group.images.length === 1 && size ? ` style="--inline-photo-size:${size}px"` : ''}>${group.images.map((src, i) => `<a href="${prefix}${src}" data-photo aria-label="${i + 1}"><img src="${prefix}${src}" alt="${i + 1}" loading="lazy" decoding="async"></a>`).join('')}</div>`;
           return;
         } catch {
           /* An invalid gallery remains readable code, never executable HTML. */
