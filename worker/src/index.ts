@@ -33,6 +33,8 @@ const recordSchema = z.object({
   category: z.enum(['life', 'research', 'travel']).default('life'),
   place: str(100).default(''),
   destination: str(20).default(''),
+  cover: z.union([path, z.literal('')]).default(''),
+  coverOpacity: z.coerce.number().min(0).max(60).default(26),
   travelDate: str(100).default(''),
   tags: z.array(str(60)).max(30).default([]),
   layout: z.enum(['auto', 'four', 'feature']).default('auto'),
@@ -85,6 +87,7 @@ const payloadSchema = z.object({
   record: recordSchema,
   uploads: z.array(uploadSchema).max(9).default([]),
   videoUpload: videoUploadSchema.optional(),
+  coverUpload: uploadSchema.omit({ index: true }).optional(),
 });
 type RecordData = z.infer<typeof recordSchema>;
 class HttpError extends Error {
@@ -596,6 +599,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
     )
       throw new HttpError(400, 'Write something or add media.');
     for (const upload of input.uploads) validateImage(upload);
+    if (input.coverUpload) validateImage({ ...input.coverUpload, index: 0 });
     const indexes = input.uploads.map((x) => x.index);
     if (
       new Set(indexes).size !== indexes.length ||
@@ -828,6 +832,14 @@ async function routes(request: Request, env: Env): Promise<Response> {
       files.push({ path: `public${videoPath}`, sha: blob.sha });
       record.video = videoPath;
     }
+    if (input.coverUpload) {
+      validateImage({ ...input.coverUpload, index: 0 });
+      const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[input.coverUpload.mime];
+      const coverPath = `/uploads/${crypto.randomUUID()}.${ext}`;
+      const blob = await github(env, session.token, `${repoPath(env)}/git/blobs`, 'POST', { content: input.coverUpload.data, encoding: 'base64' });
+      files.push({ path: `public${coverPath}`, sha: blob.sha });
+      record.cover = coverPath;
+    }
     const meta =
       kind === 'moments'
         ? {
@@ -850,6 +862,8 @@ async function routes(request: Request, env: Env): Promise<Response> {
             tags: record.tags,
             place: record.place,
             destination: record.destination,
+            cover: record.cover,
+            coverOpacity: record.coverOpacity,
             travelDate: record.travelDate,
             images: record.images,
             video: record.video,
@@ -887,6 +901,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
       : crypto.randomUUID();
     const { id: original, uploads: discardedUploads, ...rest } = input;
     if (input.videoUpload) validateVideo(input.videoUpload);
+    if (input.coverUpload) validateImage({ ...input.coverUpload, index: 0 });
     const photos = input.record.images.map((path, index) => {
       const upload = input.uploads.find((x) => x.index === index);
       if (upload) {

@@ -13,6 +13,8 @@ type Entry = {
   category?: string;
   place?: string;
   destination?: string;
+  cover?: string;
+  coverOpacity?: number;
   tags?: string[];
   images: string[];
   video?: string;
@@ -498,6 +500,8 @@ $('#theme').onclick = () => {
 let dirty = false;
 let authorized = false;
 let photos: Photo[] = [];
+let travelCover: Photo | null = null;
+let travelStep = 1;
 let visualEditor: ReturnType<typeof createJournalEditor> | null = null;
 let journalUsedPhotos = new Set<number>();
 let video: Photo | null = null;
@@ -969,6 +973,8 @@ function resetPhotos() {
     if (p.url.startsWith('blob:')) URL.revokeObjectURL(p.url);
   });
   photos = [];
+  if (travelCover?.url.startsWith('blob:')) URL.revokeObjectURL(travelCover.url);
+  travelCover = null;
   if (video?.url.startsWith('blob:')) URL.revokeObjectURL(video.url);
   video = null;
 }
@@ -997,6 +1003,8 @@ function compose(
     entry?.destination || '',
   );
   field('destination').value = entry?.destination || '';
+  travelCover = entry?.cover ? { path: entry.cover, url: publicUrl(entry.cover) } : null;
+  field('coverOpacity').value = String(entry?.coverOpacity ?? 26);
   for (const k of [
     'body',
     'title',
@@ -1012,6 +1020,7 @@ function compose(
   }
   field('tags').value = entry?.tags?.join(', ') || '';
   if (category) field('category').value = category;
+  travelStep = category === 'travel' || entry?.category === 'travel' ? 1 : 3;
   document
     .querySelectorAll<HTMLElement>('.article-fields')
     .forEach((el) => (el.hidden = kind !== 'posts'));
@@ -1070,20 +1079,113 @@ function growJournalBody() {
   body.style.height = 'auto';
   body.style.height = `${Math.max(420, body.scrollHeight)}px`;
 }
+const travelChoices = [
+  ...Object.entries(destinations.countries).map(([code, name]) => ({ code, name, flag: String.fromCodePoint(...[...code].map((letter) => 127397 + letter.charCodeAt(0))) })),
+  ...Object.entries(destinations.provinces).map(([code, province]) => ({ code, name: province.name, flag: province.glyph })),
+];
+function renderTravelCountries() {
+  const list = $('#travel-country-options');
+  const filter = $<HTMLInputElement>('#travel-country-filter').value.trim().toLocaleLowerCase();
+  list.replaceChildren();
+  for (const choice of travelChoices.filter(({ code, name }) => `${name} ${code}`.toLocaleLowerCase().includes(filter))) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'travel-country-choice';
+    button.setAttribute('role', 'option');
+    button.setAttribute('aria-selected', String(field('destination').value === choice.code));
+    button.innerHTML = `<span aria-hidden="true"></span><span></span>`;
+    button.children[0].textContent = choice.flag;
+    button.children[1].textContent = choice.name;
+    button.title = `${choice.name} · 双击确定`;
+    button.addEventListener('dblclick', () => selectTravelCountry(choice.code));
+    button.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); selectTravelCountry(choice.code); }
+    });
+    list.append(button);
+  }
+  $('#travel-country-selected').textContent = field('destination').value
+    ? `已选择：${destinationLabel(field('destination').value)}` : '尚未选择';
+}
+function selectTravelCountry(code: string) {
+  field('destination').value = code;
+  $<HTMLInputElement>('[name="destination-search"]').value = destinationLabel(code);
+  dirty = true;
+  renderTravelCountries();
+}
+function renderTravelCover() {
+  const preview = $('#travel-cover-preview');
+  preview.replaceChildren();
+  if (travelCover) {
+    const image = document.createElement('img');
+    image.src = travelCover.url;
+    image.alt = '游记背景预览';
+    preview.append(image);
+  } else preview.textContent = '无背景照片';
+  preview.style.setProperty('--cover-preview-opacity', String(Number(field('coverOpacity').value) / 100));
+  $('#travel-cover-opacity-value').textContent = `${field('coverOpacity').value}%`;
+}
+function showTravelStep() {
+  const composer = dialog('composer');
+  composer.dataset.travelStep = String(travelStep);
+  $('#travel-wizard').querySelectorAll<HTMLElement>('[data-step-panel]').forEach((panel) => {
+    panel.hidden = panel.dataset.stepPanel !== String(travelStep);
+  });
+  $('[data-travel-progress]').textContent = `步骤 ${travelStep} / 3`;
+  $<HTMLButtonElement>('#travel-step-back').hidden = travelStep === 1;
+  $<HTMLButtonElement>('#travel-step-next').hidden = travelStep === 3;
+  if (travelStep === 3) requestAnimationFrame(() => field('title').focus());
+}
+$<HTMLInputElement>('#travel-country-filter').addEventListener('input', renderTravelCountries);
+$('#travel-step-back').addEventListener('click', () => { travelStep--; showTravelStep(); });
+$('#travel-step-next').addEventListener('click', () => {
+  if (travelStep === 1 && !field('destination').value) {
+    feedback(t('failed'), '请双击选择国家或省份。');
+    return;
+  }
+  travelStep = Math.min(3, travelStep + 1);
+  showTravelStep();
+});
+$<HTMLInputElement>('#travel-cover-input').addEventListener('change', async (event) => {
+  const input = event.currentTarget as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const next = await photoFromFile(file);
+    if (travelCover?.url.startsWith('blob:')) URL.revokeObjectURL(travelCover.url);
+    travelCover = next;
+    dirty = true;
+    renderTravelCover();
+  } catch (error) { errorFeedback(error); }
+  input.value = '';
+});
+$('#travel-cover-none').addEventListener('click', () => {
+  if (travelCover?.url.startsWith('blob:')) URL.revokeObjectURL(travelCover.url);
+  travelCover = null;
+  dirty = true;
+  renderTravelCover();
+});
+field('coverOpacity').addEventListener('input', () => { dirty = true; renderTravelCover(); });
 function configureJournal(reset = false) {
   const journal =
     field('kind').value === 'posts' &&
-    ['life', 'research'].includes(field('category').value);
+    ['life', 'research', 'travel'].includes(field('category').value);
+  const travel = field('kind').value === 'posts' && field('category').value === 'travel';
   const composer = dialog('composer');
   composer
     .querySelectorAll<HTMLElement>('.travel-destination-setting')
     .forEach((el) => {
-      el.hidden =
-        field('kind').value !== 'posts' || field('category').value !== 'travel';
+      el.hidden = true;
     });
-  $<HTMLInputElement>('[name="destination-search"]').required =
-    field('kind').value === 'posts' && field('category').value === 'travel';
+  $<HTMLInputElement>('[name="destination-search"]').required = false;
   composer.classList.toggle('journal-mode', journal);
+  composer.classList.toggle('travel-wizard-mode', travel);
+  $('#travel-wizard').hidden = !travel;
+  if (travel) {
+    if (reset) travelStep = 1;
+    renderTravelCountries();
+    renderTravelCover();
+    showTravelStep();
+  }
   if (!reset) renderPhotos();
   if (!reset) refreshVisualEditor();
   if (reset) {
@@ -1222,7 +1324,10 @@ form.addEventListener('input', (event) => {
   if (name === 'body') growJournalBody();
   if (name === 'date') journalDate();
 });
-field('category').addEventListener('change', () => configureJournal());
+field('category').addEventListener('change', () => {
+  travelStep = field('category').value === 'travel' ? 1 : 3;
+  configureJournal();
+});
 field('visibility').addEventListener('change', () => configureJournal());
 
 async function editEntry(kind: Entry['kind'], id: string) {
@@ -1560,6 +1665,8 @@ function readRecord() {
       category: field('category').value,
       place: field('place').value.trim(),
       destination: destinationCode(field('destination').value),
+      cover: travelCover?.path || '',
+      coverOpacity: Number(field('coverOpacity').value),
       date: new Date(field('date').value).toISOString(),
       travelDate: field('travelDate').value.trim(),
       tags: field('tags')
@@ -1572,6 +1679,9 @@ function readRecord() {
     },
     videoUpload: video?.data
       ? { data: video.data, mime: video.mime }
+      : undefined,
+    coverUpload: travelCover?.data
+      ? { data: travelCover.data, mime: travelCover.mime }
       : undefined,
     uploads: selected
       .map((oldIndex, index) => {
@@ -1586,6 +1696,8 @@ function validate() {
     throw new Error(t('mediaLimit'));
   if (field('kind').value === 'posts' && !field('title').value.trim())
     throw new Error(t('needTitle'));
+  if (field('kind').value === 'posts' && field('category').value === 'travel' && !field('destination').value)
+    throw new Error('请选择国家或省份。');
   if (
     field('kind').value === 'moments' &&
     !field('body').value.trim() &&
@@ -1961,6 +2073,10 @@ async function managedList(type: 'drafts' | 'content' | 'trash') {
                 ? publicUrl(p.path)
                 : `data:${p.mime};base64,${p.data}`,
             }));
+            if (draft.coverUpload) {
+              travelCover = { ...draft.coverUpload, url: `data:${draft.coverUpload.mime};base64,${draft.coverUpload.data}` };
+              renderTravelCover();
+            }
             renderPhotos();
             refreshVisualEditor();
             if (draft.videoUpload)
@@ -2101,6 +2217,10 @@ async function editPrivate(kind: Entry['kind'], id: string) {
   try {
     const item = await privateData(kind, id);
     compose(kind, { ...item.record, images: [], id, kind });
+    if (item.coverUpload) {
+      travelCover = { ...item.coverUpload, url: `data:${item.coverUpload.mime};base64,${item.coverUpload.data}` };
+      renderTravelCover();
+    }
     field('visibility').value = 'private';
     field('visibility').disabled = true;
     field('privateVersion').value = item.version;
