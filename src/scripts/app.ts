@@ -212,6 +212,8 @@ const zh: Record<string, string> = {
   loginFailed: '登录未完成，请重试。',
   nameRequired: '请填写名称。',
   insertGallery: '在正文插入当前图组',
+  insertPhotoHere: '插入光标处',
+  photoSize: '正文尺寸',
 };
 const en: Record<string, string> = {
   brandName: 'Between Lines & Beyond',
@@ -363,6 +365,8 @@ const en: Record<string, string> = {
   loginFailed: 'Sign-in did not complete. Please try again.',
   nameRequired: 'Please enter a name.',
   insertGallery: 'Insert this photo group into the article',
+  insertPhotoHere: 'Insert at cursor',
+  photoSize: 'Article size',
 };
 let language = document.documentElement.dataset.lang === 'en' ? 'en' : 'zh';
 const originalContent = new Map<Text, string>();
@@ -375,21 +379,25 @@ async function translateContent() {
     return;
   }
   const nodes: Text[] = [];
-  document.querySelectorAll('.post-row h2 a, .post-row p, .reading h1, .reading .prose, .moment-text, .place-label').forEach(root => {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let node: Node | null;
-    while ((node = walker.nextNode())) {
-      const value = node.textContent || '';
-      if (!value.trim() || !/[\u3400-\u9fff]/u.test(value)) continue;
-      if (translatedContent.has(node as Text)) {
-        node.textContent = translatedContent.get(node as Text)!;
-        continue;
+  document
+    .querySelectorAll(
+      '.post-row h2 a, .post-row p, .reading h1, .reading .prose, .moment-text, .place-label',
+    )
+    .forEach((root) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        const value = node.textContent || '';
+        if (!value.trim() || !/[\u3400-\u9fff]/u.test(value)) continue;
+        if (translatedContent.has(node as Text)) {
+          node.textContent = translatedContent.get(node as Text)!;
+          continue;
+        }
+        if (originalContent.has(node as Text)) continue;
+        originalContent.set(node as Text, value);
+        nodes.push(node as Text);
       }
-      if (originalContent.has(node as Text)) continue;
-      originalContent.set(node as Text, value);
-      nodes.push(node as Text);
-    }
-  });
+    });
   const apiUrl = document.body.dataset.api;
   if (!apiUrl) return;
   for (let i = 0; i < nodes.length; i += 12) {
@@ -398,10 +406,12 @@ async function translateContent() {
       const response = await fetch(`${apiUrl}/translate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texts: batch.map(node => originalContent.get(node)) }),
+        body: JSON.stringify({
+          texts: batch.map((node) => originalContent.get(node)),
+        }),
       });
       if (!response.ok) throw new Error('Translation unavailable');
-      const result = await response.json() as { texts: string[] };
+      const result = (await response.json()) as { texts: string[] };
       if (run !== translationRun || language !== 'en') return;
       batch.forEach((node, index) => {
         translatedContent.set(node, result.texts[index]);
@@ -1022,6 +1032,7 @@ function compose(
   renderVideo();
   dirty = false;
   configureJournal(true);
+  renderPhotos();
   open('composer');
   if (dialog('composer').classList.contains('journal-mode'))
     requestAnimationFrame(() => {
@@ -1070,6 +1081,7 @@ function configureJournal(reset = false) {
   $<HTMLInputElement>('[name="destination-search"]').required =
     field('kind').value === 'posts' && field('category').value === 'travel';
   composer.classList.toggle('journal-mode', journal);
+  if (!reset) renderPhotos();
   if (reset) {
     composer.classList.remove('journal-settings-open');
     $('#journal-format').hidden = true;
@@ -1134,7 +1146,11 @@ $('#journal-settings-toggle').onclick = () => {
 document
   .querySelectorAll<HTMLElement>('[data-journal-trigger]')
   .forEach((button) => {
-    button.onclick = () => $('#' + button.dataset.journalTrigger).click();
+    button.onclick = () => {
+      imageInsertionPoint = (field('body') as unknown as HTMLTextAreaElement)
+        .selectionStart;
+      $('#' + button.dataset.journalTrigger).click();
+    };
   });
 document
   .querySelectorAll<HTMLElement>('[data-journal-format]')
@@ -1187,6 +1203,94 @@ async function editEntry(kind: Entry['kind'], id: string) {
     errorFeedback(e);
   }
 }
+const inlinePhotoWidths = [25, 50, 75, 100] as const;
+let imageInsertionPoint = 0;
+function photoReference(photo: Photo, index: number) {
+  return photo.path || `upload:${index}`;
+}
+function inlineGalleryBlocks(body: string) {
+  return [...body.matchAll(/```gallery\s*\n([\s\S]*?)\n```/g)].flatMap(
+    (match) => {
+      try {
+        const group = JSON.parse(match[1]);
+        return Array.isArray(group.images)
+          ? [{ match, group: group as { images: string[]; width?: number } }]
+          : [];
+      } catch {
+        return [];
+      }
+    },
+  );
+}
+function inlinePhotoWidth(reference: string) {
+  const block = inlineGalleryBlocks(field('body').value).find(
+    ({ group }) => group.images.length === 1 && group.images[0] === reference,
+  );
+  return inlinePhotoWidths.includes(block?.group.width as any)
+    ? block!.group.width!
+    : 100;
+}
+function insertPhoto(photo: Photo, index: number, at = imageInsertionPoint) {
+  const body = field('body') as unknown as HTMLTextAreaElement;
+  const reference = photoReference(photo, index);
+  const existing = inlineGalleryBlocks(body.value).find(({ group }) =>
+    group.images.includes(reference),
+  );
+  const width =
+    existing?.group.images.length === 1 ? inlinePhotoWidth(reference) : 100;
+  if (existing) {
+    const length = body.value.length;
+    removeInlinePhoto(reference, -1);
+    if (existing.match.index! < at) at -= length - body.value.length;
+  }
+  const snippet = `\n\n\`\`\`gallery\n${JSON.stringify({ images: [reference], width })}\n\`\`\`\n\n`;
+  body.setRangeText(snippet, at, at, 'end');
+  imageInsertionPoint = at + snippet.length;
+  body.dispatchEvent(new Event('input', { bubbles: true }));
+  body.focus();
+}
+function resizeInlinePhoto(reference: string, width: number) {
+  const body = field('body') as unknown as HTMLTextAreaElement;
+  const block = inlineGalleryBlocks(body.value).find(
+    ({ group }) => group.images.length === 1 && group.images[0] === reference,
+  );
+  if (!block) {
+    feedback(t('failed'), t('insertPhotoHere'));
+    return;
+  }
+  block.group.width = width;
+  const start = block.match.index!;
+  body.setRangeText(
+    `\`\`\`gallery\n${JSON.stringify(block.group)}\n\`\`\``,
+    start,
+    start + block.match[0].length,
+    'preserve',
+  );
+  body.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function removeInlinePhoto(reference: string, removedIndex: number) {
+  const body = field('body') as unknown as HTMLTextAreaElement;
+  let value = body.value;
+  for (const { match, group } of inlineGalleryBlocks(value).reverse()) {
+    if (!group.images.includes(reference)) continue;
+    if (group.images.length === 1) {
+      value =
+        value.slice(0, match.index) +
+        value.slice(match.index! + match[0].length);
+    } else {
+      group.images = group.images.filter((src) => src !== reference);
+      value =
+        value.slice(0, match.index) +
+        `\`\`\`gallery\n${JSON.stringify(group)}\n\`\`\`` +
+        value.slice(match.index! + match[0].length);
+    }
+  }
+  value = value.replace(/upload:(\d+)/g, (full, index) =>
+    Number(index) > removedIndex ? `upload:${Number(index) - 1}` : full,
+  );
+  body.value = value;
+  body.dispatchEvent(new Event('input', { bubbles: true }));
+}
 function renderPhotos() {
   const area = $('#photo-editor');
   area.replaceChildren();
@@ -1197,6 +1301,32 @@ function renderPhotos() {
     img.alt = `${i + 1}`;
     const tools = document.createElement('div');
     tools.className = 'photo-tools';
+    if (dialog('composer').classList.contains('journal-mode')) {
+      const reference = photoReference(p, i);
+      const insert = document.createElement('button');
+      insert.type = 'button';
+      insert.textContent = t('insertPhotoHere');
+      insert.onmousedown = (event) => event.preventDefault();
+      insert.onclick = () => {
+        const body = field('body') as unknown as HTMLTextAreaElement;
+        insertPhoto(p, i, body.selectionStart);
+        renderPhotos();
+      };
+      const size = document.createElement('select');
+      size.setAttribute('aria-label', t('photoSize'));
+      for (const width of inlinePhotoWidths) {
+        const option = document.createElement('option');
+        option.value = String(width);
+        option.textContent = `${width}%`;
+        size.append(option);
+      }
+      size.value = String(inlinePhotoWidth(reference));
+      size.onchange = () => {
+        resizeInlinePhoto(reference, Number(size.value));
+        dirty = true;
+      };
+      tools.append(insert, size);
+    }
     for (const [key, run] of [
       [
         'moveUp',
@@ -1215,10 +1345,16 @@ function renderPhotos() {
         'delete',
         () => {
           photos.splice(i, 1);
+          removeInlinePhoto(photoReference(p, i), i);
           if (p.url.startsWith('blob:')) URL.revokeObjectURL(p.url);
         },
       ],
     ] as const) {
+      if (
+        dialog('composer').classList.contains('journal-mode') &&
+        (key === 'moveUp' || key === 'moveDown')
+      )
+        continue;
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = t(key);
@@ -1327,9 +1463,15 @@ async function photoFromFile(file: File): Promise<Photo> {
     raw += String.fromCharCode(...buffer.subarray(i, i + 32768));
   return { url: URL.createObjectURL(blob), data: btoa(raw), mime };
 }
+$<HTMLInputElement>('#photo-input').addEventListener('click', () => {
+  imageInsertionPoint = (field('body') as unknown as HTMLTextAreaElement)
+    .selectionStart;
+});
 $<HTMLInputElement>('#photo-input').onchange = async (e) => {
   const input = e.target as HTMLInputElement;
   const files = [...(input.files || [])];
+  const firstIndex = photos.length;
+  const insertionPoint = imageInsertionPoint;
   if (photos.length + files.length > 9) {
     feedback(t('failed'), t('limitPhotos'));
     input.value = '';
@@ -1337,6 +1479,13 @@ $<HTMLInputElement>('#photo-input').onchange = async (e) => {
   }
   try {
     for (const f of files) photos.push(await photoFromFile(f));
+    if (dialog('composer').classList.contains('journal-mode')) {
+      let at = insertionPoint;
+      for (let index = firstIndex; index < photos.length; index++) {
+        insertPhoto(photos[index], index, at);
+        at = imageInsertionPoint;
+      }
+    }
     dirty = true;
     renderPhotos();
   } catch (e) {
@@ -1396,6 +1545,47 @@ function validate() {
   if (field('layout').value === 'feature' && photos.length !== 3)
     throw new Error(t('featureError'));
 }
+function renderInlineGalleries(
+  area: HTMLElement,
+  photoUrls: string[],
+  paths: (string | null)[],
+) {
+  const inline = new Set<number>();
+  area.querySelectorAll('pre > code.language-gallery').forEach((code) => {
+    try {
+      const group = JSON.parse(code.textContent || '');
+      if (
+        !Array.isArray(group.images) ||
+        !group.images.length ||
+        group.images.length > 9
+      )
+        return;
+      const indexes = group.images.map((reference: string) =>
+        /^upload:\d+$/.test(reference)
+          ? Number(reference.slice(7))
+          : paths.indexOf(reference),
+      );
+      if (indexes.some((index: number) => index < 0 || !photoUrls[index]))
+        return;
+      const gallery = document.createElement('div');
+      const width = inlinePhotoWidths.includes(group.width) ? group.width : 100;
+      gallery.className = `gallery gallery-${['auto', 'four', 'feature'].includes(group.layout) ? group.layout : 'auto'} aspect-${['square', 'landscape', 'portrait', 'original'].includes(group.aspect) ? group.aspect : 'original'}${indexes.length === 1 ? ` gallery-single inline-photo-width-${width}` : ''}`;
+      indexes.forEach((index: number) => {
+        inline.add(index);
+        const link = document.createElement('a');
+        const image = document.createElement('img');
+        image.src = photoUrls[index];
+        image.alt = '';
+        link.append(image);
+        gallery.append(link);
+      });
+      code.parentElement?.replaceWith(gallery);
+    } catch {
+      /* Keep malformed gallery markup readable. */
+    }
+  });
+  return inline;
+}
 $('#preview-button').onclick = () => {
   try {
     validate();
@@ -1411,10 +1601,16 @@ $('#preview-button').onclick = () => {
     text.innerHTML = DOMPurify.sanitize(
       marked.parse(field('body').value, { async: false }),
     );
+    const inline = renderInlineGalleries(
+      text,
+      photos.map((p) => p.url),
+      photos.map((p) => p.path || null),
+    );
     area.append(text);
     const gallery = document.createElement('div');
     gallery.className = `gallery gallery-${field('layout').value} aspect-${field('aspect').value}${photos.length === 1 ? ' gallery-single' : ''}`;
-    photos.forEach((p) => {
+    photos.forEach((p, index) => {
+      if (inline.has(index)) return;
       const a = document.createElement('a');
       const img = document.createElement('img');
       img.src = p.url;
@@ -1422,7 +1618,7 @@ $('#preview-button').onclick = () => {
       a.append(img);
       gallery.append(a);
     });
-    area.append(gallery);
+    if (gallery.childElementCount) area.append(gallery);
     if (video) {
       const player = document.createElement('video');
       player.src = video.url;
@@ -1888,24 +2084,20 @@ async function viewPrivate(item: PrivateItem) {
     const prose = document.createElement('div');
     prose.className = 'prose';
     prose.innerHTML = DOMPurify.sanitize(
-      marked.parse(
-        value.record.body.replace(
-          /upload:(\d+)/g,
-          (_: string, n: string) => photoUrls[Number(n)] || '',
-        ),
-        { async: false },
-      ),
+      marked.parse(value.record.body, { async: false }),
     );
+    const inline = renderInlineGalleries(prose, photoUrls, value.record.images);
     area.append(prose);
     const gallery = document.createElement('div');
     gallery.className = `gallery gallery-${value.record.layout} aspect-${value.record.aspect}${photoUrls.length === 1 ? ' gallery-single' : ''}`;
-    photoUrls.forEach((src: string) => {
+    photoUrls.forEach((src: string, index: number) => {
+      if (inline.has(index)) return;
       const image = document.createElement('img');
       image.src = src;
       image.alt = '';
       gallery.append(image);
     });
-    area.append(gallery);
+    if (gallery.childElementCount) area.append(gallery);
     if (value.videoUpload || value.record.video) {
       const player = document.createElement('video');
       player.controls = true;
