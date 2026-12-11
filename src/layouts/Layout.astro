@@ -21,7 +21,6 @@ interface Props {
 const {
   home = false,
   section,
-  title = site.name,
   description = site.intro || 'Ethanverse — Stories, moments, and ideas by Ethan.',
 } = Astro.props;
 const cover = home
@@ -107,7 +106,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
-    <title>{title === site.name ? site.name : `${title} · ${site.name}`}</title>
+    <title>{site.name}</title>
     <link rel="icon" href={url('favicon.png?v=ethanverse-orbit-20261211-2')} type="image/png" sizes="512x512" />
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png?v=ethanverse-orbit-20261211')} />
     {home && (
