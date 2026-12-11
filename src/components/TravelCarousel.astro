@@ -43,10 +43,12 @@ const photoStyle = (cover: string, opacity: number) =>
   document.querySelectorAll<HTMLElement>('[data-travel-carousel]').forEach((carousel) => {
     const slides = [...carousel.querySelectorAll<HTMLElement>('[data-travel-slide]')];
     const counter = carousel.querySelector<HTMLElement>('[data-travel-counter]');
+    const mobile = window.matchMedia('(max-width: 760px)');
     let current = 0;
     let startX = 0;
     let startY = 0;
     const show = (offset: number) => {
+      if (mobile.matches) return;
       current = (current + offset + slides.length) % slides.length;
       const activeSlide = slides[current];
       for (const property of ['--travel-photo', '--travel-photo-opacity']) {
@@ -63,6 +65,17 @@ const photoStyle = (cover: string, opacity: number) =>
       });
       if (counter) counter.textContent = `${current + 1} / ${slides.length}`;
     };
+    const syncLayout = () => {
+      slides.forEach((slide, index) => {
+        const visible = mobile.matches || index === current;
+        slide.hidden = !visible;
+        slide.setAttribute('aria-hidden', String(!visible));
+        const link = slide.querySelector('a');
+        if (link) link.tabIndex = visible ? 0 : -1;
+      });
+    };
+    mobile.addEventListener('change', syncLayout);
+    syncLayout();
     carousel.querySelector('[data-travel-prev]')?.addEventListener('click', () => show(-1));
     carousel.querySelector('[data-travel-next]')?.addEventListener('click', () => show(1));
     carousel.addEventListener('keydown', (event) => {
