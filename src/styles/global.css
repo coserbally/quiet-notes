@@ -508,9 +508,18 @@ main {
 @media (min-width: 1280px) {
   .post-row-aside .travel-marker {
     position: absolute;
-    left: max(-190px, calc((100% - 100vw) / 2 + 20px));
-    top: 30px;
+    left: calc((100% - 100vw) / 2 + 8px);
+    top: 22px;
+    width: clamp(90px, calc((100vw - 100%) / 2 - 16px), 215px);
+    height: clamp(70px, calc(25vw - 250px), 110px);
     z-index: 1;
+  }
+  .post-row-aside .country-marker {
+    font-size: clamp(100px, calc(43vw - 450px), 170px);
+  }
+  .post-row-aside .province-marker svg {
+    width: 100%;
+    height: 100%;
   }
 }
 .post-row-aside {
