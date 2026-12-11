@@ -1127,6 +1127,7 @@ function renderTravelCover() {
 function showTravelStep() {
   const composer = dialog('composer');
   composer.dataset.travelStep = String(travelStep);
+  if (travelStep === 2) $<HTMLInputElement>('#travel-wizard-date').value = field('date').value;
   $('#travel-wizard').querySelectorAll<HTMLElement>('[data-step-panel]').forEach((panel) => {
     panel.hidden = panel.dataset.stepPanel !== String(travelStep);
   });
@@ -1142,8 +1143,16 @@ $('#travel-step-next').addEventListener('click', () => {
     feedback(t('failed'), '请双击选择国家或省份。');
     return;
   }
+  if (travelStep === 2 && !$<HTMLInputElement>('#travel-wizard-date').value) {
+    $<HTMLInputElement>('#travel-wizard-date').reportValidity();
+    return;
+  }
   travelStep = Math.min(3, travelStep + 1);
   showTravelStep();
+});
+$<HTMLInputElement>('#travel-wizard-date').addEventListener('input', (event) => {
+  field('date').value = (event.currentTarget as HTMLInputElement).value;
+  dirty = true;
 });
 $<HTMLInputElement>('#travel-cover-input').addEventListener('change', async (event) => {
   const input = event.currentTarget as HTMLInputElement;

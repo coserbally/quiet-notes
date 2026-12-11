@@ -907,14 +907,15 @@ time {
   max-width: 900px;
   margin: 58px auto 0;
 }
-.reading-with-cover {
+.travel-reading-page {
   position: relative;
   isolation: isolate;
+  padding: 58px 0 64px;
 }
-.reading-with-cover::before {
+.travel-reading-page::before {
   content: '';
   position: absolute;
-  inset: -30px calc(50% - 50vw);
+  inset: 0 calc(50% - 50vw);
   z-index: -1;
   pointer-events: none;
   background-image: var(--reading-cover);
@@ -2450,6 +2451,11 @@ html.welcome-pending .home-cover > .shell {
 .travel-step-progress { color: var(--muted); font-size: 13px; margin-bottom: 25px; }
 .travel-step-panel h2 { font-size: clamp(28px, 3vw, 42px); margin-bottom: 8px; }
 .travel-step-panel p { color: var(--muted); font-size: 14px; margin-bottom: 22px; }
+.travel-step-two-grid { display: grid; gap: 28px; max-width: 720px; }
+.travel-date-choice, .travel-background-choice { display: block; min-width: 0; }
+.travel-field-heading { display: block; margin-bottom: 6px; color: var(--ink); font-size: 16px; font-weight: 600; }
+.travel-step-panel .travel-field-hint { display: block; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+#travel-wizard-date { width: min(100%, 360px); min-height: 44px; }
 #travel-country-filter { width: 100%; margin-bottom: 18px; }
 .travel-country-options {
   display: grid;
@@ -2478,16 +2484,20 @@ html.welcome-pending .home-cover > .shell {
   display: grid;
   place-items: center;
   width: 100%;
-  min-height: 280px;
+  min-height: 210px;
   border: 1px solid var(--line);
   background: var(--soft);
   color: var(--muted);
   overflow: hidden;
 }
-.travel-cover-preview img { width: 100%; height: 320px; object-fit: cover; opacity: var(--cover-preview-opacity, .26); }
-.travel-cover-actions, .travel-step-actions { display: flex; gap: 12px; margin-top: 20px; }
-.travel-cover-opacity { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
-.travel-cover-opacity input { flex: 1; }
+.travel-cover-preview img { width: 100%; height: 240px; object-fit: cover; opacity: var(--cover-preview-opacity, .26); }
+.travel-cover-actions, .travel-step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.travel-cover-actions .button, .travel-step-actions .button { display: inline-flex; align-items: center; justify-content: center; min-width: 120px; min-height: 44px; padding: 10px 20px; font-size: 14px; line-height: 1.35; cursor: pointer; }
+.travel-cover-opacity { display: grid; grid-template-columns: auto minmax(0, 1fr) 42px; align-items: center; gap: 14px; margin-top: 18px; font-size: 14px; }
+.travel-cover-opacity input { width: 100%; }
+.travel-cover-opacity output { text-align: right; font-variant-numeric: tabular-nums; }
+.travel-step-actions { max-width: 720px; margin-top: 28px; }
+@media (max-width: 520px) { .travel-cover-actions .button, .travel-step-actions .button { flex: 1; } }
 .travel-wizard-mode[data-travel-step='1'] #compose-form > :not(.journal-toolbar):not(.travel-wizard),
 .travel-wizard-mode[data-travel-step='2'] #compose-form > :not(.journal-toolbar):not(.travel-wizard) { display: none !important; }
 .travel-wizard-mode[data-travel-step='1'] .journal-tools,

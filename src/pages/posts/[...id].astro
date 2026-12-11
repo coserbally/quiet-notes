@@ -15,12 +15,13 @@ const { Content } = await render(post);
 ---
 
 <Layout title={post.data.title} description={post.data.description}>
-  <article
-    class:list={['reading', { 'reading-with-cover': post.data.category === 'travel' && !!post.data.cover }]}
+  <div
+    class:list={{ 'travel-reading-page': post.data.category === 'travel' && !!post.data.cover }}
     style={post.data.category === 'travel' && post.data.cover
       ? `--reading-cover: url('${url(post.data.cover.replace(/^\//, ''))}'); --reading-cover-opacity: ${post.data.coverOpacity / 100}`
       : undefined}
   >
+  <article class="reading">
     <h1>{post.data.title}</h1>
     <div class="article-meta">
       <time>{date(post.data.date)}</time>
@@ -72,4 +73,5 @@ const { Content } = await render(post);
       ✳
     </div>
   </article>
+  </div>
 </Layout>

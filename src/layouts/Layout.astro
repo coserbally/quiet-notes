@@ -562,14 +562,25 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             <p id="travel-country-selected" aria-live="polite">尚未选择</p>
           </section>
           <section class="travel-step-panel" data-step-panel="2" hidden>
-            <h2>选择时间背景</h2>
-            <p>访客浏览这篇游记时，将看到这张照片作为背景。</p>
-            <div id="travel-cover-preview" class="travel-cover-preview"></div>
-            <div class="travel-cover-actions">
-              <label class="button secondary">导入照片<input id="travel-cover-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden /></label>
-              <button id="travel-cover-none" type="button" class="button secondary">选择无背景</button>
+            <h2>时间与背景</h2>
+            <p>选择游记发生的时间，以及文章外部展示的背景照片。</p>
+            <div class="travel-step-two-grid">
+              <label class="travel-date-choice" for="travel-wizard-date">
+                <span class="travel-field-heading">游记时间</span>
+                <span class="travel-field-hint">显示在游记标题下方</span>
+                <input id="travel-wizard-date" type="datetime-local" required />
+              </label>
+              <div class="travel-background-choice">
+                <div class="travel-field-heading">文章外部背景</div>
+                <p class="travel-field-hint">背景显示在文章标题区域，正文内容保持清晰。</p>
+                <div id="travel-cover-preview" class="travel-cover-preview"></div>
+                <div class="travel-cover-actions">
+                  <label class="button secondary" for="travel-cover-input">导入照片<input id="travel-cover-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden /></label>
+                  <button id="travel-cover-none" type="button" class="button secondary">不使用背景</button>
+                </div>
+                <label class="travel-cover-opacity"><span>背景透明度</span><input name="coverOpacity" type="range" min="0" max="60" value="26" /><output id="travel-cover-opacity-value">26%</output></label>
+              </div>
             </div>
-            <label class="travel-cover-opacity">背景透明度 <input name="coverOpacity" type="range" min="0" max="60" value="26" /><output id="travel-cover-opacity-value">26%</output></label>
           </section>
           <div class="travel-step-actions">
             <button id="travel-step-back" type="button" class="button secondary" hidden>上一步</button>
