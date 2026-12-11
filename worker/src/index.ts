@@ -10,6 +10,7 @@ interface KV {
   list(options: { prefix: string }): Promise<{ keys: { name: string }[] }>;
 }
 interface Env {
+  AI: { run(model: string, input: { text: string; source_lang: string; target_lang: string }): Promise<{ translated_text?: string }> };
   STORAGE: KV;
   GITHUB_CLIENT_ID: string;
   GITHUB_CLIENT_SECRET: string;
@@ -332,6 +333,33 @@ async function routes(request: Request, env: Env): Promise<Response> {
   }
   const u = new URL(request.url);
   const route = u.pathname;
+  if (route === '/translate' && request.method === 'POST') {
+    if (!request.headers.get('Origin')) throw new HttpError(403, 'Origin required');
+    const input = z.object({ texts: z.array(z.string().min(1).max(3000)).min(1).max(12) }).parse(await bodyJson(request));
+    if (input.texts.join('').length > 12000) throw new HttpError(413, 'Translation request too large');
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const day = new Date().toISOString().slice(0, 10);
+    const keys = await Promise.all(input.texts.map(async text => {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return `translation:en:v1:${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+    }));
+    const values = await Promise.all(keys.map(key => env.STORAGE.get(key)));
+    const misses = values.filter(value => value === null).length;
+    if (misses) {
+      const quotaKey = `translation-quota:${day}:${ip}`;
+      const count = Number(await env.STORAGE.get(quotaKey) || 0);
+      if (count + misses > 120) throw new HttpError(429, 'Translation limit reached');
+      await env.STORAGE.put(quotaKey, String(count + misses), { expirationTtl: 86400 });
+    }
+    const translated = await Promise.all(input.texts.map(async (text, i) => {
+      if (values[i] !== null) return values[i]!;
+      const answer = await env.AI.run('@cf/meta/m2m100-1.2b', { text, source_lang: 'zh', target_lang: 'en' });
+      if (!answer.translated_text) throw new HttpError(502, 'Translation failed');
+      await env.STORAGE.put(keys[i], answer.translated_text, { expirationTtl: 2592000 });
+      return answer.translated_text;
+    }));
+    return json({ texts: translated });
+  }
   if (route === '/setup') {
     if (privateConfig)
       return new Response(
