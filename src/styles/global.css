@@ -1699,8 +1699,54 @@ html[data-theme='dark'] .cover-scrim {
 .home-cover .home-hero .home-logo {
   display: block;
   width: min(880px, 88vw);
-  height: auto;
   margin: 0 auto;
+}
+.home-logo-button {
+  display: block;
+  width: min(880px, 88vw);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.home-logo-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 8px;
+  border-radius: 8px;
+}
+.home-cover .home-hero .home-logo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-logo-button.is-animating .logo-e,
+  .home-logo-button.is-animating .logo-orbit {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: logo-draw 1.25s ease-out forwards;
+  }
+  .home-logo-button.is-animating .logo-orbit { animation-delay: .3s; animation-duration: 1.2s; }
+  .home-logo-button.is-animating .logo-star {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: logo-twinkle .75s ease-in-out 1.05s forwards;
+  }
+  .home-logo-button.is-animating .logo-wordmark {
+    opacity: 0;
+    animation: logo-reveal .8s ease-out 1.15s forwards;
+  }
+}
+@keyframes logo-draw { to { stroke-dashoffset: 0; } }
+@keyframes logo-twinkle {
+  0% { opacity: 0; transform: scale(.55); }
+  55% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes logo-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .home-cover .hero-subtitle {
   color: #fff;
