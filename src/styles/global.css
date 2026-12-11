@@ -151,6 +151,20 @@ h3,
   fill: var(--brand);
   stroke: none;
 }
+.brand-lockup > span,
+.home-cover .home-hero h1 {
+  background: linear-gradient(105deg, #cb4ac5 2%, #6754d4 24%, #2569cd 47%, #22a3b4 70%, #43b978 97%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.brand-lockup .brand-symbol {
+  stroke: url(#brand-gradient);
+}
+.brand-lockup .brand-symbol circle {
+  fill: #30ad92;
+}
 .tools-right {
   gap: 23px;
 }
@@ -1646,6 +1660,8 @@ html[data-theme='dark'] .cover-scrim {
   font-weight: 650;
   letter-spacing: -0.055em;
   margin: 24px 0 18px;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 12px rgba(20, 34, 62, .28));
 }
 .home-cover .hero-subtitle {
   color: #fff;

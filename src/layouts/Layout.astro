@@ -108,7 +108,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
     <title>{title === site.name ? site.name : `${title} · ${site.name}`}</title>
-    <link rel="icon" href={url('favicon.svg?v=ethanverse')} type="image/svg+xml" />
+    <link rel="icon" href={url('favicon.svg?v=ethanverse-gradient')} type="image/svg+xml" />
     {home && (
       <>
         <script is:inline>
@@ -278,6 +278,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           <div class="tools-left">
             <a class="brand-lockup" href={url('')} aria-label="Ethanverse 首页">
               <svg class="brand-symbol" viewBox="0 0 36 36" aria-hidden="true">
+                <defs><linearGradient id="brand-gradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#cb4ac5"/><stop offset=".5" stop-color="#2569cd"/><stop offset="1" stop-color="#43b978"/></linearGradient></defs>
                 <path d="M8 7h19M8 7v22M8 18h15M8 29h19" />
                 <circle cx="29" cy="7" r="2" />
               </svg>

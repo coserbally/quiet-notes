@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#315c68"/>
-  <path d="M19 17h27M19 17v30M19 32h21M19 47h27" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="square"/>
-  <circle cx="47" cy="17" r="3" fill="#b8d5d6"/>
+  <defs><linearGradient id="logo" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#cb4ac5"/><stop offset=".32" stop-color="#6754d4"/><stop offset=".62" stop-color="#2569cd"/><stop offset="1" stop-color="#43b978"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#fff"/>
+  <path d="M19 17h27M19 17v30M19 32h21M19 47h27" fill="none" stroke="url(#logo)" stroke-width="4" stroke-linecap="square"/>
+  <circle cx="47" cy="17" r="3" fill="#30ad92"/>
 </svg>
