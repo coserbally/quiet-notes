@@ -508,7 +508,7 @@ main {
 @media (min-width: 1280px) {
   .post-row-aside .travel-marker {
     position: absolute;
-    left: calc((100% - 100vw) / 2 - 118px);
+    left: max(-190px, calc((100% - 100vw) / 2 + 20px));
     top: 30px;
     z-index: 1;
   }
