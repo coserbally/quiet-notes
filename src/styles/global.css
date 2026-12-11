@@ -904,6 +904,21 @@ time {
   max-width: 900px;
   margin: 58px auto 0;
 }
+.reading-with-cover {
+  position: relative;
+  isolation: isolate;
+}
+.reading-with-cover::before {
+  content: '';
+  position: absolute;
+  inset: -30px calc(50% - 50vw);
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--reading-cover);
+  background-size: cover;
+  background-position: center top;
+  opacity: var(--reading-cover-opacity, .26);
+}
 .reading h1 {
   font-size: 39px;
   line-height: 1.55;
