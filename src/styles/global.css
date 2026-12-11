@@ -1748,6 +1748,20 @@ html[data-theme='dark'] .cover-scrim {
   border: 0;
   background: transparent;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.home-logo-button .home-logo { pointer-events: none; }
+.home-logo-button.is-animating .home-logo {
+  animation: logo-tap-feedback .7s ease-out;
+}
+@keyframes logo-tap-feedback {
+  0% { opacity: .68; transform: scale(.975); }
+  55% { opacity: 1; transform: scale(1.025); }
+  100% { opacity: 1; transform: scale(1); }
 }
 .home-logo-button:focus-visible {
   outline: 2px solid #fff;

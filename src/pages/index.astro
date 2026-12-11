@@ -6,7 +6,7 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
 
 <Layout home>
   <section class="home-hero">
-    <h1 class="home-logo-heading"><button class="home-logo-button" type="button" aria-label="播放 Ethanverse 标志动画" title="播放标志动画"><span class="home-logo" set:html={logoSvg} /></button></h1>
+    <h1 class="home-logo-heading"><button class="home-logo-button" type="button" aria-label="播放 Ethanverse 标志动画"><span class="home-logo" set:html={logoSvg} /></button></h1>
     {site.intro && <p class="intro-text">{site.intro}</p>}
   </section>
 </Layout>
@@ -14,11 +14,22 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
 <script>
   const logoButton = document.querySelector<HTMLButtonElement>('.home-logo-button');
   let replayTimer: number;
-  logoButton?.addEventListener('click', () => {
+  let lastTouch = 0;
+  const replay = () => {
+    if (!logoButton) return;
     window.clearTimeout(replayTimer);
     logoButton.classList.remove('is-animating');
     void logoButton.offsetWidth;
     logoButton.classList.add('is-animating');
     replayTimer = window.setTimeout(() => logoButton.classList.remove('is-animating'), 2100);
+  };
+  logoButton?.addEventListener('pointerup', (event) => {
+    if (event.pointerType !== 'touch') return;
+    lastTouch = performance.now();
+    replay();
+  });
+  logoButton?.addEventListener('click', () => {
+    if (performance.now() - lastTouch < 500) return;
+    replay();
   });
 </script>
