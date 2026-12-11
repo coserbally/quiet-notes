@@ -594,6 +594,88 @@ main {
   font-size: 39px;
   line-height: 1;
 }
+.travel-carousel {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding: clamp(24px, 4vw, 64px) 16px 48px;
+  text-align: center;
+  overflow: hidden;
+}
+.travel-carousel-viewport {
+  position: relative;
+  width: min(66.66vw, 900px);
+  height: min(66.66vh, 680px);
+  min-height: 300px;
+  margin: 0 auto;
+}
+.travel-slide,
+.travel-slide-link {
+  width: 100%;
+  height: 100%;
+}
+.travel-slide[hidden] { display: none; }
+.travel-slide-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+.travel-slide-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: calc(100% - 105px);
+}
+.travel-slide-art .travel-marker {
+  width: 100%;
+  height: 100%;
+  flex: none;
+}
+.travel-slide-art .country-marker {
+  font-size: min(48vw, 49vh);
+  line-height: 1;
+}
+.travel-slide-art .province-marker svg {
+  width: 100%;
+  height: 100%;
+  max-width: 720px;
+}
+.travel-slide-art .province-marker text { font-size: 18px; }
+.travel-slide-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: center;
+}
+.travel-slide-info strong { font-size: clamp(24px, 2.5vw, 38px); font-weight: 500; }
+.travel-slide-info > span { color: var(--muted); font-size: 14px; }
+.travel-carousel-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  margin-top: 10px;
+}
+.travel-carousel-controls button {
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 25px;
+  cursor: pointer;
+}
+.travel-carousel-controls button:hover { border-color: var(--green); color: var(--green); }
+.travel-carousel-controls span { color: var(--muted); font-size: 13px; min-width: 45px; }
+.travel-carousel-hint { color: var(--muted); font-size: 12px; margin-top: 14px; }
+@media (max-width: 760px) {
+  .travel-carousel-viewport { width: min(92vw, 560px); height: min(65vh, 550px); }
+  .travel-slide-art .country-marker { font-size: min(72vw, 43vh); }
+}
 time {
   font-size: 12px;
   color: var(--muted);
