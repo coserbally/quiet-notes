@@ -2130,7 +2130,7 @@ html.welcome-pending .home-cover > .shell {
   }
 }
 
-/* Life essays open as a quiet full-screen journal, with secondary fields tucked away. */
+/* Life essays and research notes share the visual full-screen editor. */
 .journal-toolbar,
 .journal-format {
   display: none;

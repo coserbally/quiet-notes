@@ -1072,7 +1072,8 @@ function growJournalBody() {
 }
 function configureJournal(reset = false) {
   const journal =
-    field('kind').value === 'posts' && field('category').value === 'life';
+    field('kind').value === 'posts' &&
+    ['life', 'research'].includes(field('category').value);
   const composer = dialog('composer');
   composer
     .querySelectorAll<HTMLElement>('.travel-destination-setting')
