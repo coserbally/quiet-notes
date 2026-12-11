@@ -556,6 +556,30 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             </button>
           </div>
         </div>
+        <div id="travel-wizard" class="travel-wizard" hidden>
+          <div class="travel-step-progress" aria-label="游记写作步骤"><span data-travel-progress>步骤 1 / 3</span></div>
+          <section class="travel-step-panel" data-step-panel="1">
+            <h2>选择国家或省份</h2>
+            <p>搜索或滑动浏览，双击旗帜确认选择。</p>
+            <input id="travel-country-filter" type="search" placeholder="搜索国家或省份" aria-label="搜索国家或省份" />
+            <div id="travel-country-options" class="travel-country-options" role="listbox" aria-label="国家和省份"></div>
+            <p id="travel-country-selected" aria-live="polite">尚未选择</p>
+          </section>
+          <section class="travel-step-panel" data-step-panel="2" hidden>
+            <h2>选择时间背景</h2>
+            <p>访客浏览这篇游记时，将看到这张照片作为背景。</p>
+            <div id="travel-cover-preview" class="travel-cover-preview"></div>
+            <div class="travel-cover-actions">
+              <label class="button secondary">导入照片<input id="travel-cover-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden /></label>
+              <button id="travel-cover-none" type="button" class="button secondary">选择无背景</button>
+            </div>
+            <label class="travel-cover-opacity">背景透明度 <input name="coverOpacity" type="range" min="0" max="60" value="26" /><output id="travel-cover-opacity-value">26%</output></label>
+          </section>
+          <div class="travel-step-actions">
+            <button id="travel-step-back" type="button" class="button secondary" hidden>上一步</button>
+            <button id="travel-step-next" type="button" class="button">下一步</button>
+          </div>
+        </div>
         <div id="journal-format" class="journal-format" hidden>
           <button
             type="button"

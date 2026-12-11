@@ -22,6 +22,23 @@ test('a completed build is not reported live until its deployment marker matches
 
 test('articles can publish with a title and an empty body',async()=>{const env=makeEnv();const bearer='c'.repeat(64);await env.STORAGE.put(`session:${bearer}`,JSON.stringify({token:'fake-token',expires:Date.now()+100000}));const original=globalThis.fetch;const requests:{url:string;body:any}[]=[];globalThis.fetch=async(input:any,init:any)=>{const url=String(input);const body=init?.body?JSON.parse(init.body):null;requests.push({url,body});if(url.includes('/contents/src/content/posts/'))return new Response('',{status:404});if(url.endsWith('/git/ref/heads/main'))return Response.json({object:{sha:'1'.repeat(40)}});if(url.endsWith('/git/commits/'+'1'.repeat(40)))return Response.json({tree:{sha:'2'.repeat(40)}});if(url.endsWith('/git/trees'))return Response.json({sha:'3'.repeat(40)});if(url.endsWith('/git/commits'))return Response.json({sha:'4'.repeat(40)});if(url.endsWith('/git/refs/heads/main'))return Response.json({object:{sha:'4'.repeat(40)}});throw new Error(`Unexpected ${url}`)};try{const r=await worker.fetch(new Request('https://test.example/content',{method:'POST',headers:{Authorization:`Bearer ${bearer}`},body:JSON.stringify({kind:'posts',id:'test-only',expectedSha:'',record:{date:'2026-12-09T00:47:00+08:00',title:'Photo journal',body:'',images:[]},uploads:[]})}),env);assert.equal(r.status,200);const tree=requests.find(x=>x.url.endsWith('/git/trees'))!.body;assert.equal(tree.tree.length,1);assert(tree.tree[0].content.includes('2026-12-09T00:47:00+08:00'));assert(tree.tree[0].content.includes('draft: false'));assert.equal(requests.filter(x=>x.url.endsWith('/git/commits')).length,1);assert([...env.STORAGE.values.keys()].some(k=>k.startsWith('job:')))}finally{globalThis.fetch=original}});
 
+test('travel cover upload is committed separately and its opacity is saved',async()=>{
+  const env=makeEnv(),bearer='8'.repeat(64);
+  await env.STORAGE.put(`session:${bearer}`,JSON.stringify({token:'fake-token',expires:Date.now()+100000}));
+  const original=globalThis.fetch, requests:{url:string;body:any}[]=[];
+  globalThis.fetch=async(input:any,init:any)=>{const url=String(input),body=init?.body?JSON.parse(init.body):null;requests.push({url,body});if(url.includes('/contents/src/content/posts/'))return new Response('',{status:404});if(url.endsWith('/git/ref/heads/main'))return Response.json({object:{sha:'1'.repeat(40)}});if(url.endsWith('/git/commits/'+'1'.repeat(40)))return Response.json({tree:{sha:'2'.repeat(40)}});if(url.endsWith('/git/blobs'))return Response.json({sha:'5'.repeat(40)});if(url.endsWith('/git/trees'))return Response.json({sha:'3'.repeat(40)});if(url.endsWith('/git/commits'))return Response.json({sha:'4'.repeat(40)});if(url.endsWith('/git/refs/heads/main'))return Response.json({object:{sha:'4'.repeat(40)}});throw new Error(`Unexpected ${url}`)};
+  try {
+    const payload={kind:'posts',id:'test-cover',record:{date:new Date().toISOString(),category:'travel',destination:'MY',title:'Cover test',body:'',images:[],coverOpacity:35},coverUpload:{mime:'image/png',data:btoa('\x89PNG\r\n\x1a\n'+ 'x'.repeat(32))}};
+    const response=await worker.fetch(new Request('https://test.example/content',{method:'POST',headers:{Authorization:`Bearer ${bearer}`},body:JSON.stringify(payload)}),env);
+    assert.equal(response.status,200);
+    const files=requests.find(x=>x.url.endsWith('/git/trees'))!.body.tree;
+    assert.equal(files.length,2);
+    assert.match(files[0].path,/^public\/uploads\/.*\.png$/);
+    assert.match(files[1].content,/cover: "\/uploads\/.*\.png"/);
+    assert.match(files[1].content,/coverOpacity: 35/);
+  } finally {globalThis.fetch=original;}
+});
+
 const testMp4 = btoa('\x00\x00\x00\x18ftypisom\x00\x00\x00\x00isommp42');
 test('video uploads reject spoofed formats, MOV and oversized files',()=>{
   assert.doesNotThrow(()=>validateVideo({mime:'video/mp4',data:testMp4}));
