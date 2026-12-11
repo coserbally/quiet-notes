@@ -277,15 +277,15 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       <header class="site-header">
         <div class="toolbar">
           <div class="tools-left">
-            <a class="brand-lockup" href={url('')} aria-label="Ethanverse 首页">
+            {!home && <a class="brand-lockup" href={url('')} aria-label="Ethanverse 首页">
               <svg class="brand-symbol" viewBox="0 0 36 36" aria-hidden="true">
                 <defs><linearGradient id="brand-gradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#cb4ac5"/><stop offset=".5" stop-color="#2569cd"/><stop offset="1" stop-color="#43b978"/></linearGradient></defs>
                 <path d="M8 7h19M8 7v22M8 18h15M8 29h19" />
                 <circle cx="29" cy="7" r="2" />
               </svg>
               <span>Ethanverse</span>
-            </a>
-            <span class="tool-divider"></span>
+            </a>}
+            {!home && <span class="tool-divider"></span>}
             <button
               id="language"
               class="language"
@@ -353,10 +353,6 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         <footer>
           <span data-i18n="footer">生活不必赶路，文字自有远方。</span>
           <a class="brand-lockup footer-brand" href={url('')} aria-label="Ethanverse 首页">
-            <svg class="brand-symbol" viewBox="0 0 36 36" aria-hidden="true">
-              <path d="M8 7h19M8 7v22M8 18h15M8 29h19" />
-              <circle cx="29" cy="7" r="2" />
-            </svg>
             <span>Ethanverse</span>
           </a>
         </footer>
