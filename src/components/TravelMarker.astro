@@ -1,5 +1,6 @@
 ---
 import destinations from '../data/travel-destinations.json';
+import { url } from '../lib/blog';
 interface Props {
   destination?: string;
 }
@@ -12,9 +13,9 @@ const province = (
 )[destination];
 const country = (destinations.countries as Record<string, string>)[destination];
 const flag = /^[A-Z]{2}$/.test(destination)
-  ? String.fromCodePoint(
-      ...[...destination].map((letter) => 127397 + letter.charCodeAt(0)),
-    )
+  ? ['JP', 'SG', 'MY'].includes(destination)
+    ? url(`flags/${destination.toLowerCase()}.svg`)
+    : `https://flagcdn.com/${destination.toLowerCase()}.svg`
   : '';
 const colors = [
   '#d8e8df',
@@ -58,6 +59,6 @@ const color =
     title={country}
     aria-label={country}
   >
-    {flag}
+    <img src={flag} alt="" loading="lazy" />
   </span>
 ) : null}
