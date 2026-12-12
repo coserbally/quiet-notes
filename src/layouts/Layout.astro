@@ -125,6 +125,9 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           }
         </script>
         <style is:inline>
+          html.welcome-pending { background: #f7f7f4; }
+          html.welcome-pending[data-theme='dark'] { background: #171d20; }
+          html.welcome-pending:not(.welcome-ready) body { visibility: hidden; }
           html.welcome-pending .home-cover > .shell {
             visibility: hidden;
           }
@@ -189,7 +192,6 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     data-api={import.meta.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz'}
     data-base={import.meta.env.BASE_URL}
   >
-    {home && <Welcome />}
     {cover && (
       <div
         class="home-backdrop"
@@ -348,6 +350,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         </footer>
       )}
     </div>
+    {home && <Welcome />}
     <dialog id="search" class="panel">
       <div class="panel-top">
         <h2 data-i18n="searchTitle">寻找一段文字</h2>
@@ -1055,19 +1058,6 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           });
         }
 
-        const warmAll = () => {
-          if (slowConnection) return;
-          const run = () =>
-            links.reduce(
-              (previous, link) => previous.then(() => warm(link)),
-              Promise.resolve(),
-            );
-          if ('requestIdleCallback' in window)
-            requestIdleCallback(run, { timeout: 1500 });
-          else setTimeout(run, 500);
-        };
-        if (document.readyState === 'complete') warmAll();
-        else window.addEventListener('load', warmAll, { once: true });
         window.addEventListener('pageshow', () => {
           document.body.classList.remove('nav-pending');
           document
