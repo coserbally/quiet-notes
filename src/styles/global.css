@@ -685,7 +685,12 @@ main {
   font-size: min(48vw, 49vh);
   line-height: 1;
 }
-.travel-slide-art .country-marker img { height: 100%; }
+.travel-slide-art .country-marker img {
+  width: auto;
+  height: auto;
+  max-width: min(72%, 620px);
+  max-height: min(78%, 390px);
+}
 .travel-slide-art .province-marker svg {
   width: 100%;
   height: 100%;
@@ -749,6 +754,10 @@ main {
   .travel-slide-link { gap: 16px; }
   .travel-slide-art { height: auto; min-height: 220px; aspect-ratio: 1.5; }
   .travel-slide-art .country-marker { font-size: min(70vw, 39svh); }
+  .travel-slide-art .country-marker img {
+    max-width: 88%;
+    max-height: 200px;
+  }
   .travel-slide-info { max-width: 100%; }
   .travel-slide-info strong { overflow-wrap: anywhere; line-height: 1.4; }
   .places-grid { grid-template-columns: minmax(0, 1fr); }
