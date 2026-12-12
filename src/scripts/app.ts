@@ -1081,7 +1081,7 @@ function growJournalBody() {
   body.style.height = `${Math.max(420, body.scrollHeight)}px`;
 }
 const travelChoices = [
-  ...Object.entries(destinations.countries).map(([code, name]) => ({ code, name, flag: String.fromCodePoint(...[...code].map((letter) => 127397 + letter.charCodeAt(0))) })),
+  ...Object.entries(destinations.countries).map(([code, name]) => ({ code, name, flag: code })),
   ...Object.entries(destinations.provinces).map(([code, province]) => ({ code, name: province.name, flag: province.glyph })),
 ];
 function renderTravelCountries() {
@@ -1095,7 +1095,14 @@ function renderTravelCountries() {
     button.setAttribute('role', 'option');
     button.setAttribute('aria-selected', String(field('destination').value === choice.code));
     button.innerHTML = `<span aria-hidden="true"></span><span></span>`;
-    button.children[0].textContent = choice.flag;
+    if (/^[A-Z]{2}$/.test(choice.code)) {
+      const img = document.createElement('img');
+      img.src = ['JP', 'SG', 'MY'].includes(choice.code)
+        ? `${import.meta.env.BASE_URL.replace(/\/$/, '')}/flags/${choice.code.toLowerCase()}.svg`
+        : `https://flagcdn.com/${choice.code.toLowerCase()}.svg`;
+      img.alt = '';
+      button.children[0].append(img);
+    } else button.children[0].textContent = choice.flag;
     button.children[1].textContent = choice.name;
     button.title = `${choice.name} · 双击确定`;
     button.addEventListener('dblclick', () => selectTravelCountry(choice.code));
