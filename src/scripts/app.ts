@@ -2,7 +2,7 @@ import { marked } from 'marked';
 import { activeRecord, timelinePositions } from '../lib/timeline';
 import DOMPurify from 'dompurify';
 import destinations from '../data/travel-destinations.json';
-import { createJournalEditor } from './journal-editor';
+import type { createJournalEditor } from './journal-editor';
 type Entry = {
   id: string;
   kind: 'moments' | 'posts';
@@ -503,6 +503,7 @@ let photos: Photo[] = [];
 let travelCover: Photo | null = null;
 let travelStep = 1;
 let visualEditor: ReturnType<typeof createJournalEditor> | null = null;
+let visualEditorGeneration = 0;
 let journalUsedPhotos = new Set<number>();
 let video: Photo | null = null;
 let managedSite = structuredClone(data.site);
@@ -1217,7 +1218,8 @@ function configureJournal(reset = false) {
   journalDate();
   requestAnimationFrame(growJournalBody);
 }
-function refreshVisualEditor() {
+async function refreshVisualEditor() {
+  const generation = ++visualEditorGeneration;
   visualEditor?.destroy();
   visualEditor = null;
   const host = $('#journal-visual-editor');
@@ -1226,6 +1228,8 @@ function refreshVisualEditor() {
   host.hidden = !journal;
   if (!journal) return;
   journalUsedPhotos = new Set(photos.map((_, index) => index));
+  const { createJournalEditor } = await import('./journal-editor');
+  if (generation !== visualEditorGeneration || host.hidden) return;
   visualEditor = createJournalEditor(
     host,
     field('body').value,

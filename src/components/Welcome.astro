@@ -70,6 +70,7 @@
       welcome.classList.add('welcome-leaving');
       if (shell) shell.inert = false;
       document.documentElement.classList.remove('welcome-pending');
+      document.documentElement.classList.remove('welcome-ready');
       document.removeEventListener('keydown', onKey);
       hideTimer = setTimeout(() => {
         welcome.hidden = true;
@@ -88,6 +89,8 @@
       clearTimeout(failsafe);
       clearTimeout(hideTimer);
       finished = false;
+      // A failed animation must never leave the page blank indefinitely.
+      failsafe = setTimeout(finish, 10000);
       coverReady = false;
       readyToLeave = false;
       welcome.classList.remove('welcome-leaving');
@@ -109,6 +112,7 @@
       const length = path.getTotalLength();
       path.style.strokeDasharray = `${length} ${length}`;
       path.style.strokeDashoffset = String(length);
+      document.documentElement.classList.add('welcome-ready');
       let began;
       const draw = (now) => {
         if (finished) return;
@@ -121,12 +125,9 @@
       };
       frame = requestAnimationFrame(draw);
       // Always release the page if a browser stops delivering animation frames.
-      failsafe = setTimeout(finish, 10000);
     };
     welcome.addEventListener('click', finish);
-    if (document.readyState === 'loading')
-      document.addEventListener('DOMContentLoaded', start, { once: true });
-    else start();
+    start();
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) finish();
     });
