@@ -1,13 +1,10 @@
 ---
 import type { CollectionEntry } from 'astro:content';
-import { date, url } from '../lib/blog';
+import { date, url, mediaUrl } from '../lib/blog';
 import TravelMarker from './TravelMarker.astro';
 interface Props { posts: CollectionEntry<'posts'>[] }
 const { posts } = Astro.props;
-const coverPhoto = (cover: string) => {
-  const match = cover.match(/^\/?uploads\/([^/]+)\.(?:png|jpe?g|webp)$/i);
-  return match ? url(`thumbs/${match[1]}.webp`) : url(cover.replace(/^\//, ''));
-};
+const coverPhoto = (cover: string) => mediaUrl(cover);
 const photoStyle = (cover: string, opacity: number) =>
   cover ? `--travel-photo: url('${coverPhoto(cover)}'); --travel-photo-opacity: ${opacity / 100}` : undefined;
 ---

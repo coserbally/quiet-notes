@@ -1,5 +1,5 @@
 ---
-import { url } from '../lib/blog';
+import { mediaUrl } from '../lib/blog';
 interface Props {
   src?: string;
 }
@@ -9,7 +9,7 @@ const { src } = Astro.props;
 {src && (
   <video
     class="entry-video"
-    src={url(src.replace(/^\//, ''))}
+    src={mediaUrl(src)}
     controls
     playsinline
     preload="metadata"

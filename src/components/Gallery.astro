@@ -1,5 +1,5 @@
 ---
-import { url } from '../lib/blog';
+import { url, mediaUrl } from '../lib/blog';
 interface Props {
   images: string[];
   layout?: string;
@@ -7,11 +7,7 @@ interface Props {
   priority?: boolean;
 }
 const { images, layout = 'auto', aspect = 'square', priority = false } = Astro.props;
-const full = (src: string) => url(src.replace(/^\//, ''));
-const thumbnail = (src: string) => {
-  const name = src.match(/^\/uploads\/([a-zA-Z0-9._-]+)\.(?:png|jpe?g|webp)$/i)?.[1];
-  return name;
-};
+const full = (src: string) => mediaUrl(src);
 ---
 
 {images.length > 0 && (
@@ -30,11 +26,8 @@ const thumbnail = (src: string) => {
         aria-label={`查看图片 ${i + 1}`}
       >
         <picture>
-          {thumbnail(src) && (
-            <source media="(max-width: 640px)" srcset={url(`thumbs/${thumbnail(src)}-small.webp`)} type="image/webp" />
-          )}
           <img
-            src={thumbnail(src) ? url(`thumbs/${thumbnail(src)}.webp`) : full(src)}
+            src={full(src)}
             alt={`配图 ${i + 1}`}
             loading={priority && i === 0 ? 'eager' : 'lazy'}
             fetchpriority={priority && i === 0 ? 'high' : undefined}

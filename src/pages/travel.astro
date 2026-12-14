@@ -1,7 +1,9 @@
 ---
+import Connections from '../components/Connections.astro';
+import Atlas from '../components/Atlas.astro';
 import Layout from '../layouts/Layout.astro';
 import PostList from '../components/PostList.astro';
-import TravelCarousel from '../components/TravelCarousel.astro';
+
 import { posts, moments, url } from '../lib/blog';
 const all = (await posts()).filter((p) => p.data.category === 'travel');
 const notes = await moments();
@@ -17,7 +19,8 @@ const places = [
 <Layout title="漫步世间" section="travel">
   <section class="page-heading">
     <div>
-      <h1 class="sr-only" data-i18n="travel">
+      <small class="chapter-no">{'03　/　TRAVEL'}</small>
+      <h1 class="chapter-title" data-i18n="travel">
         漫步世间
       </h1>
       <p data-i18n="travelIntro">走到哪里，就把故事留在哪里。</p>
@@ -32,6 +35,7 @@ const places = [
       写一篇游记
     </button>
   </section>
+  <Atlas posts={all} />
   {places.length > 0 && (
     <div class="places-grid">
       {places.map((place) => (
@@ -51,5 +55,6 @@ const places = [
       ))}
     </div>
   )}
-  {all.length > 0 ? <TravelCarousel posts={all} /> : <PostList posts={all} />}
+  <Connections topic="travel" />
+  {!all.length && <PostList posts={all} />}
 </Layout>

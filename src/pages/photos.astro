@@ -1,0 +1,253 @@
+---
+import Atlas from '../components/Atlas.astro';
+import { moments, posts, url } from '../lib/blog';
+import '../styles/folio.css';
+const library = (await moments()).flatMap((m) => m.data.images);
+const stories = [
+  [
+    '5355',
+    '天亮之前',
+    'EARLY HOURS',
+    '早起日常',
+    '路灯还亮着，树梢已经接住了第一缕橘色。',
+    '清晨树影与城市天际线',
+  ],
+  [
+    '5ed9',
+    '最后一根线',
+    'THE LAB',
+    '数电实验',
+    '实验台上，一根线接着另一根线。最后一次数电实验，终于接到了尽头。',
+    '实验台上的电路与仪器',
+  ],
+  [
+    'f24c',
+    '亚庇的一周',
+    'KOTA KINABALU',
+    '餐桌日记',
+    '一周的旅行，留下了一张小小的味觉地图。先从粉色餐盘里的那片西瓜说起。',
+    '亚庇的分格餐盘',
+  ],
+  [
+    '4be7',
+    '椰子与米饭',
+    'A TABLE FOR ONE',
+    '餐桌日记',
+    '一只椰子、一碗米饭、一杯茶。午后的桌面上，圆形挨着圆形。',
+    '椰子、茶与米饭',
+  ],
+  [
+    '33fd',
+    '天边的金色',
+    'AFTERGLOW',
+    '镜像天空 · 上',
+    '远处的光把海面切成两半。浪花退回去，湿沙又亮了一次。',
+    '夜色中海面的金光',
+  ],
+  [
+    '1b93',
+    '蓝色时刻',
+    'BLUE HOUR',
+    '镜像天空 · 下',
+    '同一片海，换了一个方向。云层低下来，蓝光在水面上竖起一道门。',
+    '夜海与蓝色光柱',
+  ],
+].flatMap(([id, title, en, tag, copy, alt]) => {
+  const image = library.find((src) => src.startsWith('/uploads/' + id));
+  return image
+    ? [
+        {
+          id,
+          title,
+          en,
+          tag,
+          copy,
+          alt,
+          src: url(image.slice(1)),
+          thumb: url(
+            'thumbs/' +
+              image
+                .split('/')
+                .pop()!
+                .replace(/\.[^.]+$/, '.webp'),
+          ),
+        },
+      ]
+    : [];
+});
+const num = (n: number) => String(n).padStart(2, '0');
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ethanverse — 光落在日常</title>
+    <meta
+      name="description"
+      content="Ethan 的摄影手记，从清晨的街角到夜里的海。"
+    />
+    <link rel="icon" href={url('favicon.svg')} />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href={url('')}>
+        <svg
+          width="40"
+          height="40"
+          viewBox="0 0 44 44"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          aria-hidden="true"
+        >
+          <circle cx="22" cy="22" r="13" />
+          <ellipse
+            cx="22"
+            cy="22"
+            rx="22"
+            ry="5.5"
+            transform="rotate(-32 22 22)"
+          />
+          <path
+            fill="currentColor"
+            stroke="none"
+            d="M34 0q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7"
+          />
+        </svg>
+        Ethanverse
+      </a>
+      <nav>
+        <button id="index">▦　底片索引</button>
+        <button id="map">足迹</button>
+        <button id="info">关于</button>
+        <button id="mode" aria-label="切换明暗" aria-pressed="false">
+          ◐
+        </button>
+      </nav>
+    </header>
+    <main>
+      {stories.map((s, i) => (
+        <article hidden={i !== 0} data-id={s.id}>
+          <section>
+            <div class="label">
+              <b>VOL. 01</b>　 /　 光落在日常
+            </div>
+            <h1>{s.title}</h1>
+            <i>{s.en}</i>
+            <p>{s.copy}</p>
+            <button class="expand">查看原片　↗</button>
+          </section>
+          <button class="stack" aria-label="放大照片">
+            {[2, 1, 0].map((d) => {
+              const photo = stories[(i + d) % stories.length];
+              return (
+                <span class={'print layer' + d}>
+                  <img
+                    src={d ? photo.thumb : photo.src}
+                    alt={d ? '' : s.alt}
+                    loading={i ? 'lazy' : 'eager'}
+                  />
+                  {!d && (
+                    <em>
+                      {s.tag}
+                      <small>EV — {num(i + 1)}</small>
+                    </em>
+                  )}
+                </span>
+              );
+            })}
+            <svg class="seal" viewBox="0 0 100 100" aria-hidden="true">
+              <defs>
+                <path
+                  id={'loop' + i}
+                  d="M50 50m-36 0a36 36 0 1 1 72 0a36 36 0 1 1 -72 0"
+                />
+              </defs>
+              <circle cx="50" cy="50" r="49" />
+              <text>
+                <textPath href={'#loop' + i} textLength="225">
+                  ETHANVERSE • PHOTO JOURNAL •{' '}
+                </textPath>
+              </text>
+              <path
+                fill="currentColor"
+                d="M50 20Q52 48 80 50Q52 52 50 80Q48 52 20 50Q48 48 50 20"
+              />
+            </svg>
+          </button>
+        </article>
+      ))}
+      {!stories.length && <p>相册正在整理中。</p>}
+    </main>
+    {stories.length > 0 && (
+      <footer>
+        <div class="count">
+          <output aria-live="polite">01</output> / {num(stories.length)}
+        </div>
+        <div class="strip">
+          {stories.map((s, i) => (
+            <button
+              data-go={i}
+              aria-label={s.title}
+              aria-current={i === 0 ? 'true' : 'false'}
+            >
+              <img src={s.thumb} alt="" />
+            </button>
+          ))}
+        </div>
+        <div class="arrows">
+          <button id="prev" aria-label="上一张">
+            ←
+          </button>
+          <button id="next" aria-label="下一张">
+            →
+          </button>
+        </div>
+      </footer>
+    )}
+    <dialog id="grid">
+      <button class="close" aria-label="关闭">
+        ×
+      </button>
+      <h2>底片索引</h2>
+      <div>
+        {stories.map((s, i) => (
+          <button data-go={i}>
+            <img src={s.thumb} alt={s.alt} />
+            {num(i + 1)}　{s.title}
+          </button>
+        ))}
+      </div>
+    </dialog>
+    <dialog id="about">
+      <button class="close" aria-label="关闭">
+        ×
+      </button>
+      <div class="label">ETHANVERSE　/　VOL. 01</div>
+      <h2>光落在日常</h2>
+      <p>
+        你好，我是
+        Ethan。这是一本用照片写的手记。这里的照片来自不同日子，按光线排成了想象中的一天。
+      </p>
+      <p>用方向键或左右滑动翻页，点击照片看原片。</p>
+    </dialog>
+    <dialog id="globe">
+      <button class="close" aria-label="关闭">
+        ×
+      </button>
+      <Atlas
+        compact
+        posts={(await posts()).filter((p) => p.data.category === 'travel')}
+      />
+    </dialog>
+    <dialog id="viewer">
+      <button class="close" aria-label="关闭">
+        ×
+      </button>
+      <img alt="" />
+    </dialog>
+    <script src="../scripts/folio.ts"></script>
+  </body>
+</html>

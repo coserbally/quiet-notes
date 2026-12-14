@@ -1,0 +1,243 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import countries from 'world-countries';
+import centers from '../data/province-centers.json';
+import destinations from '../data/travel-destinations.json';
+import { url } from '../lib/blog';
+interface Props {
+  compact?: boolean;
+  posts: CollectionEntry<'posts'>[];
+}
+const { posts, compact } = Astro.props;
+// Province centers from DataV.GeoAtlas, same source as travel-destinations.json.
+const locations = new Map<string, [string, number, number]>();
+countries.forEach((c) =>
+  locations.set(c.cca2, [c.name.common, c.latlng[1], c.latlng[0]]),
+);
+for (const [code, [lon, lat]] of Object.entries(centers)) {
+  const name =
+    destinations.provinces[code as keyof typeof destinations.provinces]?.name;
+  if (name) locations.set(code, [name, lon, lat]);
+}
+const cities: Record<string, [string, number, number]> = {
+  'JP:东京': ['东京', 139.692, 35.69],
+  'MY:亚庇': ['亚庇', 116.074, 5.98],
+  'SG:Singapore': ['新加坡', 103.82, 1.35],
+};
+const points = posts.flatMap((p) => {
+  const code = p.data.destination;
+  const point = cities[code + ':' + p.data.title.trim()] ?? locations.get(code);
+  return point ? [{ p, point }] : [];
+});
+---
+
+{points.length > 0 && (
+  <section id="atlas" class="atlas">
+    <div class="space" data-src={url('blue-marble.jpg')}>
+      <canvas aria-label="拖动旋转地球 / Drag to rotate"></canvas>
+      {points.map(({ point: [name] }) => (
+        <button class="light" hidden aria-label={name} title={name}></button>
+      ))}
+      <div class="controls">
+        <button aria-label="放大 / Zoom in">+</button>
+        <button aria-label="缩小 / Zoom out">−</button>
+        <button aria-label="复位 / Reset">◎</button>
+      </div>
+      <a
+        class="credit"
+        href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/"
+      >
+        NASA · Blue Marble
+      </a>
+    </div>
+    <div class="panel">
+      <small>
+        TRAVEL ATLAS　/　
+        {String(new Set(points.map((o) => o.point[0])).size).padStart(2, '0')}
+      </small>
+      <h2>
+        <span class="zh">点亮地球</span>
+        <span class="en">Travel atlas</span>
+      </h2>
+      <p>
+        <span class="zh">拖动旋转，选择光点飞往目的地。</span>
+        <span class="en">Rotate the globe or select a light to fly there.</span>
+      </p>
+      {points.map(({ p, point: [name, x, y] }) => (
+        <div class="stop">
+          <button data-point={[x, y].join(',')} aria-pressed="false">
+            <span class="zh">{name}</span>
+            <span class="en">{p.data.title}</span>
+          </button>
+          {!compact && (p.body?.trim() || p.data.images.length > 0) && (
+            <a href={url('posts/' + p.id + '/')} aria-label={p.data.title}>
+              ↗
+            </a>
+          )}
+        </div>
+      ))}
+    </div>
+  </section>
+)}
+<script src="../scripts/earth.ts"></script>
+<style>
+  .atlas {
+    background: radial-gradient(ellipse at 28% 50%, #102c4c, #030a16 67%);
+    display: grid;
+    grid-template-columns: 58% 42%;
+    align-items: center;
+    margin: 24px auto 48px;
+    border-radius: 22px;
+    color: white;
+    overflow: hidden;
+  }
+  .space {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background-image:
+      radial-gradient(#fff7 0.65px, transparent 1px),
+      radial-gradient(#95d4ff88 0.5px, transparent 1px);
+    background-size:
+      71px 97px,
+      107px 61px;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+    filter: drop-shadow(0 0 5px #55baffad) drop-shadow(0 0 19px #2973be66);
+  }
+  canvas:active {
+    cursor: grabbing;
+  }
+  .panel {
+    padding: 8% 12% 8% 6%;
+  }
+  h2 {
+    font:
+      36px Georgia,
+      'Songti SC',
+      serif;
+    margin: 10px 0;
+  }
+  p {
+    font-size: 14px;
+    color: #ccdae5;
+  }
+  .stop {
+    display: flex;
+    border-top: 1px solid #ffffff33;
+  }
+  button,
+  a {
+    background: none;
+    color: white;
+    border: none;
+    padding: 11px;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: none;
+  }
+  .stop button {
+    flex: 1;
+  }
+  .stop button:before {
+    content: '●　';
+    color: #ffbf54;
+    text-shadow: 0 0 10px orange;
+  }
+  .stop button[aria-pressed='true'],
+  .stop button:hover {
+    color: #ffcd77;
+  }
+  .controls,
+  .credit {
+    position: absolute;
+    bottom: 12px;
+  }
+  .credit {
+    left: 6px;
+    color: #b1c8df;
+    font: 11px Arial;
+  }
+  .controls {
+    right: 12px;
+    display: flex;
+    gap: 6px;
+  }
+  .controls button {
+    background: #11253add;
+    border: 1px solid #fff4;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    text-align: center;
+    font-size: 21px;
+  }
+  .light {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 0;
+    width: 23px;
+    height: 23px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      #fff 0 14%,
+      #ffcd55 18% 28%,
+      #ff880099 34%,
+      transparent 70%
+    );
+    filter: drop-shadow(0 0 6px #ffa000);
+  }
+  .light:after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    border: 1px solid #ffda80;
+    animation: ripple 2.8s infinite;
+  }
+  .light:hover,
+  .light.active {
+    outline: 1px solid #ffe199;
+  }
+  .light.active:before {
+    content: attr(title);
+    position: absolute;
+    bottom: 29px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #101926dd;
+    color: #ffde92;
+    border-radius: 8px;
+    white-space: nowrap;
+    padding: 5px 12px;
+  }
+  @keyframes ripple {
+    to {
+      transform: scale(2.5);
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .light:after {
+      animation: none;
+    }
+  }
+  @media (max-width: 700px) {
+    .atlas {
+      display: block;
+    }
+    .panel {
+      padding: 18px 24px;
+    }
+    .controls {
+      bottom: 5px;
+    }
+  }
+</style>

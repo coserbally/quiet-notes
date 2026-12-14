@@ -1,7 +1,8 @@
 // Convert only safe, repository-local image references. Raw HTML stays inert text.
-export function remarkUploadPaths({ base = '/' } = {}) {
+export function remarkUploadPaths({ base = '/', mediaBase = '' } = {}) {
   return (tree) => {
     const prefix = base.replace(/\/$/, '');
+    const mediaPrefix = mediaBase.replace(/\/$/, '');
     function visit(node) {
       if (node.type === 'html') node.type = 'text';
       if (node.type === 'code' && node.lang === 'gallery') {
@@ -42,7 +43,7 @@ export function remarkUploadPaths({ base = '/' } = {}) {
               ? group.size
               : null;
           node.type = 'html';
-          node.value = `<div class="gallery gallery-${layout} aspect-${aspect}${group.images.length === 1 ? ` gallery-single inline-photo-width-${width}` : ''}"${group.images.length === 1 && size ? ` style="--inline-photo-size:${size}px"` : ''}>${group.images.map((src, i) => `<a href="${prefix}${src}" data-photo aria-label="${i + 1}"><img src="${prefix}${src}" alt="${i + 1}" loading="lazy" decoding="async"></a>`).join('')}</div>`;
+          node.value = `<div class="gallery gallery-${layout} aspect-${aspect}${group.images.length === 1 ? ` gallery-single inline-photo-width-${width}` : ''}"${group.images.length === 1 && size ? ` style="--inline-photo-size:${size}px"` : ''}>${group.images.map((src, i) => `<a href="${mediaPrefix}/media${src}" data-photo aria-label="${i + 1}"><img src="${mediaPrefix}/media${src}" alt="${i + 1}" loading="lazy" decoding="async"></a>`).join('')}</div>`;
           return;
         } catch {
           /* An invalid gallery remains readable code, never executable HTML. */
@@ -53,7 +54,7 @@ export function remarkUploadPaths({ base = '/' } = {}) {
         typeof node.url === 'string' &&
         node.url.startsWith('/uploads/')
       )
-        node.url = `${prefix}${node.url}`;
+        node.url = `${mediaPrefix}/media${node.url}`;
       if (node.children) node.children.forEach(visit);
     }
     visit(tree);

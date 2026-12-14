@@ -1,4 +1,6 @@
 ---
+import { isJob } from '../../lib/editions';
+import Connections from '../../components/Connections.astro';
 import Layout from '../../layouts/Layout.astro';
 import PostList from '../../components/PostList.astro';
 import { categories, posts } from '../../lib/blog';
@@ -11,12 +13,18 @@ export function getStaticPaths() {
     }));
 }
 const { category, title } = Astro.props;
+const entries = (await posts()).filter((p) => p.data.category === category);
+const jobs = entries.filter(isJob);
+const others = entries.filter((p) => !isJob(p));
 ---
 
 <Layout title={title} section={category as 'life' | 'research'}>
   <section class="page-heading">
     <div>
-      <h1 class="sr-only" data-i18n={category}>
+      <small class="chapter-no">
+        {category === 'life' ? '01　/　ESSAYS' : '02　/　READING'}
+      </small>
+      <h1 class="chapter-title" data-i18n={category}>
         {title}
       </h1>
       <p data-i18n={`${category}Intro`}>
@@ -35,7 +43,25 @@ const { category, title } = Astro.props;
       写一篇文章
     </button>
   </section>
-  <PostList
-    posts={(await posts()).filter((p) => p.data.category === category)}
-  />
+  {jobs.length > 0 && (
+    <section id="jobs">
+      <small class="kicker">
+        FIELDWORK　/　{String(jobs.length).padStart(2, '0')} OF 100
+      </small>
+      <h2>
+        <span class="zh">体验一百种兼职</span>
+        <span class="en">A hundred part-time jobs</span>
+      </h2>
+      <progress value={jobs.length} max="100" aria-label="兼职记录进度" />
+      <PostList posts={jobs} />
+    </section>
+  )}
+  {jobs.length > 0 && others.length > 0 && (
+    <h2 class="letters-title">
+      <span class="zh">随笔与书信</span>
+      <span class="en">Essays and letters</span>
+    </h2>
+  )}
+  {(others.length > 0 || !jobs.length) && <PostList posts={others} />}
+  <Connections topic={category} />
 </Layout>

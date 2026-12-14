@@ -1,0 +1,109 @@
+---
+import { geoOrthographic, geoPath, geoGraticule } from 'd3-geo';
+import land from 'world-atlas/land-110m.json';
+import { feature } from 'topojson-client';
+import type { Topology } from 'topojson-specification';
+import { url } from '../lib/blog';
+const topology = land as unknown as Topology;
+const path = geoPath(
+  geoOrthographic().translate([310, 230]).scale(156).rotate([-113, -24, 12]),
+);
+---
+
+<svg
+  viewBox="0 0 630 465"
+  class="drawing"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linejoin="round"
+  stroke-linecap="round"
+>
+  <defs>
+    <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="2.5" cy="2.5" r="1" fill="#102f94" stroke="none" />
+    </pattern>
+    <path
+      id="spark"
+      d="M0 -15Q2 -2 14 0Q2 2 0 15Q-2 2 -14 0Q-2 -2 0 -15"
+      fill="currentColor"
+      stroke="none"
+    />
+  </defs>
+  <ellipse
+    cx="303"
+    cy="231"
+    rx="297"
+    ry="90"
+    transform="rotate(-24 303 231)"
+    stroke-dasharray="4 8"
+    stroke-width="1.7"
+  />
+  <a href={url('travel/#atlas')} aria-label="足迹地球 / Travel atlas">
+    <circle cx="310" cy="230" r="157" fill="#bcdcff" stroke-width="4" />
+    <path
+      d={path(feature(topology, topology.objects.land))}
+      fill="#264fc1"
+      stroke-width=".6"
+    />
+    <path
+      d={path(geoGraticule().step([20, 20])())}
+      stroke="#fff"
+      opacity=".6"
+      stroke-width=".9"
+    />
+    <path
+      d="M201 118A156 156 0 1 0 456 285Q253 440 201 118"
+      fill="url(#dots)"
+      stroke="none"
+    />
+    <path
+      d="M54 361C86 432 495 212 554 125"
+      stroke="#fcf5df"
+      stroke-width="8"
+    />
+    <path d="M54 361C86 432 495 212 554 125" />
+    <g transform="translate(490 108) rotate(-15)">
+      <path d="M0 10L107 -30L70 54L43 28L19 44L23 18Z" fill="#ff693c" />
+      <path d="M23 18L107 -30L43 28L19 44Z" fill="#fff4d9" />
+    </g>
+  </a>
+  <g transform="translate(46 83) rotate(-24)" fill="#fffdf6">
+    {[-28, -14, 0, 14, 28].map((a) => (
+      <path
+        transform={'rotate(' + a + ' 38 91)'}
+        d="M34 87L27 14Q38 -5 49 14L42 87Z"
+      />
+    ))}
+    <path d="M14 78L62 78L58 95Q38 120 18 95Z" />
+    <path d="M14 78H62V87H14Z" fill="#ff693c" />
+    <path d="M3 54Q39 62 73 54M0 49Q39 57 76 49" />
+  </g>
+  <g transform="translate(356 333) rotate(9)">
+    <path d="M0 0H203V30Q185 41 203 52V84H0V52Q18 41 0 30Z" fill="#ffdf80" />
+    <path d="M157 0V84" stroke-dasharray="5 5" />
+    <g fill="#183377" stroke="none" font-family="monospace">
+      <text x="18" y="22" font-size="11">
+        FIELD TRIP　 /　 07 DAYS
+      </text>
+      <text x="18" y="52" font-size="24" font-weight="bold">
+        HKG ↔ SZX
+      </text>
+      <text x="18" y="72" font-size="11">
+        ETHAN　 /　 01 OF 100
+      </text>
+    </g>
+    {Array.from({ length: 14 }, (_, i) => (
+      <path d={'M167 ' + (10 + i * 5) + 'h19'} stroke-width={(i % 3) + 1} />
+    ))}
+  </g>
+  <use href="#spark" x="206" y="48" />
+  <use href="#spark" x="551" y="256" />
+  <use href="#spark" x="130" y="386" />
+  <g style="color:#ff6338">
+    <use href="#spark" x="440" y="55" />
+    <use href="#spark" x="95" y="226" />
+    <circle cx="303" cy="213" r="6" fill="currentColor" stroke="white" />
+  </g>
+  <path d="M10 145l32 18m-35 -1 14 9M552 316l30 -18m-18 26 28 -6" />
+</svg>

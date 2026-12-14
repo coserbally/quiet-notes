@@ -1,15 +1,9 @@
 ---
 import '../styles/global.css';
-import { getImage } from 'astro:assets';
-import landscape from '../assets/home-landscape.png';
-import momentsCover from '../assets/section-moments-clear.png';
-import lifeCover from '../assets/section-life.jpg';
-import researchCover from '../assets/section-research.jpg';
-import travelCover from '../assets/section-travel.jpg';
-import coverPlaceholders from '../data/cover-placeholders.json';
+import {edition} from '../lib/editions';
 import destinations from '../data/travel-destinations.json';
 import Icon from '../components/Icon.astro';
-import Welcome from '../components/Welcome.astro';
+import '../styles/edition.css';
 import { url, posts, moments } from '../lib/blog';
 import site from '../data/site.json';
 interface Props {
@@ -23,40 +17,6 @@ const {
   section,
   description = site.intro || 'Ethanverse — Stories, moments, and ideas by Ethan.',
 } = Astro.props;
-const cover = home
-  ? await getImage({ src: landscape, format: 'webp', width: 1672, quality: 88 })
-  : null;
-const mobileCover = home
-  ? await getImage({ src: landscape, format: 'webp', width: 840, quality: 72 })
-  : null;
-const sectionImages = {
-  moments: momentsCover,
-  life: lifeCover,
-  research: researchCover,
-  travel: travelCover,
-};
-const sectionImage = section ? sectionImages[section] : null;
-const sectionCover = sectionImage
-  ? await getImage({
-      src: sectionImage,
-      format: 'webp',
-      width: 1600,
-      quality: 86,
-    })
-  : null;
-const mobileSectionCover = sectionImage
-  ? await getImage({
-      src: sectionImage,
-      format: 'webp',
-      width: 800,
-      quality: 72,
-    })
-  : null;
-const backdropPlaceholder = home
-  ? coverPlaceholders.home
-  : section
-    ? coverPlaceholders[section]
-    : null;
 const path = Astro.url.pathname;
 const allPosts = await posts();
 const allMoments = await moments();
@@ -64,8 +24,8 @@ const searchable = [
   ...allPosts.map((p) => ({
     id: p.id,
     type: 'posts',
-    title: p.data.title,
-    text: [p.data.description, p.body, p.data.place, ...p.data.tags].join(' '),
+    title: edition(p)?.title??p.data.title,
+    text: [p.data.title,edition(p)?.sections.flat().join(" "),p.data.description, p.body, p.data.place, ...p.data.tags].join(' '),
     href: url(`posts/${p.id}/`),
   })),
   ...allMoments.map((p) => ({
@@ -106,70 +66,9 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
-    <title>{site.name}</title>
+    <title>{Astro.props.title ? Astro.props.title + ' · ' : ''}{site.name}</title>
     <link rel="icon" href={url('favicon.png?v=ethanverse-orbit-20261211-2')} type="image/png" sizes="512x512" />
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png?v=ethanverse-orbit-20261211')} />
-    {home && (
-      <>
-        <script is:inline>
-          try {
-            if (
-              sessionStorage.getItem(
-                'quiet-notes-welcome-played-this-tab-v2',
-              ) !== '1'
-            ) {
-              document.documentElement.classList.add('welcome-pending');
-            }
-          } catch {
-            document.documentElement.classList.add('welcome-pending');
-          }
-        </script>
-        <style is:inline>
-          html.welcome-pending { background: #f7f7f4; }
-          html.welcome-pending[data-theme='dark'] { background: #171d20; }
-          html.welcome-pending:not(.welcome-ready) body { visibility: hidden; }
-          html.welcome-pending .home-cover > .shell {
-            visibility: hidden;
-          }
-        </style>
-      </>
-    )}
-    {cover && mobileCover && (
-      <>
-        <link
-          rel="preload"
-          as="image"
-          href={mobileCover.src}
-          media="(max-width: 760px)"
-          fetchpriority="high"
-        />
-        <link
-          rel="preload"
-          as="image"
-          href={cover.src}
-          media="(min-width: 761px)"
-          fetchpriority="high"
-        />
-      </>
-    )}
-    {sectionCover && mobileSectionCover && (
-      <>
-        <link
-          rel="preload"
-          as="image"
-          href={mobileSectionCover.src}
-          media="(max-width: 760px)"
-          fetchpriority="high"
-        />
-        <link
-          rel="preload"
-          as="image"
-          href={sectionCover.src}
-          media="(min-width: 761px)"
-          fetchpriority="high"
-        />
-      </>
-    )}
     <script is:inline>
       try {
         const t = localStorage.getItem('theme');
@@ -187,95 +86,18 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     </script>
   </head>
   <body
-    class:list={{ 'home-cover': home, 'section-cover': !!sectionCover }}
+    class="field" data-home={home ? "yes":"no"}
     data-section={section}
     data-api={import.meta.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz'}
     data-base={import.meta.env.BASE_URL}
   >
-    {cover && (
-      <div
-        class="home-backdrop"
-        aria-hidden="true"
-        style={`--cover-placeholder: url("${backdropPlaceholder}")`}
-      >
-        <picture>
-          {mobileCover && (
-            <source
-              media="(max-width: 760px)"
-              srcset={mobileCover.src}
-              type="image/webp"
-            />
-          )}
-          <img
-            id="home-cover-image"
-            src={cover.src}
-            width={1672}
-            height={941}
-            alt=""
-            fetchpriority="high"
-            decoding="async"
-          />
-        </picture>
-        <div class="cover-scrim"></div>
-      </div>
-    )}
-    {sectionCover && mobileSectionCover && sectionImage && (
-      <div
-        class="section-backdrop"
-        aria-hidden="true"
-        style={`--cover-placeholder: url("${backdropPlaceholder}")`}
-      >
-        <picture>
-          <source
-            media="(max-width: 760px)"
-            srcset={mobileSectionCover.src}
-            type="image/webp"
-          />
-          <img
-            src={sectionCover.src}
-            width={sectionImage.width}
-            height={sectionImage.height}
-            alt=""
-            fetchpriority="high"
-            decoding="async"
-          />
-        </picture>
-      </div>
-    )}
-    <script is:inline>
-      (() => {
-        const backdrop = document.querySelector(
-          '.home-backdrop, .section-backdrop',
-        );
-        const image = backdrop?.querySelector('img');
-        if (!image) return;
-        const reveal = () => backdrop.classList.add('is-loaded');
-        const decode = () => {
-          if (image.decode)
-            image.decode().then(reveal, () => {
-              if (image.naturalWidth) reveal();
-            });
-          else reveal();
-        };
-        if (image.complete && image.naturalWidth) decode();
-        else image.addEventListener('load', decode, { once: true });
-      })();
-    </script>
-    <noscript>
-      <style>
-        .home-backdrop img,
-        .section-backdrop img {
-          opacity: 1;
-          filter: none;
-          transform: none;
-        }
-      </style>
-    </noscript>
     <a class="skip" href="#main" data-i18n="skip">
       跳至正文
     </a>
     <div class="shell">
       <header class="site-header">
+        <a class="orbit" href={url('')}><svg width="39" height="39" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="22" cy="22" r="13"/><ellipse cx="22" cy="22" rx="22" ry="5.5" transform="rotate(-32 22 22)"/><path fill="currentColor" stroke="none" d="M34 0q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7"/></svg>{site.name}</a>
+        <button class="menu-toggle" aria-label="导航菜单 / Menu" aria-controls="primary-nav" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg></button>
         <div class="toolbar">
           <div class="tools-left">
             <button
@@ -320,37 +142,49 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             </button>
           </div>
         </div>
-        <nav aria-label="主导航">
+        <nav id="primary-nav" aria-label="主导航">
           {[
             ['', 'home', '首页'],
-            ['moments/', 'moments', '随手记'],
             ['category/life/', 'life', '人生随笔'],
             ['category/research/', 'research', '科研笔记'],
             ['travel/', 'travel', '漫步世间'],
+            ['moments/', 'moments', '随手记'],
           ].map(([href, key, label]) => (
             <a
               href={url(href)}
-              aria-current={path === url(href) ? 'page' : undefined}
+              aria-current={path === url(href) || (path.includes('/posts/') && allPosts.find(p=>path===url('posts/'+p.id+'/'))?.data.category===key) ? 'page' : undefined}
               data-i18n={key}
             >
               {label}
             </a>
           ))}
+          <>
+            <a class="extra-link" href={url('travel/#atlas')}><span class="zh">足迹地球 ↗</span><span class="en">Travel atlas ↗</span></a>
+          </>
         </nav>
       </header>
       <main id="main">
         <slot />
       </main>
-      {!section && (
+      {(
         <footer>
           <span data-i18n="footer">生活不必赶路，文字自有远方。</span>
-          <a class="brand-lockup footer-brand" href={url('')} aria-label="Ethanverse 首页">
+          <div class="footer-social-brand">
+            <a class="footer-instagram" href="https://www.instagram.com/nabizepry123/" target="_blank" rel="noopener noreferrer" aria-label="Instagram 个人主页">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle class="instagram-dot" cx="17.8" cy="6.5" r=".8" fill="currentColor" stroke="none" />
+              </svg>
+            </a>
+            <a class="brand-lockup footer-brand" href={url('')} aria-label="Ethanverse 首页">
             <span>Ethanverse</span>
-          </a>
+            </a>
+          </div>
         </footer>
       )}
     </div>
-    {home && <Welcome />}
+
     <dialog id="search" class="panel">
       <div class="panel-top">
         <h2 data-i18n="searchTitle">寻找一段文字</h2>
@@ -379,6 +213,12 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         <button class="icon-button" data-close aria-label="关闭">
           <Icon name="close" />
         </button>
+      </div>
+      <div class="author-details"><strong>Ethan　/　zpy</strong>
+        <p class="zh">江苏人，5 月 2 日生。ISFP，既 E 又 I。说到 EI，还真想发一篇 EI 论文。</p>
+        <p class="en">From Jiangsu, born on May 2. An ISFP with a little E and a little I, hoping for an EI paper.</p>
+        {site.todos.map(todo=><p><span class="zh">人生清单</span><span class="en">Life list</span>　{todo.title}</p>)}
+        <button class="text-button owner-only" hidden data-open="todos-editor">管理人生清单</button>
       </div>
       {site.about ? (
         <p class="plain-text">{site.about}</p>
@@ -1070,5 +910,42 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <script>
       import '../scripts/app';
     </script>
-  </body>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('.menu-toggle')!;
+  const header = toggle.closest('header')!;
+  const mobile = matchMedia('(max-width: 1050px)');
+  function menu(open: boolean) {
+    toggle.setAttribute('aria-expanded', String(open));
+    header.classList.toggle('menu-open', open);
+  }
+  toggle.onclick = () => menu(toggle.getAttribute('aria-expanded') !== 'true');
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && header.classList.contains('menu-open')) {
+      menu(false);
+      toggle.focus();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    const target = e.target as Element;
+    if (!header.contains(target) || target.closest('a, [data-open], #auth'))
+      menu(false);
+  });
+  header.addEventListener('focusout', (e) => {
+    if (e.relatedTarget && !header.contains(e.relatedTarget as Node))
+      menu(false);
+  });
+  const tools = header.querySelector('.tools-left')!;
+  const toolbar = header.querySelector('.toolbar')!;
+  const nav = header.querySelector('nav')!;
+  function layoutMenu() {
+    menu(false);
+    if (mobile.matches) nav.append(tools);
+    else toolbar.prepend(tools);
+  }
+  layoutMenu();
+  mobile.addEventListener('change', layoutMenu);
+</script>
+
+</body>
 </html>
