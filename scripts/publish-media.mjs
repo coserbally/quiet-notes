@@ -21,8 +21,8 @@ for (const [path,item] of Object.entries(manifest)) {
   for (const name of [...outputs,item.poster,item.playback].filter(Boolean))
     add('dist/thumbs/'+name,'thumbs/'+name);
 }
-const intros = readdirSync('dist/_astro').filter(n=>/^galaxy(-sm)?\.[\w-]+\.mp4$/.test(n));
-if (intros.length !== 2 || !readFileSync('dist/index.html','utf8').includes(mediaOrigin))
+const intros = readdirSync('dist/_astro').filter(n=>/^galaxy(-sm|-portrait)?\.[\w-]+\.mp4$/.test(n));
+if (intros.length !== 3 || !readFileSync('dist/index.html','utf8').includes(mediaOrigin))
   throw Error('CDN build missing');
 for (const name of intros) add('dist/_astro/'+name,'intro/'+name);
 console.log(assets.size,'public media objects staged in', stage);

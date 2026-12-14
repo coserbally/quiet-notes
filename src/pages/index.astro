@@ -6,7 +6,7 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
 
 <Layout home>
   <section class="home-hero">
-    <h1 class="home-logo-heading"><button class="home-logo-button" type="button" aria-label="播放 Ethanverse 标志动画"><span class="home-logo" set:html={logoSvg} /></button></h1>
+    <h1 class="home-logo-heading"><button class="home-logo-button" type="button" aria-label="重播 Ethanverse 开场动画 / Replay intro" aria-controls="welcome"><span class="home-logo" set:html={logoSvg} /></button></h1>
     {site.intro && <p class="intro-text">{site.intro}</p>}
   </section>
 </Layout>

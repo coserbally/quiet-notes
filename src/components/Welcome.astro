@@ -2,6 +2,8 @@
 import { mediaOrigin } from '../lib/media.mjs';
 import desktop from '../assets/galaxy.mp4?url';
 import mobile from '../assets/galaxy-sm.mp4?url';
+import portrait from '../assets/galaxy-portrait.mp4?url';
+import portraitPoster from '../assets/galaxy-portrait.jpg';
 import poster from '../assets/galaxy-poster.jpg';
 ---
 
@@ -40,144 +42,171 @@ import poster from '../assets/galaxy-poster.jpg';
   .play {left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap}
   .welcome [hidden] {display:none}
 </style>
-<script define:vars={{ desktop, mobile, mediaOrigin, poster: poster.src }}>
+<script define:vars={{ desktop, mobile, portrait, mediaOrigin, poster: poster.src, portraitPoster: portraitPoster.src }}>
   (() => {
+    const overlay = document.getElementById('welcome');
+    let video = overlay.querySelector('video');
+    const template = video.cloneNode(false);
+    const play = overlay.querySelector('.play');
+    const logo = document.querySelector('.home-logo-button');
+    let active;
+    let cleanup;
+    logo?.addEventListener('click', () => run(true));
     if (location.hash || performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;
     if (document.referrer && new URL(document.referrer).origin === location.origin &&
         new URL(document.referrer).pathname !== location.pathname &&
         performance.getEntriesByType('navigation')[0]?.type !== 'reload') return;
-    const overlay = document.getElementById('welcome');
-    const video = overlay.querySelector('video');
-    const play = overlay.querySelector('.play');
-    const controller = new AbortController();
-    const options = { signal: controller.signal };
-    let timer;
-    let started = false;
-    const url = (path) => mediaOrigin ? mediaOrigin + '/intro/' + path.split('/').pop() : path;
-    const primary = url(matchMedia('(min-width: 1024px) and (pointer: fine)').matches ? desktop : mobile);
-    let fallback = false;
-    let startup;
-    let buffering = false;
-    function finish() {
-      if (controller.signal.aborted) return;
-      controller.abort();
-      clearTimeout(startup);
-      clearTimeout(timer);
-      overlay.classList.add('welcome-leaving');
-      video.pause();
-      setTimeout(() => {
-        overlay.hidden = true;
+    run(false);
+
+    function run(replay) {
+      if (active && !active.signal.aborted) return;
+      clearTimeout(cleanup);
+      if (replay) {
+        // Isolate the new playback from pending media events during fade-out.
+        const fresh = template.cloneNode(false);
         video.removeAttribute('src');
         video.load();
-
-      }, 390);
-    }
-    let generation = 0;
-    let position = 0;
-    let manual = false;
-    function promptPlay() {
-      if (controller.signal.aborted) return;
-      clearTimeout(timer);
-      clearTimeout(startup);
-      buffering = false;
-      overlay.classList.remove('buffering');
-      timer = undefined;
-      generation++;
-      play.hidden = false;
-    }
-    function watch() {
-      clearTimeout(timer);
-      timer = setTimeout(promptPlay, 3200);
-    }
-    function progress() {
-      if (video.currentTime <= position || video.paused) return;
-      position = video.currentTime;
-      play.hidden = true;
-      watch();
-    }
-    function attempt() {
-      if (controller.signal.aborted || document.hidden) return;
-      clearTimeout(startup);
-      buffering = false;
-      overlay.classList.remove('buffering');
-      const id = ++generation;
-      play.hidden = true;
-      watch();
-      video.autoplay = true;
-      video.muted = true;
-      video.defaultMuted = true;
-      video.playsInline = true;
-      if (!video.src || video.error) {
-        position = 0;
-        video.src = fallback ? mobile : primary;
+        video.replaceWith(fresh);
+        video = fresh;
       }
-      try {
-        video.play()?.catch(() => {
-          if (id === generation) promptPlay();
-        });
-      } catch { promptPlay(); }
-    }
-    function ready() {
-      if (!buffering || !video.buffered.length || !video.duration) return;
-      const ahead = video.buffered.end(0);
-      if (ahead >= Math.min(2.5, video.duration - 0.05)) attempt();
-    }
-    function retry() {
-      if (controller.signal.aborted) return;
-      if (fallback || primary === mobile || position > 0) return promptPlay();
-      fallback = true;
-      prepare();
-    }
-    function prepare() {
-      clearTimeout(timer);
-      clearTimeout(startup);
-      generation++;
-      buffering = true;
-      overlay.classList.add('buffering');
-      video.preload = 'auto';
-      video.src = fallback ? mobile : primary;
-      // Some WebViews ignore preload until play() is called.
-      startup = setTimeout(() => {
-        if (!video.readyState && !fallback && primary !== mobile) retry();
-        else attempt();
-      }, 4000);
-    }
-    for (const event of ['progress','loadeddata','canplaythrough'])
-      video.addEventListener(event, ready, options);
-    function start() {
-      if (document.hidden || started || controller.signal.aborted) return;
-      started = true;
-      video.muted = true;
-      video.poster = poster;
-      overlay.hidden = false;
-      manual = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
-      if (manual) return promptPlay();
-      prepare();
-    }
-    document.addEventListener('WeixinJSBridgeReady', () => {
-      if (started && !manual && !position) attempt();
-    }, options);
-    overlay.addEventListener('click', e => {
-      if (e.target !== play) return finish();
-      if (video.src && !video.paused && !video.error) video.pause();
-      attempt();
-    }, options);
-    window.addEventListener('keydown', e => { if (e.key === 'Escape') finish(); }, options);
-    for (const event of ['wheel', 'touchmove', 'pagehide'])
-      window.addEventListener(event, finish, options);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && started) finish();
-      else start();
-    }, options);
-    video.addEventListener('ended', finish, options);
-    video.addEventListener('error', retry, options);
-    for (const event of ['playing', 'timeupdate'])
-      video.addEventListener(event, progress, options);
-    for (const event of ['waiting', 'stalled', 'pause'])
-      video.addEventListener(event, () => {
-        if (!video.ended && !video.seeking && play.hidden && !timer) watch();
-        if (event === 'pause' && video.paused && !video.ended) promptPlay();
+      overlay.classList.remove('welcome-leaving', 'buffering');
+      play.hidden = true;
+      const controller = new AbortController();
+      active = controller;
+      const options = { signal: controller.signal };
+      let timer;
+      let started = false;
+      const url = (path) => mediaOrigin ? mediaOrigin + '/intro/' + path.split('/').pop() : path;
+      // Select once so rotating during playback does not restart the shot.
+      const phone = matchMedia('(orientation: portrait) and (max-width: 600px)').matches;
+      const localClip = phone ? portrait : mobile;
+      const primary = url(matchMedia('(min-width: 1024px) and (pointer: fine)').matches ? desktop : localClip);
+      let fallback = false;
+      let startup;
+      let buffering = false;
+      function finish() {
+        if (controller.signal.aborted) return;
+        controller.abort();
+        clearTimeout(startup);
+        clearTimeout(timer);
+        overlay.classList.add('welcome-leaving');
+        video.pause();
+        cleanup = setTimeout(() => {
+          overlay.hidden = true;
+          video.removeAttribute('src');
+          video.load();
+        }, 390);
+      }
+      let generation = 0;
+      let position = 0;
+      let manual = false;
+      function promptPlay() {
+        if (controller.signal.aborted) return;
+        clearTimeout(timer);
+        clearTimeout(startup);
+        buffering = false;
+        overlay.classList.remove('buffering');
+        timer = undefined;
+        generation++;
+        play.hidden = false;
+      }
+      function watch() {
+        clearTimeout(timer);
+        timer = setTimeout(promptPlay, 3200);
+      }
+      function progress() {
+        if (video.currentTime <= position || video.paused) return;
+        position = video.currentTime;
+        play.hidden = true;
+        watch();
+      }
+      function attempt() {
+        if (controller.signal.aborted || document.hidden) return;
+        clearTimeout(startup);
+        buffering = false;
+        overlay.classList.remove('buffering');
+        const id = ++generation;
+        play.hidden = true;
+        watch();
+        video.autoplay = true;
+        video.muted = true;
+        video.defaultMuted = true;
+        video.playsInline = true;
+        if (!video.src || video.error) {
+          position = 0;
+          video.src = fallback ? localClip : primary;
+        }
+        try {
+          video.play()?.catch(() => {
+            if (id === generation) promptPlay();
+          });
+        } catch { promptPlay(); }
+      }
+      function ready() {
+        if (!buffering || !video.buffered.length || !video.duration) return;
+        const ahead = video.buffered.end(0);
+        if (ahead >= Math.min(2.5, video.duration - 0.05)) attempt();
+      }
+      function retry() {
+        if (controller.signal.aborted) return;
+        if (fallback || primary === localClip || position > 0) return promptPlay();
+        fallback = true;
+        prepare();
+      }
+      function prepare() {
+        clearTimeout(timer);
+        clearTimeout(startup);
+        generation++;
+        buffering = true;
+        overlay.classList.add('buffering');
+        video.preload = 'auto';
+        video.src = fallback ? localClip : primary;
+        // Some WebViews ignore preload until play() is called.
+        startup = setTimeout(() => {
+          if (!video.readyState && !fallback && primary !== localClip) retry();
+          else attempt();
+        }, 4000);
+      }
+      for (const event of ['progress','loadeddata','canplaythrough'])
+        video.addEventListener(event, ready, options);
+      function start() {
+        if (document.hidden || started || controller.signal.aborted) return;
+        started = true;
+        video.muted = true;
+        video.poster = phone ? portraitPoster : poster;
+        overlay.style.setProperty('--welcome-poster', 'url("' + video.poster + '")');
+        overlay.hidden = false;
+        if (replay) return attempt();
+        manual = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
+        if (manual) return promptPlay();
+        prepare();
+      }
+      document.addEventListener('WeixinJSBridgeReady', () => {
+        if (started && !manual && !position) attempt();
       }, options);
-    requestAnimationFrame(start);
+      overlay.addEventListener('click', e => {
+        if (e.target !== play) return finish();
+        if (video.src && !video.paused && !video.error) video.pause();
+        attempt();
+      }, options);
+      window.addEventListener('keydown', e => { if (e.key === 'Escape') finish(); }, options);
+      for (const event of ['wheel', 'touchmove', 'pagehide'])
+        window.addEventListener(event, finish, options);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && started) finish();
+        else start();
+      }, options);
+      video.addEventListener('ended', finish, options);
+      video.addEventListener('error', retry, options);
+      for (const event of ['playing', 'timeupdate'])
+        video.addEventListener(event, progress, options);
+      for (const event of ['waiting', 'stalled', 'pause'])
+        video.addEventListener(event, () => {
+          if (!video.ended && !video.seeking && play.hidden && !timer) watch();
+          if (event === 'pause' && video.paused && !video.ended) promptPlay();
+        }, options);
+      if (replay) start();
+      else requestAnimationFrame(start);
+    }
   })();
 </script>
