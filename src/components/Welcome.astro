@@ -3,6 +3,7 @@ import { mediaOrigin } from '../lib/media.mjs';
 import desktop from '../assets/galaxy.mp4?url';
 import mobile from '../assets/galaxy-sm.mp4?url';
 import portrait from '../assets/galaxy-portrait.mp4?url';
+import portraitLite from '../assets/galaxy-sm.mp4?url';
 import portraitPoster from '../assets/galaxy-portrait.jpg';
 import poster from '../assets/galaxy-poster.jpg';
 ---
@@ -42,7 +43,7 @@ import poster from '../assets/galaxy-poster.jpg';
   .play {left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap}
   .welcome [hidden] {display:none}
 </style>
-<script define:vars={{ desktop, mobile, portrait, mediaOrigin, poster: poster.src, portraitPoster: portraitPoster.src }}>
+<script define:vars={{ desktop, mobile, portrait, portraitLite, mediaOrigin, poster: poster.src, portraitPoster: portraitPoster.src }}>
   (() => {
     const overlay = document.getElementById('welcome');
     let video = overlay.querySelector('video');
@@ -78,11 +79,39 @@ import poster from '../assets/galaxy-poster.jpg';
       const url = (path) => mediaOrigin ? mediaOrigin + '/intro/' + path.split('/').pop() : path;
       // Select once so rotating during playback does not restart the shot.
       const phone = matchMedia('(orientation: portrait) and (max-width: 600px)').matches;
-      const localClip = phone ? portrait : mobile;
+      let localClip = phone ? portrait : mobile;
       const primary = url(matchMedia('(min-width: 1024px) and (pointer: fine)').matches ? desktop : localClip);
+      let startupSource = primary;
       let fallback = false;
       let startup;
       let buffering = false;
+      async function choosePortraitRendition() {
+        if (!phone || navigator.connection?.saveData) {
+          if (phone) localClip = url(portraitLite);
+          return;
+        }
+        // Download a cached 24 KB sample from the portrait file itself.
+        const sampleUrl = url(portrait);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 900);
+        const startedAt = performance.now();
+        try {
+          const response = await fetch(sampleUrl, {
+            headers: { Range: 'bytes=0-24575' },
+            cache: 'force-cache',
+            signal: controller.signal,
+          });
+          if (response.status !== 206) throw Error('Range sampling unavailable');
+          const sample = await response.arrayBuffer();
+          const seconds = (performance.now() - startedAt) / 1000;
+          const kbps = sample.byteLength * 8 / 1000 / Math.max(seconds, 0.05);
+          localClip = url(kbps >= 1200 ? portrait : portraitLite);
+        } catch {
+          localClip = url(portraitLite);
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
       function finish() {
         if (controller.signal.aborted) return;
         controller.abort();
@@ -133,7 +162,7 @@ import poster from '../assets/galaxy-poster.jpg';
         video.playsInline = true;
         if (!video.src || video.error) {
           position = 0;
-          video.src = fallback ? localClip : primary;
+          video.src = fallback ? localClip : startupSource;
         }
         try {
           video.play()?.catch(() => {
@@ -142,14 +171,13 @@ import poster from '../assets/galaxy-poster.jpg';
         } catch { promptPlay(); }
       }
       function ready() {
-        if (!buffering || !video.buffered.length || !video.duration) return;
-        const ahead = video.buffered.end(0);
-        if (ahead >= Math.min(2.5, video.duration - 0.05)) attempt();
+        if (buffering && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) attempt();
       }
       function retry() {
         if (controller.signal.aborted) return;
         if (fallback || primary === localClip || position > 0) return promptPlay();
         fallback = true;
+        startupSource = url(localClip);
         prepare();
       }
       function prepare() {
@@ -162,15 +190,19 @@ import poster from '../assets/galaxy-poster.jpg';
         video.src = fallback ? localClip : primary;
         // Some WebViews ignore preload until play() is called.
         startup = setTimeout(() => {
-          if (!video.readyState && !fallback && primary !== localClip) retry();
-          else attempt();
-        }, 4000);
+          if (buffering && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+            promptPlay();
+            attempt();
+          }
+        }, 1500);
       }
       for (const event of ['progress','loadeddata','canplaythrough'])
         video.addEventListener(event, ready, options);
-      function start() {
+      async function start() {
         if (document.hidden || started || controller.signal.aborted) return;
         started = true;
+        await choosePortraitRendition();
+        if (controller.signal.aborted || document.hidden) return;
         video.muted = true;
         video.poster = phone ? portraitPoster : poster;
         overlay.style.setProperty('--welcome-poster', 'url("' + video.poster + '")');
