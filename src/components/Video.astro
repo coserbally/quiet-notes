@@ -9,7 +9,7 @@ const clip = Astro.props.src && media(Astro.props.src, import.meta.env.BASE_URL)
 {clip && (
   <video
     class="entry-video"
-    src={clip.original}
+    src={clip.playback}
     poster={clip.poster}
     controls
     playsinline

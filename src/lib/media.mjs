@@ -5,13 +5,17 @@ import { resolve } from 'node:path';
 const path = resolve('public/thumbs/media.json');
 const manifest = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
 export const icon = manifest.icon;
+export const mediaOrigin = process.env.ETHANVERSE_R2 === '1'
+  ? 'https://media.1705021.xyz/ethanverse' : '';
 
 export function media(src, base = '/') {
   const prefix = base.replace(/\/$/, '');
   const key = '/' + src.replace(/^\//, '');
   const item = manifest[key];
-  const original = prefix + key + (item ? '?v=' + item.hash : '');
-  const thumb = (file) => prefix + '/thumbs/' + file;
+  const original = mediaOrigin && item
+    ? mediaOrigin + '/original/' + item.hash + key.slice(key.lastIndexOf('.')).toLowerCase()
+    : prefix + key + (item ? '?v=' + item.hash : '');
+  const thumb = (file) => (mediaOrigin || prefix) + '/thumbs/' + file;
   const variants = item?.variants || [];
   const srcset = (format) =>
     variants.map((v) => thumb(v[format]) + ' ' + v.size + 'w').join(', ') ||
@@ -22,6 +26,7 @@ export function media(src, base = '/') {
   }
   return {
     original,
+    playback: item?.playback ? thumb(item.playback) : original,
     width: item?.width,
     height: item?.height,
     poster: item?.poster ? thumb(item.poster) : undefined,
