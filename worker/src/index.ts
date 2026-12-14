@@ -9,7 +9,12 @@ interface KV {
   delete(key: string): Promise<void>;
   list(options: { prefix: string }): Promise<{ keys: { name: string }[] }>;
 }
+interface R2 {
+  put(key: string, value: ArrayBuffer, options: { httpMetadata: { contentType: string; cacheControl: string } }): Promise<unknown>;
+  get(key: string): Promise<{ body: ReadableStream; httpMetadata?: { contentType?: string } } | null>;
+}
 interface Env {
+  MEDIA: R2;
   AI: { run(model: string, input: { text: string; source_lang: string; target_lang: string }): Promise<{ translated_text?: string }> };
   STORAGE: KV;
   GITHUB_CLIENT_ID: string;
@@ -336,6 +341,18 @@ async function routes(request: Request, env: Env): Promise<Response> {
   }
   const u = new URL(request.url);
   const route = u.pathname;
+  const mediaMatch = route.match(/^\/media\/uploads\/([a-zA-Z0-9._-]+)$/);
+  if (mediaMatch && request.method === 'GET') {
+    const object=await env.MEDIA.get(mediaMatch[1]);
+    if (object) return new Response(object.body,{headers:{'Content-Type':object.httpMetadata?.contentType||'application/octet-stream','Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'}});
+    // Preserve media already published to GitHub Pages before R2 was enabled.
+    const legacyPath = mediaMatch[1].includes('-small.') || /-[a-f0-9]{8}\.webp$/i.test(mediaMatch[1])
+      ? `thumbs/${mediaMatch[1]}`
+      : `uploads/${mediaMatch[1]}`;
+    const legacy = await fetch(`${env.SITE_URL.replace(/\/$/, '')}/${legacyPath}`);
+    if (legacy.ok) return legacy;
+    throw new HttpError(404, 'Media not found');
+  }
   if (route === '/translate' && request.method === 'POST') {
     if (!request.headers.get('Origin')) throw new HttpError(403, 'Origin required');
     const input = z.object({ texts: z.array(z.string().min(1).max(3000)).min(1).max(12) }).parse(await bodyJson(request));
@@ -790,6 +807,10 @@ async function routes(request: Request, env: Env): Promise<Response> {
     )
       throw new HttpError(400, 'Photo count does not match selected layout.');
     const files: { path: string; content?: string; sha?: string | null }[] = [];
+    const writeMedia=async(path:string,data:string,mime:string)=>{
+      const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+      await env.MEDIA.put(path.replace(/^\/uploads\//,''),bytes.buffer,{httpMetadata:{contentType:mime,cacheControl:'public, max-age=31536000, immutable'}});
+    };
     const seen = new Set<number>();
     for (const upload of uploads) {
       if (
@@ -807,14 +828,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
         'image/gif': 'gif',
       }[upload.mime];
       const path = `/uploads/${crypto.randomUUID()}.${ext}`;
-      const blob = await github(
-        env,
-        session.token,
-        `${repoPath(env)}/git/blobs`,
-        'POST',
-        { content: upload.data, encoding: 'base64' },
-      );
-      files.push({ path: `public${path}`, sha: blob.sha });
+      await writeMedia(path,upload.data,upload.mime);
       record.images[upload.index] = path;
     }
     if (record.images.some((i) => i === null))
@@ -822,22 +836,14 @@ async function routes(request: Request, env: Env): Promise<Response> {
     if (input.videoUpload) {
       validateVideo(input.videoUpload);
       const videoPath = `/uploads/${crypto.randomUUID()}.${input.videoUpload.mime === 'video/mp4' ? 'mp4' : 'webm'}`;
-      const blob = await github(
-        env,
-        session.token,
-        `${repoPath(env)}/git/blobs`,
-        'POST',
-        { content: input.videoUpload.data, encoding: 'base64' },
-      );
-      files.push({ path: `public${videoPath}`, sha: blob.sha });
+      await writeMedia(videoPath,input.videoUpload.data,input.videoUpload.mime);
       record.video = videoPath;
     }
     if (input.coverUpload) {
       validateImage({ ...input.coverUpload, index: 0 });
       const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[input.coverUpload.mime];
       const coverPath = `/uploads/${crypto.randomUUID()}.${ext}`;
-      const blob = await github(env, session.token, `${repoPath(env)}/git/blobs`, 'POST', { content: input.coverUpload.data, encoding: 'base64' });
-      files.push({ path: `public${coverPath}`, sha: blob.sha });
+      await writeMedia(coverPath, input.coverUpload.data, input.coverUpload.mime);
       record.cover = coverPath;
     }
     const meta =

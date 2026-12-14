@@ -1,0 +1,52 @@
+---
+import { moments, posts, url, date } from '../lib/blog';
+interface Props {
+  topic: string;
+}
+const { topic } = Astro.props;
+const threads: Record<string, string[]> = {
+  research: ['493ee854', 'bca87d14'],
+  life: ['78c0a61a', '25d30469'],
+  e64ae17d: ['a1199f2a'],
+  d870c436: ['25d30469', 'fca730a7'],
+  d6dad471: ['78c0a61a'],
+  '0451db2b': ['493ee854', 'bca87d14'],
+};
+const notes = (await moments()).filter((n) =>
+  threads[topic]?.some((key) => n.id.includes(key)),
+);
+const related = (await posts()).filter(
+  (p) =>
+    topic === 'travel' &&
+    (p.data.category === 'travel' || p.id.includes('d6dad471')) &&
+    (p.body?.trim() || p.data.images.length),
+);
+---
+
+{(notes.length > 0 || related.length > 0) && (
+  <section class="related">
+    <small class="kicker">
+      {topic === 'travel' ? 'TRAVEL STORIES' : 'FROM MY NOTES'}
+    </small>
+    {notes.map((n) => (
+      <a class="line-entry" href={url('moments/#' + n.id)}>
+        <time>{date(n.data.date)}</time>
+        <span>{n.body}</span>↗
+      </a>
+    ))}
+    {related.map((p) => (
+      <a class="line-entry" href={url('posts/' + p.id + '/')}>
+        <time>{date(p.data.date)}</time>
+        <span>
+          {p.data.title}　·　
+          {p.id.includes('d6dad471')
+            ? '香港与深圳'
+            : p.data.title === '亚庇'
+              ? '一桌人，八个故事'
+              : p.body?.slice(0, 38)}
+        </span>
+        ↗
+      </a>
+    ))}
+  </section>
+)}

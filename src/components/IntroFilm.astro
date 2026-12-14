@@ -1,0 +1,79 @@
+---
+import { url } from '../lib/blog';
+---
+<section class="intro-film" aria-label="Ethanverse 开场影片">
+  <div class="intro-film-stage" data-mobile={url('intro/galaxy-mobile.mp4')} data-desktop={url('intro/galaxy-desktop.mp4')}>
+    <img src={url('intro/poster.jpg')} width="1280" height="720" alt="银河初光影片封面" decoding="async" fetchpriority="high" />
+    <video muted playsinline loop preload="none" aria-hidden="true"></video>
+    <div class="intro-film-overlay">
+      <small>ETHANVERSE / A LIFE IN MOTION</small>
+      <span>在路上，向光走。</span>
+    </div>
+    <button class="intro-film-play" type="button" aria-label="播放开场影片">播放开场影片 ▶</button>
+  </div>
+</section>
+<script>
+  const stage = document.querySelector<HTMLElement>('.intro-film-stage');
+  const video = stage?.querySelector('video');
+  const button = stage?.querySelector<HTMLButtonElement>('.intro-film-play');
+  if (stage && video && button) {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const mobile = matchMedia('(max-width: 760px)');
+    let wanted = false;
+    const source = () => mobile.matches ? stage.dataset.mobile! : stage.dataset.desktop!;
+    const start = async () => {
+      if (!wanted) return;
+      const next = source();
+      if (!video.src || new URL(video.src).pathname !== new URL(next, location.href).pathname) {
+        video.src = next;
+        video.load();
+      }
+      try {
+        await video.play();
+        stage.classList.add('is-playing');
+        button.hidden = true;
+      } catch {
+        stage.classList.remove('is-playing');
+        button.hidden = false;
+      }
+    };
+    const stop = () => {
+      video.pause();
+      stage.classList.remove('is-playing');
+    };
+    button.addEventListener('click', () => {
+      wanted = true;
+      void start();
+    });
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !reduced.matches && !document.hidden) {
+        wanted = true;
+        void start();
+      } else stop();
+    }, { threshold: 0.3 });
+    observer.observe(stage);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stop();
+      else if (wanted && stage.getBoundingClientRect().top < innerHeight) void start();
+    });
+    mobile.addEventListener('change', () => {
+      if (wanted) void start();
+    });
+    video.addEventListener('error', () => {
+      stage.classList.remove('is-playing');
+      button.hidden = false;
+    });
+  }
+</script>
+<style>
+  .intro-film { margin: 0 0 32px }
+  .intro-film-stage { position: relative; aspect-ratio: 16 / 9; max-height: min(68vh, 680px); overflow: hidden; background: #071326; border-radius: 18px; isolation: isolate }
+  .intro-film-stage img, .intro-film-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+  .intro-film-stage video { opacity: 0; transition: opacity .3s }
+  .intro-film-stage.is-playing video { opacity: 1 }
+  .intro-film-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: clamp(20px, 4vw, 56px); color: white; background: linear-gradient(transparent 50%, #061226a0); pointer-events: none }
+  .intro-film-overlay small { font: 12px monospace; letter-spacing: .18em }
+  .intro-film-overlay span { font: clamp(26px, 4vw, 62px) Georgia, 'Songti SC', serif; margin-top: 12px }
+  .intro-film-play { position: absolute; right: 24px; bottom: 24px; z-index: 1; border: 1px solid #fff8; background: #07132699; color: white; border-radius: 28px; padding: 9px 14px; cursor: pointer }
+  @media (max-width: 760px) { .intro-film-stage { border-radius: 12px } .intro-film-overlay span { font-size: 25px } .intro-film-play { right: 12px; bottom: 12px; font-size: 12px } }
+</style>

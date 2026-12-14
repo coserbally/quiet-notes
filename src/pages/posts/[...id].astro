@@ -1,9 +1,11 @@
 ---
+import { edition, isJob } from '../../lib/editions';
+import Connections from '../../components/Connections.astro';
 import { render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import Video from '../../components/Video.astro';
 import Gallery from '../../components/Gallery.astro';
-import { posts, date, url } from '../../lib/blog';
+import { posts, date, url, mediaUrl } from '../../lib/blog';
 export async function getStaticPaths() {
   return (await posts()).map((post) => ({
     params: { id: post.id },
@@ -11,67 +13,146 @@ export async function getStaticPaths() {
   }));
 }
 const { post } = Astro.props;
+const edit = edition(post);
 const { Content } = await render(post);
 ---
 
-<Layout title={post.data.title} description={post.data.description}>
+<Layout
+  title={edit?.title ?? post.data.title}
+  description={edit?.summary ?? post.data.description}
+>
   <div
-    class:list={{ 'travel-reading-page': post.data.category === 'travel' && !!post.data.cover }}
-    style={post.data.category === 'travel' && post.data.cover
-      ? `--reading-cover: url('${url(post.data.cover.replace(/^\//, ''))}'); --reading-cover-opacity: ${post.data.coverOpacity / 100}`
-      : undefined}
+    class:list={{
+      'travel-reading-page':
+        post.data.category === 'travel' && !!post.data.cover,
+    }}
+    style={
+      post.data.category === 'travel' && post.data.cover
+        ? `--reading-cover: url('${mediaUrl(post.data.cover)}'); --reading-cover-opacity: ${post.data.coverOpacity / 100}`
+        : undefined
+    }
   >
-  <article class="reading">
-    <h1>{post.data.title}</h1>
-    <div class="article-meta">
-      <time>{date(post.data.date)}</time>
-      {post.data.place && (
-        <a href={url(`places/${encodeURIComponent(post.data.place)}/`)}>
-          {post.data.place}
+    <article class="reading">
+      <a
+        class="kicker"
+        href={url(
+          post.data.category === 'travel'
+            ? 'travel/'
+            : 'category/' + post.data.category + '/',
+        )}
+      >
+        ← <span data-i18n={post.data.category}>{post.data.category}</span>
+      </a>
+      <h1>{edit?.title ?? post.data.title}</h1>
+      {isJob(post) && (
+        <a class="series-link" href={url('category/life/#jobs')}>
+          体验一百种兼职　/　港深研学老师 ↗
         </a>
       )}
-      {post.data.travelDate && <span>{post.data.travelDate}</span>}
-    </div>
-    <div class="prose">
-      <Content />
-    </div>
-    <Gallery
-      images={post.data.images.filter((src) => !post.body?.includes(src))}
-      layout={post.data.layout}
-    />
-    <Video src={post.data.video} />
-    <div class="article-owner-actions owner-only" hidden aria-label="文章管理">
-      <button
-        type="button"
-        class="text-button"
-        data-edit={post.id}
-        data-kind="posts"
-        data-i18n="edit"
+      {post.data.category === 'travel' &&
+        !post.body?.trim() &&
+        !post.data.images.length && (
+          <a class="line-entry" href={url('travel/#atlas')}>
+            <span class="zh">已记录足迹，游记待写。查看足迹地球</span>
+            <span class="en">Travel pin only. Open the atlas</span> ↗
+          </a>
+        )}
+      <div class="article-meta">
+        <time>{date(post.data.date)}</time>
+        {post.data.place && (
+          <a href={url(`places/${encodeURIComponent(post.data.place)}/`)}>
+            {post.data.place}
+          </a>
+        )}
+        {post.data.travelDate && <span>{post.data.travelDate}</span>}
+      </div>
+      {edit ? (
+        <div class="edition-body">
+          {edit.sections.map(([label, ...paras], i) => (
+            <section>
+              {label && <h2>{label}</h2>}
+              {paras.map((t) => (
+                <p>{t}</p>
+              ))}
+              {post.data.images[i] && (
+                <Gallery images={[post.data.images[i]]} layout="auto" />
+              )}
+            </section>
+          ))}
+          <details>
+            <summary>读原稿 · {post.data.title}</summary>
+            <div class="prose">
+              <Content />
+            </div>
+          </details>
+        </div>
+      ) : (
+        <>
+          <div class="prose">
+            {post.id.includes('0451db2b') &&
+            post.body?.trim().split('\n').length === 1 &&
+            post.body?.includes('10.1002/aelm.202500559') ? (
+              <div class="citation">
+                <small class="kicker">
+                  READING LIST　 /　 ADVANCED ELECTRONIC MATERIALS
+                </small>
+                <p>
+                  Recent Progress in Quantum Dot Light‐Emitting Diodes:
+                  Degradation Mechanisms and Strategies for Improving Device
+                  Stability and Reliability
+                </p>
+                <a href="https://doi.org/10.1002/aelm.202500559">
+                  DOI　10.1002/aelm.202500559 ↗
+                </a>
+              </div>
+            ) : (
+              <Content />
+            )}
+          </div>
+          <Gallery
+            images={post.data.images.filter((src) => !post.body?.includes(src))}
+            layout={post.data.layout}
+          />
+        </>
+      )}
+      <Video src={post.data.video} />
+      <div
+        class="article-owner-actions owner-only"
+        hidden
+        aria-label="文章管理"
       >
-        编辑
-      </button>
-      <button
-        type="button"
-        class="text-button"
-        data-permission={post.id}
-        data-kind="posts"
-        data-i18n="permissions"
-      >
-        权限
-      </button>
-      <button
-        type="button"
-        class="text-button danger"
-        data-trash={post.id}
-        data-kind="posts"
-        data-i18n="deleteArticle"
-      >
-        删除
-      </button>
-    </div>
-    <div class="article-end" aria-hidden="true">
-      ✳
-    </div>
-  </article>
+        <button
+          type="button"
+          class="text-button"
+          data-edit={post.id}
+          data-kind="posts"
+          data-i18n="edit"
+        >
+          编辑
+        </button>
+        <button
+          type="button"
+          class="text-button"
+          data-permission={post.id}
+          data-kind="posts"
+          data-i18n="permissions"
+        >
+          权限
+        </button>
+        <button
+          type="button"
+          class="text-button danger"
+          data-trash={post.id}
+          data-kind="posts"
+          data-i18n="deleteArticle"
+        >
+          删除
+        </button>
+      </div>
+      <Connections topic={post.id.split('-')[3]} />
+      <div class="article-end" aria-hidden="true">
+        ✳
+      </div>
+    </article>
   </div>
 </Layout>

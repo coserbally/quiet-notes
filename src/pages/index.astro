@@ -1,35 +1,97 @@
 ---
+import { url, posts } from '../lib/blog';
+import { isJob } from '../lib/editions';
 import Layout from '../layouts/Layout.astro';
-import site from '../data/site.json';
-import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
+import EthanOrbit from '../components/EthanOrbit.astro';
+import IntroFilm from '../components/IntroFilm.astro';
+const articles = await posts();
+const find = (part: string) => articles.find((p) => p.id.includes(part));
+const intro = find('d870c436'),
+  job = find('d6dad471'),
+  sabah = find('e64ae17d');
+const tracks = [
+  job && [
+    String(articles.filter(isJob).length).padStart(2, '0') + ' / 100',
+    '体验一百种兼职',
+    '100 part-time jobs',
+    '第一份兼职，给孩子们带团',
+    'First up, a study tour in Hong Kong and Shenzhen',
+    '面试时，老师问我孩子闹脾气怎么办。港深七天，送他们到机场时，哭鼻子的却是我。',
+    'Seven days with a group of teenagers. At the airport, I was the first to cry.',
+    url('category/life/#jobs'),
+  ],
+  sabah && [
+    'BKI / MY',
+    '在路上',
+    'On the road',
+    '亚庇，一桌人的故事',
+    'Around a table in Kota Kinabalu',
+    '合照里右二是我。有人在过间隔年，有人在环游世界，还有人请我喝了一杯。',
+    'A world traveler, a tea seller and a German student on her gap year.',
+    url('posts/' + sabah.id + '/'),
+  ],
+  [
+    'READING / 01',
+    '科研笔记',
+    'Research',
+    '量子点 LED 为什么会退化？',
+    'Why do quantum dot LEDs degrade?',
+    '科研书架的第一篇收藏，关于发光器件的寿命，以及怎样让它们亮得更久。',
+    'My first saved review explores how to keep these devices working longer.',
+    url('category/research/'),
+  ],
+].filter(Boolean) as string[][];
 ---
 
 <Layout home>
-  <section class="home-hero">
-    <h1 class="home-logo-heading"><button class="home-logo-button" type="button" aria-label="播放 Ethanverse 标志动画"><span class="home-logo" set:html={logoSvg} /></button></h1>
-    {site.intro && <p class="intro-text">{site.intro}</p>}
+  <section class="front">
+    <div>
+      <small>JIANGSU　 /　 ISFP　 /　 05.02</small>
+      <h1>
+        Ethan<i>verse</i>
+      </h1>
+      <h2 class="zh">你好啊，我是 Ethan。</h2>
+      <h2 class="en">Hey, I’m Ethan.</h2>
+      <p class="zh">
+        来自江苏，喜欢打羽毛球，最爱胡思乱想。
+        <br />
+        我想体验一百种兼职。第一份，港深研学老师。
+      </p>
+      <p class="en">
+        From Jiangsu. I play badminton and daydream.
+        <br />
+        One idea stuck. What if I tried a hundred different jobs?
+      </p>
+      <div class="actions">
+        {intro && (
+          <a href={url('posts/' + intro.id + '/')}>
+            <span class="zh">十九岁写给未来的信</span>
+            <span class="en">A letter at nineteen</span> ↗
+          </a>
+        )}
+        <a href={url('travel/#atlas')}>
+          <span class="zh">看我的足迹</span>
+          <span class="en">Travel atlas</span> ◎
+        </a>
+      </div>
+    </div>
+    <EthanOrbit />
+  </section>
+  <IntroFilm />
+  <section class="tracks">
+    {tracks.map(([num, tag, label, title, en, desc, copy, href]) => (
+      <a href={href}>
+        <small>
+          {num}　·　<span class="zh">{tag}</span>
+          <span class="en">{label}</span>
+        </small>
+        <h2>
+          <span class="zh">{title}</span>
+          <span class="en">{en}</span> ↗
+        </h2>
+        <p class="zh">{desc}</p>
+        <p class="en">{copy}</p>
+      </a>
+    ))}
   </section>
 </Layout>
-
-<script>
-  const logoButton = document.querySelector<HTMLButtonElement>('.home-logo-button');
-  let replayTimer: number;
-  let lastTouch = 0;
-  const replay = () => {
-    if (!logoButton) return;
-    window.clearTimeout(replayTimer);
-    logoButton.classList.remove('is-animating');
-    void logoButton.offsetWidth;
-    logoButton.classList.add('is-animating');
-    replayTimer = window.setTimeout(() => logoButton.classList.remove('is-animating'), 2100);
-  };
-  logoButton?.addEventListener('pointerup', (event) => {
-    if (event.pointerType !== 'touch') return;
-    lastTouch = performance.now();
-    replay();
-  });
-  logoButton?.addEventListener('click', () => {
-    if (performance.now() - lastTouch < 500) return;
-    replay();
-  });
-</script>

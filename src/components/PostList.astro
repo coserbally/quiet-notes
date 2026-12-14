@@ -1,4 +1,5 @@
 ---
+import { edition } from '../lib/editions';
 import type { CollectionEntry } from 'astro:content';
 import { date, url } from '../lib/blog';
 import TravelMarker from './TravelMarker.astro';
@@ -19,9 +20,11 @@ const { posts } = Astro.props;
       </div>
       <div>
         <h2>
-          <a href={url(`posts/${p.id}/`)}>{p.data.title}</a>
+          <a href={url(`posts/${p.id}/`)}>
+            {edition(p)?.title ?? p.data.title}
+          </a>
         </h2>
-        {p.data.description && <p>{p.data.description}</p>}
+        <p class="summary">{edition(p)?.summary ?? p.data.description}</p>
         {p.data.place && (
           <a
             class="place-label"

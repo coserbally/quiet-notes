@@ -12,5 +12,6 @@
     "API_URL": "https://blog-api.1705021.xyz",
     "GITHUB_CLIENT_ID": ""
   },
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "ethanverse-media" }],
   "kv_namespaces": [{ "binding": "STORAGE", "id": "b60a691148e54d738790f3f7baaf42f8" }]
 }

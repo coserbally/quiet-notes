@@ -8,7 +8,7 @@ const base =
   (name && name !== `${owner}.github.io` ? `/${name}` : '/');
 export default defineConfig({
   markdown: {
-    processor: unified({ remarkPlugins: [[remarkUploadPaths, { base }]] }),
+    processor: unified({ remarkPlugins: [[remarkUploadPaths, { base, mediaBase: process.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz' }]] }),
   },
   site:
     process.env.SITE_URL ||
