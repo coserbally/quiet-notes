@@ -4,37 +4,30 @@ import mobile from '../assets/galaxy-sm.mp4?url';
 import poster from '../assets/galaxy-poster.jpg';
 ---
 
-<button
-  id="welcome"
-  class="welcome"
-  type="button"
-  aria-label="跳过开场 / Skip introduction"
-  hidden
->
-  <video muted autoplay playsinline preload="none" aria-hidden="true"></video>
-</button>
+<div id="welcome" class="welcome" hidden>
+  <video muted playsinline preload="none" aria-hidden="true"></video>
+  <button type="button" class="play" hidden>▶ 播放开场 / Play intro</button>
+  <button type="button" class="skip">跳过 / Skip</button>
+</div>
+<style>
+  .welcome button {position:absolute; color:white; background:#111a; border:1px solid #fff6; border-radius:24px; padding:12px 18px; cursor:pointer}
+  .skip {right:16px; top:calc(16px + env(safe-area-inset-top))}
+  .play {left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap}
+  .welcome [hidden] {display:none}
+</style>
 <script define:vars={{ desktop, mobile, poster: poster.src }}>
   (() => {
-    const key = 'quiet-notes-welcome-played-this-tab-v3';
-    const connection = navigator.connection;
-    if (
-      document.hidden ||
-      location.hash ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      connection?.saveData
-    )
-      return;
-    try {
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, '1');
-    } catch {
-      return;
-    }
+    if (location.hash || performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;
+    if (document.referrer && new URL(document.referrer).origin === location.origin &&
+        new URL(document.referrer).pathname !== location.pathname &&
+        performance.getEntriesByType('navigation')[0]?.type !== 'reload') return;
     const overlay = document.getElementById('welcome');
     const video = overlay.querySelector('video');
+    const play = overlay.querySelector('.play');
     const controller = new AbortController();
-    const options = { signal: controller.signal, passive: true };
+    const options = { signal: controller.signal };
     let timer;
+    let started = false;
     function finish() {
       if (controller.signal.aborted) return;
       controller.abort();
@@ -47,48 +40,44 @@ import poster from '../assets/galaxy-poster.jpg';
         video.load();
       }, 390);
     }
-    for (const event of [
-      'click',
-      'keydown',
-      'wheel',
-      'touchmove',
-      'pagehide',
-      'focusin',
-      'pointerdown',
-    ])
+    function promptPlay() {
+      if (controller.signal.aborted || !video.paused) return;
+      clearTimeout(timer);
+      play.hidden = false;
+      timer = setTimeout(finish, 10000);
+    }
+    function attempt() {
+      play.hidden = true;
+      clearTimeout(timer);
+      timer = setTimeout(finish, 12000);
+      if (!video.src) video.src = matchMedia('(max-width: 760px)').matches ? mobile : desktop;
+      video.play().catch(promptPlay);
+    }
+    function start() {
+      if (document.hidden || started || controller.signal.aborted) return;
+      started = true;
+      video.muted = true;
+      video.poster = poster;
+      overlay.hidden = false;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData)
+        promptPlay();
+      else attempt();
+    }
+    overlay.addEventListener('click', e => e.target === play ? attempt() : finish(), options);
+    window.addEventListener('keydown', e => { if (e.key === 'Escape') finish(); }, options);
+    for (const event of ['wheel', 'touchmove', 'pagehide'])
       window.addEventListener(event, finish, options);
-    document.addEventListener('visibilitychange', finish, options);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && started) finish();
+      else start();
+    }, options);
     video.addEventListener('ended', finish, options);
     video.addEventListener('error', finish, options);
-    video.addEventListener(
-      'playing',
-      () => {
-        clearTimeout(timer);
-        timer = setTimeout(finish, 14500);
-        overlay.hidden = false;
-      },
-      { ...options, once: true },
-    );
-    window.addEventListener(
-      'load',
-      () =>
-        requestAnimationFrame(() => {
-          if (controller.signal.aborted) return;
-          timer = setTimeout(finish, 2600);
-          video.muted = true;
-          video.autoplay = true;
-          overlay.hidden = false;
-          video.poster = poster;
-          video.src = matchMedia('(max-width: 760px)').matches
-            ? mobile
-            : desktop;
-          video.play().catch(() => {
-            // Some mobile browsers require a short decode delay even for
-            // muted inline autoplay. Keep the poster visible and retry once.
-            setTimeout(() => video.play().catch(() => {}), 180);
-          });
-        }),
-      options,
-    );
+    video.addEventListener('playing', () => {
+      play.hidden = true;
+      clearTimeout(timer);
+      timer = setTimeout(finish, 18000);
+    }, options);
+    requestAnimationFrame(start);
   })();
 </script>
