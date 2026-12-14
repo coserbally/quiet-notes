@@ -2845,3 +2845,28 @@ html[data-theme='dark'] #theme .theme-moon {
     width: calc(100% - 32px);
   }
 }
+
+
+/* Instagram link beside the home footer brand. */
+.home-cover .footer-social-brand {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.home-cover .footer-instagram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: #ffffffc9;
+  transition: transform 180ms ease, color 220ms ease;
+}
+.home-cover .footer-instagram svg { width: 20px; height: 20px; }
+.home-cover .footer-instagram:hover {
+  transform: scale(1.12);
+  color: #e9a4ff;
+  filter: drop-shadow(0 0 4px #f0943338);
+}
+.home-cover .footer-instagram:hover svg { stroke: url(#instagram-gradient); }
