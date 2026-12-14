@@ -1,4 +1,5 @@
 ---
+import { mediaOrigin } from '../lib/media.mjs';
 import desktop from '../assets/galaxy.mp4?url';
 import mobile from '../assets/galaxy-sm.mp4?url';
 import poster from '../assets/galaxy-poster.jpg';
@@ -29,7 +30,7 @@ import poster from '../assets/galaxy-poster.jpg';
   .play {left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap}
   .welcome [hidden] {display:none}
 </style>
-<script define:vars={{ desktop, mobile, poster: poster.src }}>
+<script define:vars={{ desktop, mobile, mediaOrigin, poster: poster.src }}>
   (() => {
     if (location.hash || performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;
     if (document.referrer && new URL(document.referrer).origin === location.origin &&
@@ -42,11 +43,15 @@ import poster from '../assets/galaxy-poster.jpg';
     const options = { signal: controller.signal };
     let timer;
     let started = false;
-    let objectUrl;
+    const url = (path) => mediaOrigin ? mediaOrigin + '/intro/' + path.split('/').pop() : path;
+    const primary = url(matchMedia('(min-width: 1024px) and (pointer: fine)').matches ? desktop : mobile);
+    let fallback = false;
+    let startup;
     let buffering = false;
     function finish() {
       if (controller.signal.aborted) return;
       controller.abort();
+      clearTimeout(startup);
       clearTimeout(timer);
       overlay.classList.add('welcome-leaving');
       video.pause();
@@ -54,7 +59,7 @@ import poster from '../assets/galaxy-poster.jpg';
         overlay.hidden = true;
         video.removeAttribute('src');
         video.load();
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
+
       }, 390);
     }
     let generation = 0;
@@ -63,6 +68,9 @@ import poster from '../assets/galaxy-poster.jpg';
     function promptPlay() {
       if (controller.signal.aborted) return;
       clearTimeout(timer);
+      clearTimeout(startup);
+      buffering = false;
+      overlay.classList.remove('buffering');
       timer = undefined;
       generation++;
       play.hidden = false;
@@ -79,15 +87,19 @@ import poster from '../assets/galaxy-poster.jpg';
     }
     function attempt() {
       if (controller.signal.aborted || document.hidden) return;
+      clearTimeout(startup);
+      buffering = false;
+      overlay.classList.remove('buffering');
       const id = ++generation;
       play.hidden = true;
       watch();
+      video.autoplay = true;
       video.muted = true;
       video.defaultMuted = true;
       video.playsInline = true;
       if (!video.src || video.error) {
         position = 0;
-        video.src = mobile;
+        video.src = fallback ? mobile : primary;
       }
       try {
         video.play()?.catch(() => {
@@ -95,41 +107,33 @@ import poster from '../assets/galaxy-poster.jpg';
         });
       } catch { promptPlay(); }
     }
-    async function prepare() {
-      // Prefer the small rendition unless both the connection and this origin are fast.
-      const nav = performance.getEntriesByType('navigation')[0];
-      const mbps = nav?.transferSize * .008 / Math.max(1, nav?.responseEnd - nav?.responseStart);
-      const fast = matchMedia('(min-width: 1024px)').matches &&
-        navigator.connection?.downlink >= 5 && mbps >= 5 && nav.responseStart < 600;
+    function ready() {
+      if (!buffering || !video.buffered.length || !video.duration) return;
+      const ahead = video.buffered.end(0);
+      if (ahead >= Math.min(2.5, video.duration - 0.05)) attempt();
+    }
+    function retry() {
+      if (controller.signal.aborted) return;
+      if (fallback || primary === mobile || position > 0) return promptPlay();
+      fallback = true;
+      prepare();
+    }
+    function prepare() {
+      clearTimeout(timer);
+      clearTimeout(startup);
+      generation++;
       buffering = true;
       overlay.classList.add('buffering');
-      const request = new AbortController();
-      const cancel = () => request.abort();
-      controller.signal.addEventListener('abort', cancel);
-      const timeout = setTimeout(cancel, 15000);
-      try {
-        // A local Blob avoids repeated network stalls during the 12-second shot.
-        const response = await fetch(fast ? desktop : mobile, {
-          signal: request.signal, cache: 'force-cache',
-        });
-        if (!response.ok) throw Error('Intro unavailable');
-        const blob = await response.blob();
-        if (controller.signal.aborted) return;
-        objectUrl = URL.createObjectURL(blob);
-        video.src = objectUrl;
-      } catch {
-        // Native media loading remains available if fetch or Blob URLs fail.
-        if (request.signal.aborted) return promptPlay();
-      } finally {
-        clearTimeout(timeout);
-        controller.signal.removeEventListener('abort', cancel);
-        buffering = false;
-        overlay.classList.remove('buffering');
-      }
-      if (controller.signal.aborted) return;
-      video.autoplay = true;
-      attempt();
+      video.preload = 'auto';
+      video.src = fallback ? mobile : primary;
+      // Some WebViews ignore preload until play() is called.
+      startup = setTimeout(() => {
+        if (!video.readyState && !fallback && primary !== mobile) retry();
+        else attempt();
+      }, 4000);
     }
+    for (const event of ['progress','loadeddata','canplaythrough'])
+      video.addEventListener(event, ready, options);
     function start() {
       if (document.hidden || started || controller.signal.aborted) return;
       started = true;
@@ -141,7 +145,7 @@ import poster from '../assets/galaxy-poster.jpg';
       prepare();
     }
     document.addEventListener('WeixinJSBridgeReady', () => {
-      if (started && !buffering && !manual && !position) attempt();
+      if (started && !manual && !position) attempt();
     }, options);
     overlay.addEventListener('click', e => {
       if (e.target !== play) return finish();
@@ -156,10 +160,7 @@ import poster from '../assets/galaxy-poster.jpg';
       else start();
     }, options);
     video.addEventListener('ended', finish, options);
-    video.addEventListener('error', () => {
-      if (objectUrl && video.src === objectUrl) attempt();
-      else promptPlay();
-    }, options);
+    video.addEventListener('error', retry, options);
     for (const event of ['playing', 'timeupdate'])
       video.addEventListener(event, progress, options);
     for (const event of ['waiting', 'stalled', 'pause'])

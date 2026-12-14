@@ -30,7 +30,24 @@ jobs:
       - run: npm run worker:check
       - run: npm run check
       - uses: actions/configure-pages@v5
+      - uses: actions/cache@v4
+        with:
+          path: public/thumbs
+          key: media-${{ runner.os }}-${{ hashFiles('scripts/build-thumbnails.mjs', 'package-lock.json') }}-${{ hashFiles('public/uploads/**', 'public/favicon.png') }}
+          restore-keys: |
+            media-${{ runner.os }}-${{ hashFiles('scripts/build-thumbnails.mjs', 'package-lock.json') }}-
       - run: npm run build
+        env:
+          ETHANVERSE_R2: ${{ vars.ETHANVERSE_R2 }}
+      - name: Sync public media and validate CDN before Pages
+        if: vars.ETHANVERSE_R2 == '1'
+        env:
+          ETHANVERSE_R2: '1'
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+        run: node scripts/publish-media.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

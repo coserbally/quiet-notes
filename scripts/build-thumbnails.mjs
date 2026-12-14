@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +38,7 @@ for (const name of await readdir(join(root, 'uploads'))) {
   const cached = previous[key];
   if (previous.recipe === manifest.recipe && cached?.hash === hash) {
     const outputs = cached.poster
-      ? [cached.poster]
+      ? [cached.poster, cached.playback || 'missing']
       : (cached.variants || []).flatMap((v) => [v.avif, v.webp]);
     if (outputs.every((file) => existsSync(join(target, file)))) {
       manifest[key] = cached;
@@ -67,6 +67,13 @@ for (const name of await readdir(join(root, 'uploads'))) {
       { maxBuffer: 16 * 1024 * 1024 },
     );
     item.poster = await variant(sharp(frame), 960, 'webp');
+    const output = join(target, 'processing.mp4');
+    execFileSync('ffmpeg', ['-y','-v','error','-i',input,'-map','0:v:0','-map','0:a:0?',
+      '-vf','scale=min(1280\\,iw):min(1280\\,ih):force_original_aspect_ratio=decrease:force_divisible_by=2',
+      '-c:v','libx264','-crf','24','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k',
+      '-movflags','+faststart',output]);
+    item.playback = digest(await readFile(output)) + '.mp4';
+    await rename(output, join(target, item.playback));
     continue;
   }
   const image = sharp(input).autoOrient();
@@ -83,6 +90,15 @@ for (const name of await readdir(join(root, 'uploads'))) {
   }
 }
 manifest.icon = await variant(sharp(join(root, 'favicon.png')), 64, 'webp');
+// Restored CI caches must not publish derivatives of removed uploads.
+const active = new Set([manifest.icon]);
+for (const item of Object.values(manifest)) {
+  for (const v of item.variants || []) active.add(v.webp).add(v.avif);
+  active.add(item.playback).add(item.poster);
+}
+for (const name of await readdir(target))
+  if (/^[a-f0-9]{16}\.(avif|webp|mp4)$/.test(name) && !active.has(name))
+    await unlink(join(target,name));
 await writeFile(index, JSON.stringify(manifest));
 console.log(
   'Prepared responsive media for',

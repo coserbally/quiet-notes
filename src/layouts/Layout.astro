@@ -9,7 +9,7 @@ import travelCover from '../assets/section-travel.jpg';
 import coverPlaceholders from '../data/cover-placeholders.json';
 import destinations from '../data/travel-destinations.json';
 import Icon from '../components/Icon.astro';
-import { icon } from '../lib/media.mjs';
+import { icon, mediaOrigin } from '../lib/media.mjs';
 import Welcome from '../components/Welcome.astro';
 import { url, posts, moments } from '../lib/blog';
 import site from '../data/site.json';
@@ -69,6 +69,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
+    {mediaOrigin && <link rel="preconnect" href={new URL(mediaOrigin).origin} />}
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
