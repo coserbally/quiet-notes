@@ -11,7 +11,7 @@ import poster from '../assets/galaxy-poster.jpg';
   aria-label="跳过开场 / Skip introduction"
   hidden
 >
-  <video muted playsinline preload="none" aria-hidden="true"></video>
+  <video muted autoplay playsinline preload="none" aria-hidden="true"></video>
 </button>
 <script define:vars={{ desktop, mobile, poster: poster.src }}>
   (() => {
@@ -21,8 +21,7 @@ import poster from '../assets/galaxy-poster.jpg';
       document.hidden ||
       location.hash ||
       matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      connection?.saveData ||
-      /2g|3g/.test(connection?.effectiveType)
+      connection?.saveData
     )
       return;
     try {
@@ -77,11 +76,17 @@ import poster from '../assets/galaxy-poster.jpg';
           if (controller.signal.aborted) return;
           timer = setTimeout(finish, 2600);
           video.muted = true;
+          video.autoplay = true;
+          overlay.hidden = false;
           video.poster = poster;
           video.src = matchMedia('(max-width: 760px)').matches
             ? mobile
             : desktop;
-          video.play().catch(finish);
+          video.play().catch(() => {
+            // Some mobile browsers require a short decode delay even for
+            // muted inline autoplay. Keep the poster visible and retry once.
+            setTimeout(() => video.play().catch(() => {}), 180);
+          });
         }),
       options,
     );
