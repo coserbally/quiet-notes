@@ -14,7 +14,8 @@
     "worker:build": "wrangler deploy --config worker/wrangler.jsonc --dry-run --outdir ../dist-worker",
     "worker:check": "tsc -p worker/tsconfig.json",
     "format": "prettier --write src worker/src astro.config.mjs .pages.yml",
-    "test": "node --experimental-strip-types --test worker/test/*.test.ts"
+    "test": "node --experimental-strip-types --test worker/test/*.test.ts",
+    "postbuild": "node scripts/split-feeds.mjs"
   },
   "keywords": [],
   "author": "",
@@ -38,6 +39,7 @@
     "@astrojs/check": "^0.9.12",
     "@cloudflare/workers-types": "^5.20261207.1",
     "@types/turndown": "^5.0.6",
+    "parse5": "^8.1.1",
     "prettier": "^3.10.2",
     "prettier-plugin-astro": "^1.1.2",
     "sharp": "^0.35.6",

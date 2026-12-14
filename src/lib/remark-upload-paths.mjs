@@ -1,7 +1,7 @@
+import { gallerySizes, media } from './media.mjs';
 // Convert only safe, repository-local image references. Raw HTML stays inert text.
 export function remarkUploadPaths({ base = '/' } = {}) {
   return (tree) => {
-    const prefix = base.replace(/\/$/, '');
     function visit(node) {
       if (node.type === 'html') node.type = 'text';
       if (node.type === 'code' && node.lang === 'gallery') {
@@ -42,7 +42,16 @@ export function remarkUploadPaths({ base = '/' } = {}) {
               ? group.size
               : null;
           node.type = 'html';
-          node.value = `<div class="gallery gallery-${layout} aspect-${aspect}${group.images.length === 1 ? ` gallery-single inline-photo-width-${width}` : ''}"${group.images.length === 1 && size ? ` style="--inline-photo-size:${size}px"` : ''}>${group.images.map((src, i) => `<a href="${prefix}${src}" data-photo aria-label="${i + 1}"><img src="${prefix}${src}" alt="${i + 1}" loading="lazy" decoding="async"></a>`).join('')}</div>`;
+          const pictures = group.images.map((src, i) => {
+            const image = media(src, base);
+            const sizes = gallerySizes(group.images.length, layout, i, size || 900);
+            const source = image.avif
+              ? `<source type="image/avif" srcset="${image.avif}" sizes="${sizes}">` : '';
+            const responsive = image.webp
+              ? `srcset="${image.webp}" sizes="${sizes}" width="${image.width}" height="${image.height}"` : '';
+            return `<a href="${image.original}" data-photo aria-label="${i+1}"><picture>${source}<img src="${image.at(720)}" ${responsive} alt="${i+1}" loading="lazy" decoding="async"></picture></a>`;
+          });
+          node.value = `<div class="gallery gallery-${layout} aspect-${aspect}${group.images.length === 1 ? ` gallery-single inline-photo-width-${width}` : ''}"${group.images.length === 1 && size ? ` style="--inline-photo-size:${size}px"` : ''}>${pictures.join('')}</div>`;
           return;
         } catch {
           /* An invalid gallery remains readable code, never executable HTML. */
@@ -53,7 +62,17 @@ export function remarkUploadPaths({ base = '/' } = {}) {
         typeof node.url === 'string' &&
         node.url.startsWith('/uploads/')
       )
-        node.url = `${prefix}${node.url}`;
+        {
+          const item = media(node.url, base);
+          node.url = node.type === 'image' ? item.at(1080) : item.original;
+          if (node.type === 'image') {
+            node.data ??= {};
+            node.data.hProperties = {
+              loading: 'lazy', decoding: 'async', width: item.width, height: item.height,
+              srcSet: item.webp, sizes: item.webp && '(max-width: 900px) 94vw, 900px',
+            };
+          }
+        }
       if (node.children) node.children.forEach(visit);
     }
     visit(tree);

@@ -20,6 +20,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Prepare video poster support when needed
+        run: |
+          if find public/uploads -iregex '.*[.]\(mp4\|webm\)' -print -quit | grep -q . && ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
       - run: npm test
       - run: npm run worker:check
       - run: npm run check

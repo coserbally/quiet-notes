@@ -9,6 +9,7 @@ import travelCover from '../assets/section-travel.jpg';
 import coverPlaceholders from '../data/cover-placeholders.json';
 import destinations from '../data/travel-destinations.json';
 import Icon from '../components/Icon.astro';
+import { icon } from '../lib/media.mjs';
 import Welcome from '../components/Welcome.astro';
 import { url, posts, moments } from '../lib/blog';
 import site from '../data/site.json';
@@ -60,42 +61,7 @@ const backdropPlaceholder = home
 const path = Astro.url.pathname;
 const allPosts = await posts();
 const allMoments = await moments();
-const searchable = [
-  ...allPosts.map((p) => ({
-    id: p.id,
-    type: 'posts',
-    title: p.data.title,
-    text: [p.data.description, p.body, p.data.place, ...p.data.tags].join(' '),
-    href: url(`posts/${p.id}/`),
-  })),
-  ...allMoments.map((p) => ({
-    id: p.id,
-    type: 'moments',
-    title: p.body?.slice(0, 65) || p.data.place || '随手记',
-    text: [p.body, p.data.place].join(' '),
-    href: url(`moments/#${p.id}`),
-  })),
-];
-const payload = {
-  site,
-  entries: [
-    ...allPosts.map((p) => ({
-      id: p.id,
-      kind: 'posts',
-      ...p.data,
-      date: p.data.date.toISOString(),
-      body: p.body || '',
-    })),
-    ...allMoments.map((p) => ({
-      id: p.id,
-      kind: 'moments',
-      ...p.data,
-      date: p.data.date.toISOString(),
-      body: p.body || '',
-    })),
-  ],
-  searchable,
-};
+const payload = { site, search: url('search.json?v=' + (process.env.GITHUB_SHA || 'local')) };
 const json = JSON.stringify(payload).replace(/</g, '\u003c');
 ---
 
@@ -107,33 +73,8 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
     <title>{site.name}</title>
-    <link rel="icon" href={url('favicon.png?v=ethanverse-orbit-20261211-2')} type="image/png" sizes="512x512" />
+    <link rel="icon" href={url('thumbs/' + icon)} type="image/webp" sizes="64x64" />
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png?v=ethanverse-orbit-20261211')} />
-    {home && (
-      <>
-        <script is:inline>
-          try {
-            if (
-              sessionStorage.getItem(
-                'quiet-notes-welcome-played-this-tab-v2',
-              ) !== '1'
-            ) {
-              document.documentElement.classList.add('welcome-pending');
-            }
-          } catch {
-            document.documentElement.classList.add('welcome-pending');
-          }
-        </script>
-        <style is:inline>
-          html.welcome-pending { background: #f7f7f4; }
-          html.welcome-pending[data-theme='dark'] { background: #171d20; }
-          html.welcome-pending:not(.welcome-ready) body { visibility: hidden; }
-          html.welcome-pending .home-cover > .shell {
-            visibility: hidden;
-          }
-        </style>
-      </>
-    )}
     {cover && mobileCover && (
       <>
         <link
@@ -1001,45 +942,25 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         const links = [
           ...document.querySelectorAll('.site-header nav a'),
         ].filter((link) => !link.hasAttribute('aria-current'));
-        const queued = new Map();
-        const images = [];
-        const slowConnection =
-          navigator.connection?.saveData ||
-          /(^|-)2g$/.test(navigator.connection?.effectiveType || '');
-
+        const queued = new Set();
         const warm = (link) => {
-          if (slowConnection || queued.has(link.href))
-            return queued.get(link.href);
-          const task = fetch(link.href)
-            .then(async (response) => {
-              if (!response.ok) return;
-              const page = new DOMParser().parseFromString(
-                await response.text(),
-                'text/html',
-              );
-              const cover = [
-                ...page.querySelectorAll('link[rel="preload"][as="image"]'),
-              ].find((item) => !item.media || matchMedia(item.media).matches);
-              if (!cover) return;
-              const image = new Image();
-              image.fetchPriority = 'low';
-              image.decoding = 'async';
-              image.src = new URL(cover.getAttribute('href'), link.href).href;
-              images.push(image);
-            })
-            .catch(() => {});
-          queued.set(link.href, task);
-          return task;
+          const network = navigator.connection;
+          if (network?.saveData || /2g|3g/.test(network?.effectiveType) ||
+              queued.has(link.href) || queued.size >= 2 || document.readyState !== 'complete') return;
+          const hint = document.createElement('link');
+          hint.rel = 'prefetch';
+          hint.href = link.href;
+          hint.fetchPriority = 'low';
+          document.head.append(hint);
+          queued.add(link.href);
         };
-
         for (const link of links) {
-          link.addEventListener('pointerenter', () => warm(link), {
-            once: true,
+          let timer;
+          link.addEventListener('pointerenter', () => {
+            timer = setTimeout(() => warm(link), 120);
           });
-          link.addEventListener('touchstart', () => warm(link), {
-            once: true,
-            passive: true,
-          });
+          link.addEventListener('pointerleave', () => clearTimeout(timer));
+          link.addEventListener('focus', () => warm(link));
           link.addEventListener('click', (event) => {
             if (
               event.defaultPrevented ||

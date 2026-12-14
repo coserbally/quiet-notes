@@ -1,17 +1,17 @@
 ---
-import { url } from '../lib/blog';
+import { gallerySizes, media } from '../lib/media.mjs';
 interface Props {
   images: string[];
   layout?: string;
   aspect?: string;
   priority?: boolean;
 }
-const { images, layout = 'auto', aspect = 'square', priority = false } = Astro.props;
-const full = (src: string) => url(src.replace(/^\//, ''));
-const thumbnail = (src: string) => {
-  const name = src.match(/^\/uploads\/([a-zA-Z0-9._-]+)\.(?:png|jpe?g|webp)$/i)?.[1];
-  return name;
-};
+const {
+  images,
+  layout = 'auto',
+  aspect = 'square',
+  priority = false,
+} = Astro.props;
 ---
 
 {images.length > 0 && (
@@ -23,25 +23,30 @@ const thumbnail = (src: string) => {
       { 'gallery-single': images.length === 1 },
     ]}
   >
-    {images.map((src, i) => (
-      <a
-        href={full(src)}
-        data-photo
-        aria-label={`查看图片 ${i + 1}`}
-      >
-        <picture>
-          {thumbnail(src) && (
-            <source media="(max-width: 640px)" srcset={url(`thumbs/${thumbnail(src)}-small.webp`)} type="image/webp" />
-          )}
-          <img
-            src={thumbnail(src) ? url(`thumbs/${thumbnail(src)}.webp`) : full(src)}
-            alt={`配图 ${i + 1}`}
-            loading={priority && i === 0 ? 'eager' : 'lazy'}
-            fetchpriority={priority && i === 0 ? 'high' : undefined}
-            decoding="async"
-          />
-        </picture>
-      </a>
-    ))}
+    {images.map((src, i) => {
+      const photo = media(src, import.meta.env.BASE_URL);
+      const sizes = gallerySizes(images.length, layout, i);
+      const first = priority && i === 0;
+      return (
+        <a href={photo.original} data-photo aria-label={`查看图片 ${i + 1}`}>
+          <picture>
+            {photo.avif && (
+              <source type="image/avif" srcset={photo.avif} sizes={sizes} />
+            )}
+            <img
+              src={photo.at(720)}
+              srcset={photo.webp}
+              sizes={photo.webp && sizes}
+              width={photo.width}
+              height={photo.height}
+              alt={`配图 ${i + 1}`}
+              loading={first ? 'eager' : 'lazy'}
+              fetchpriority={first ? 'high' : undefined}
+              decoding="async"
+            />
+          </picture>
+        </a>
+      );
+    })}
   </div>
 )}

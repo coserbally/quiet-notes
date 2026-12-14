@@ -325,7 +325,10 @@ async function checkExpected(file: any, expected: string) {
     );
 }
 async function routes(request: Request, env: Env): Promise<Response> {
-  const privateConfig = await env.STORAGE.get('config:github');
+  const u = new URL(request.url);
+  const route = u.pathname;
+  const needsConfig = ['/setup', '/setup/callback', '/health', '/auth/start', '/auth/callback'].includes(route);
+  const privateConfig = needsConfig ? await env.STORAGE.get('config:github') : null;
   if (privateConfig) {
     const config = JSON.parse(privateConfig);
     env = {
@@ -334,15 +337,14 @@ async function routes(request: Request, env: Env): Promise<Response> {
       GITHUB_CLIENT_SECRET: config.clientSecret,
     };
   }
-  const u = new URL(request.url);
-  const route = u.pathname;
   if (route === '/translate' && request.method === 'POST') {
     if (!request.headers.get('Origin')) throw new HttpError(403, 'Origin required');
     const input = z.object({ texts: z.array(z.string().min(1).max(3000)).min(1).max(12) }).parse(await bodyJson(request));
     if (input.texts.join('').length > 12000) throw new HttpError(413, 'Translation request too large');
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     const day = new Date().toISOString().slice(0, 10);
-    const keys = await Promise.all(input.texts.map(async text => {
+    const unique = [...new Set(input.texts)];
+    const keys = await Promise.all(unique.map(async text => {
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
       return `translation:en:v1:${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`;
     }));
@@ -354,14 +356,14 @@ async function routes(request: Request, env: Env): Promise<Response> {
       if (count + misses > 120) throw new HttpError(429, 'Translation limit reached');
       await env.STORAGE.put(quotaKey, String(count + misses), { expirationTtl: 86400 });
     }
-    const translated = await Promise.all(input.texts.map(async (text, i) => {
+    const translated = await Promise.all(unique.map(async (text, i) => {
       if (values[i] !== null) return values[i]!;
       const answer = await env.AI.run('@cf/meta/m2m100-1.2b', { text, source_lang: 'zh', target_lang: 'en' });
       if (!answer.translated_text) throw new HttpError(502, 'Translation failed');
       await env.STORAGE.put(keys[i], answer.translated_text, { expirationTtl: 2592000 });
       return answer.translated_text;
     }));
-    return json({ texts: translated });
+    return json({ texts: input.texts.map(text => translated[unique.indexOf(text)]) });
   }
   if (route === '/setup') {
     if (privateConfig)
@@ -1105,6 +1107,9 @@ export default {
     const headers = new Headers(response.headers);
     headers.set('Access-Control-Allow-Origin', allowed);
     headers.set('Vary', 'Origin');
+    if (request.method === 'OPTIONS' && response.ok)
+      headers.set('Access-Control-Max-Age', '600');
+    headers.set('Cache-Control', 'no-store');
     headers.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     headers.set('X-Content-Type-Options', 'nosniff');

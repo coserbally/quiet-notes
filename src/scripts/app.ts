@@ -1,6 +1,5 @@
-import { marked } from 'marked';
+import { setupFeed } from './feed';
 import { activeRecord, timelinePositions } from '../lib/timeline';
-import DOMPurify from 'dompurify';
 import destinations from '../data/travel-destinations.json';
 import type { createJournalEditor } from './journal-editor';
 type Entry = {
@@ -34,9 +33,10 @@ type Site = { name: string; intro: string; about: string; todos: Todo[] };
 type Photo = { url: string; path?: string; data?: string; mime?: string };
 const data = JSON.parse(document.querySelector('#blog-data')!.textContent!) as {
   site: Site;
-  entries: Entry[];
-  searchable: { title: string; text: string; type: string; href: string }[];
+  search: string;
 };
+type Hit = { title: string; text: string; type: string; href: string };
+let searchIndex: Promise<Hit[]> | undefined;
 const destinationCodesByName = new Map<string, string>([
   ...Object.entries(destinations.countries)
     .filter(([code]) => code !== 'CN')
@@ -399,7 +399,10 @@ async function translateContent() {
           node.textContent = translatedContent.get(node as Text)!;
           continue;
         }
-        if (originalContent.has(node as Text)) continue;
+        if (originalContent.has(node as Text)) {
+          nodes.push(node as Text);
+          continue;
+        }
         originalContent.set(node as Text, value);
         nodes.push(node as Text);
       }
@@ -407,6 +410,7 @@ async function translateContent() {
   const apiUrl = document.body.dataset.api;
   if (!apiUrl) return;
   for (let i = 0; i < nodes.length; i += 12) {
+    if (run !== translationRun) return;
     const batch = nodes.slice(i, i + 12);
     try {
       const response = await fetch(`${apiUrl}/translate`, {
@@ -752,13 +756,33 @@ $('#logout').onclick = async () => {
   dialog('manage').close();
   feedback(t('signedOut'), '');
 };
-function renderSearch() {
+let searchRun = 0;
+async function renderSearch() {
+  const run = ++searchRun;
   const query = $<HTMLInputElement>('#search-query')
     .value.trim()
     .toLocaleLowerCase();
   const terms = query.split(/\s+/).filter(Boolean);
+  let index: Hit[] = [];
+  if (terms.length) {
+    try {
+      searchIndex ??= fetch(data.search).then(response => {
+        if (!response.ok) throw new Error('Search unavailable');
+        return response.json();
+      });
+      index = await searchIndex!;
+    } catch {
+      searchIndex = undefined;
+      if (run === searchRun) {
+        $('#search-results').replaceChildren();
+        $('#search-status').textContent = t('failed');
+      }
+      return;
+    }
+    if (run !== searchRun) return;
+  }
   const hits = terms.length
-    ? data.searchable.filter((p) =>
+    ? index.filter((p) =>
         terms.every((term) =>
           `${p.title} ${p.text}`.toLocaleLowerCase().includes(term),
         ),
@@ -784,6 +808,10 @@ function renderSearch() {
   }
 }
 $('#search-query').addEventListener('input', renderSearch);
+const jumpToRecord = setupFeed(() => {
+  document.querySelectorAll<HTMLElement>('.owner-only').forEach(e => e.hidden = !authorized);
+  translate();
+});
 const slider = document.querySelector<HTMLInputElement>('#timeline-slider');
 const points = JSON.parse(slider?.dataset.targets || '[]') as {
   id: string;
@@ -853,6 +881,7 @@ function selectPoint(index: number, scroll = false) {
   }
   const out = document.querySelector('#timeline-output');
   if (out) out.textContent = point.month;
+  if (scroll) jumpToRecord?.(point.id);
   if (scroll)
     document
       .getElementById(point.id)
@@ -875,22 +904,20 @@ monthLinks.forEach((l) =>
 );
 if (points.length) {
   selectPoint(0);
-  const records = [
-    ...document.querySelectorAll<HTMLElement>('.moments-feed .moment'),
-  ];
+  const records = document.getElementsByClassName('moment');
   let scrollFrame = 0;
   const syncTimeline = () => {
     scrollFrame = 0;
     if (dragging) return;
     const line = Math.min(100, innerHeight * 0.16);
-    const tops = records.map(
+    const tops = Array.from(records,
       (record) =>
         (record.querySelector('time') || record).getBoundingClientRect().top,
     );
     const current = records[activeRecord(tops, line)];
     if (current) {
       const index = points.findIndex((point) => point.id === current.id);
-      if (index >= 0) selectPoint(index);
+      if (index >= 0 && index !== selectedRecord) return selectPoint(index);
     }
     alignTimeline();
   };
@@ -937,17 +964,15 @@ function showPhoto() {
   $<HTMLButtonElement>('#photo-prev').disabled = photoGroup.length < 2;
   $<HTMLButtonElement>('#photo-next').disabled = photoGroup.length < 2;
 }
-document.querySelectorAll<HTMLAnchorElement>('[data-photo]').forEach((a) =>
-  a.addEventListener('click', (e) => {
-    e.preventDefault();
-    photoGroup = [
-      ...a.parentElement!.querySelectorAll<HTMLAnchorElement>('[data-photo]'),
-    ];
-    photoIndex = photoGroup.indexOf(a);
-    showPhoto();
-    open('photo-viewer');
-  }),
-);
+document.addEventListener('click', (e) => {
+  const a = (e.target as Element).closest<HTMLAnchorElement>('[data-photo]');
+  if (!a) return;
+  e.preventDefault();
+  photoGroup = [...a.parentElement!.querySelectorAll<HTMLAnchorElement>('[data-photo]')];
+  photoIndex = photoGroup.indexOf(a);
+  showPhoto();
+  open('photo-viewer');
+});
 $('#photo-prev').onclick = () => {
   photoIndex = (photoIndex - 1 + photoGroup.length) % photoGroup.length;
   showPhoto();
@@ -1097,6 +1122,7 @@ function renderTravelCountries() {
     button.innerHTML = `<span aria-hidden="true"></span><span></span>`;
     if (/^[A-Z]{2}$/.test(choice.code)) {
       const img = document.createElement('img');
+      img.loading = 'lazy';
       img.src = ['JP', 'SG', 'MY'].includes(choice.code)
         ? `${import.meta.env.BASE_URL.replace(/\/$/, '')}/flags/${choice.code.toLowerCase()}.svg`
         : `https://flagcdn.com/${choice.code.toLowerCase()}.svg`;
@@ -1545,7 +1571,7 @@ function renderVideo() {
   player.src = video.url;
   player.controls = true;
   player.playsInline = true;
-  player.preload = 'metadata';
+  player.preload = 'none';
   player.className = 'entry-video';
   const remove = document.createElement('button');
   remove.type = 'button';
@@ -1778,7 +1804,13 @@ function renderInlineGalleries(
   });
   return inline;
 }
-$('#preview-button').onclick = () => {
+async function renderMarkdown(source: string) {
+  const [{ marked }, { default: purifier }] = await Promise.all([
+    import('marked'), import('dompurify'),
+  ]);
+  return purifier.sanitize(marked.parse(source, { async: false }));
+}
+$('#preview-button').onclick = async () => {
   try {
     validate();
     const area = $('#preview-body');
@@ -1790,9 +1822,7 @@ $('#preview-button').onclick = () => {
     }
     const text = document.createElement('div');
     text.className = 'preview-text';
-    text.innerHTML = DOMPurify.sanitize(
-      marked.parse(field('body').value, { async: false }),
-    );
+    text.innerHTML = await renderMarkdown(field('body').value);
     const inline = renderInlineGalleries(
       text,
       photos.map((p) => p.url),
@@ -1817,7 +1847,7 @@ $('#preview-button').onclick = () => {
       player.src = video.url;
       player.controls = true;
       player.playsInline = true;
-      player.preload = 'metadata';
+      player.preload = 'none';
       player.className = 'entry-video';
       area.append(player);
     }
@@ -2286,9 +2316,7 @@ async function viewPrivate(item: PrivateItem) {
     );
     const prose = document.createElement('div');
     prose.className = 'prose';
-    prose.innerHTML = DOMPurify.sanitize(
-      marked.parse(value.record.body, { async: false }),
-    );
+    prose.innerHTML = await renderMarkdown(value.record.body);
     const inline = renderInlineGalleries(prose, photoUrls, value.record.images);
     area.append(prose);
     const gallery = document.createElement('div');
