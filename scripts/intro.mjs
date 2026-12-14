@@ -33,7 +33,7 @@ if (master || !existsSync(stamp) || readFileSync(stamp,'utf8').trim() !== finger
       execFileSync('ffmpeg',['-v','error','-i',source,'-map','0:v:0','-an',
         '-vf',`fps=30,scale=${width}:${i ? 432 : 720}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1`,
         '-c:v','libx264','-profile:v','baseline','-level:v','3.1','-pix_fmt','yuv420p',
-        '-g','60','-crf',i?'29':'28','-maxrate',i?'800k':'1800k','-bufsize',i?'800k':'1800k',
+        '-g','60','-crf',i?'30':'29','-maxrate',i?'300k':'640k','-bufsize',i?'300k':'640k',
         '-preset','slow','-movflags','+faststart',out]);
       if (!compatible(out,width)) throw Error('Intro validation failed');
       return out;

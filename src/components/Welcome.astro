@@ -10,6 +10,20 @@ import poster from '../assets/galaxy-poster.jpg';
   <button type="button" class="intro-skip">跳过 / Skip</button>
 </div>
 <style>
+  .welcome {overflow: hidden}
+  .welcome.buffering video {
+    animation: approach 10s ease-out forwards;
+  }
+  @keyframes approach {from {transform: scale(1.09)} to {transform: scale(1)}}
+  .welcome.buffering::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, #99baff33, transparent 58%);
+    animation: starlight 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes starlight { from {opacity: .1} to {opacity: 1} }
   .welcome button {position:absolute; color:white; background:#111a; border:1px solid #fff6; border-radius:24px; padding:12px 18px; cursor:pointer}
   .intro-skip {right:16px; top:calc(16px + env(safe-area-inset-top))}
   .play {left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap}
@@ -28,6 +42,8 @@ import poster from '../assets/galaxy-poster.jpg';
     const options = { signal: controller.signal };
     let timer;
     let started = false;
+    let objectUrl;
+    let buffering = false;
     function finish() {
       if (controller.signal.aborted) return;
       controller.abort();
@@ -38,6 +54,7 @@ import poster from '../assets/galaxy-poster.jpg';
         overlay.hidden = true;
         video.removeAttribute('src');
         video.load();
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
       }, 390);
     }
     let generation = 0;
@@ -70,13 +87,48 @@ import poster from '../assets/galaxy-poster.jpg';
       video.playsInline = true;
       if (!video.src || video.error) {
         position = 0;
-        video.src = matchMedia('(max-width: 760px)').matches ? mobile : desktop;
+        video.src = mobile;
       }
       try {
         video.play()?.catch(() => {
           if (id === generation) promptPlay();
         });
       } catch { promptPlay(); }
+    }
+    async function prepare() {
+      // Prefer the small rendition unless both the connection and this origin are fast.
+      const nav = performance.getEntriesByType('navigation')[0];
+      const mbps = nav?.transferSize * .008 / Math.max(1, nav?.responseEnd - nav?.responseStart);
+      const fast = matchMedia('(min-width: 1024px)').matches &&
+        navigator.connection?.downlink >= 5 && mbps >= 5 && nav.responseStart < 600;
+      buffering = true;
+      overlay.classList.add('buffering');
+      const request = new AbortController();
+      const cancel = () => request.abort();
+      controller.signal.addEventListener('abort', cancel);
+      const timeout = setTimeout(cancel, 15000);
+      try {
+        // A local Blob avoids repeated network stalls during the 12-second shot.
+        const response = await fetch(fast ? desktop : mobile, {
+          signal: request.signal, cache: 'force-cache',
+        });
+        if (!response.ok) throw Error('Intro unavailable');
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        video.src = objectUrl;
+      } catch {
+        // Native media loading remains available if fetch or Blob URLs fail.
+        if (request.signal.aborted) return promptPlay();
+      } finally {
+        clearTimeout(timeout);
+        controller.signal.removeEventListener('abort', cancel);
+        buffering = false;
+        overlay.classList.remove('buffering');
+      }
+      if (controller.signal.aborted) return;
+      video.autoplay = true;
+      attempt();
     }
     function start() {
       if (document.hidden || started || controller.signal.aborted) return;
@@ -86,11 +138,10 @@ import poster from '../assets/galaxy-poster.jpg';
       overlay.hidden = false;
       manual = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
       if (manual) return promptPlay();
-      video.autoplay = true;
-      attempt();
+      prepare();
     }
     document.addEventListener('WeixinJSBridgeReady', () => {
-      if (started && !manual && !position) attempt();
+      if (started && !buffering && !manual && !position) attempt();
     }, options);
     overlay.addEventListener('click', e => {
       if (e.target !== play) return finish();
@@ -105,7 +156,10 @@ import poster from '../assets/galaxy-poster.jpg';
       else start();
     }, options);
     video.addEventListener('ended', finish, options);
-    video.addEventListener('error', promptPlay, options);
+    video.addEventListener('error', () => {
+      if (objectUrl && video.src === objectUrl) attempt();
+      else promptPlay();
+    }, options);
     for (const event of ['playing', 'timeupdate'])
       video.addEventListener(event, progress, options);
     for (const event of ['waiting', 'stalled', 'pause'])
