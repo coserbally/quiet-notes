@@ -14,12 +14,14 @@ function compatible(file, width) {
   const [v] = streams;
   const data = readFileSync(file);
   const moov = data.indexOf('moov');
+  const desktop = width === 1920;
   return streams.length === 1 && v.codec_name === 'h264' && v.pix_fmt === 'yuv420p' &&
-    /Baseline/.test(v.profile) && v.level <= 31 && v.width <= width && v.height <= 720 &&
-    v.avg_frame_rate === '30/1' && moov > 0 && moov < data.indexOf('mdat') &&
+    (desktop ? /High/.test(v.profile) && v.level <= 50 : /Baseline/.test(v.profile) && v.level <= 31) &&
+    v.width <= width && v.height <= (desktop ? 1080 : 720) &&
+    v.avg_frame_rate === (desktop ? '60/1' : '30/1') && moov > 0 && moov < data.indexOf('mdat') &&
     duration > 0 && Math.abs(Number(format.duration)-duration) < 0.1;
 }
-const widths = [1280,768];
+const widths = [1920,768];
 const stamp = 'src/assets/galaxy.sha256';
 import { createHash } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -30,10 +32,11 @@ if (master || !existsSync(stamp) || readFileSync(stamp,'utf8').trim() !== finger
   try {
     const outputs = widths.map((width,i) => {
       const out = resolve(dir,i+'.mp4');
+      const desktop = i === 0;
       execFileSync('ffmpeg',['-v','error','-i',source,'-map','0:v:0','-an',
-        '-vf',`fps=30,scale=${width}:${i ? 432 : 720}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1`,
-        '-c:v','libx264','-profile:v','baseline','-level:v','3.1','-pix_fmt','yuv420p',
-        '-g','60','-crf',i?'30':'29','-maxrate',i?'300k':'640k','-bufsize',i?'300k':'640k',
+        '-vf',`fps=${desktop ? 60 : 30},scale=${width}:${desktop ? 1080 : 432}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1`,
+        '-c:v','libx264','-profile:v',desktop?'high':'baseline','-level:v',desktop?'5.0':'3.1','-pix_fmt','yuv420p',
+        '-g',desktop?'120':'60','-crf',desktop?'20':'30','-maxrate',desktop?'12000k':'300k','-bufsize',desktop?'24000k':'300k',
         '-preset','slow','-movflags','+faststart',out]);
       if (!compatible(out,width)) throw Error('Intro validation failed');
       return out;

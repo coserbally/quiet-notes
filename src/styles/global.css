@@ -2115,6 +2115,12 @@ html[data-theme='dark'] #theme .theme-moon {
   visibility: hidden;
   pointer-events: none;
 }
+@media (max-width: 1023px) {
+  .welcome {
+    height: 100vh;
+    height: 100dvh;
+  }
+}
 .entry-video {
   display: block;
   width: 100%;

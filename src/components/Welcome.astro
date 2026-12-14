@@ -5,13 +5,23 @@ import mobile from '../assets/galaxy-sm.mp4?url';
 import poster from '../assets/galaxy-poster.jpg';
 ---
 
-<div id="welcome" class="welcome" hidden>
+<div id="welcome" class="welcome" hidden style={`--welcome-poster: url("${poster.src}")`}>
   <video muted playsinline webkit-playsinline preload="none" aria-hidden="true"></video>
   <button type="button" class="play" hidden>▶ 播放开场 / Play intro</button>
   <button type="button" class="intro-skip">跳过 / Skip</button>
 </div>
 <style>
-  .welcome {overflow: hidden}
+  .welcome {overflow: hidden; isolation: isolate}
+  .welcome::before {
+    content: '';
+    position: absolute;
+    inset: -24px;
+    z-index: 0;
+    background: linear-gradient(#01020744, #01020788), var(--welcome-poster) center / cover no-repeat;
+    filter: blur(20px);
+    transform: scale(1.04);
+  }
+  .welcome video {position: relative; z-index: 1}
   .welcome.buffering video {
     animation: approach 10s ease-out forwards;
   }
@@ -25,7 +35,7 @@ import poster from '../assets/galaxy-poster.jpg';
     animation: starlight 1.4s ease-in-out infinite alternate;
   }
   @keyframes starlight { from {opacity: .1} to {opacity: 1} }
-  .welcome button {position:absolute; color:white; background:#111a; border:1px solid #fff6; border-radius:24px; padding:12px 18px; cursor:pointer}
+  .welcome button {position:absolute; z-index:2; color:white; background:#111a; border:1px solid #fff6; border-radius:24px; padding:12px 18px; cursor:pointer}
   .intro-skip {right:16px; top:calc(16px + env(safe-area-inset-top))}
   .play {left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap}
   .welcome [hidden] {display:none}
