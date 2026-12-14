@@ -3,6 +3,7 @@ import { render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import Video from '../../components/Video.astro';
 import Gallery from '../../components/Gallery.astro';
+import { media } from '../../lib/media.mjs';
 import { posts, date, url } from '../../lib/blog';
 export async function getStaticPaths() {
   return (await posts()).map((post) => ({
@@ -11,14 +12,15 @@ export async function getStaticPaths() {
   }));
 }
 const { post } = Astro.props;
+const cover = post.data.cover && media(post.data.cover, import.meta.env.BASE_URL);
 const { Content } = await render(post);
 ---
 
 <Layout title={post.data.title} description={post.data.description}>
   <div
     class:list={{ 'travel-reading-page': post.data.category === 'travel' && !!post.data.cover }}
-    style={post.data.category === 'travel' && post.data.cover
-      ? `--reading-cover: url('${url(post.data.cover.replace(/^\//, ''))}'); --reading-cover-opacity: ${post.data.coverOpacity / 100}`
+    style={post.data.category === 'travel' && cover
+      ? `--reading-cover: url('${cover.at(1600)}'); --reading-cover-mobile: url('${cover.at(720)}'); --reading-cover-opacity: ${post.data.coverOpacity / 100}`
       : undefined}
   >
   <article class="reading">

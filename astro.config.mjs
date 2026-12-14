@@ -15,5 +15,6 @@ export default defineConfig({
     (owner ? `https://${owner}.github.io` : 'https://example.invalid'),
   base,
   output: 'static',
+  build: { inlineStylesheets: 'always' },
   trailingSlash: 'always',
 });

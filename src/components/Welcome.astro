@@ -1,135 +1,89 @@
+---
+import desktop from '../assets/galaxy.mp4?url';
+import mobile from '../assets/galaxy-sm.mp4?url';
+import poster from '../assets/galaxy-poster.jpg';
+---
+
 <button
   id="welcome"
   class="welcome"
   type="button"
-  aria-label="你好，点击跳过开场 / Hello, skip introduction"
+  aria-label="跳过开场 / Skip introduction"
   hidden
 >
-  <span class="welcome-art" aria-hidden="true">
-    <svg viewBox="20 15 300 175" fill="none">
-      <defs>
-        <linearGradient
-          id="welcome-ink"
-          gradientUnits="userSpaceOnUse"
-          x1="45"
-          y1="100"
-          x2="297"
-          y2="100"
-        >
-          <stop offset="0%" stop-color="#8ed78b" />
-          <stop offset="25%" stop-color="#f0d85b" />
-          <stop offset="47%" stop-color="#ff9769" />
-          <stop offset="64%" stop-color="#e77f9c" />
-          <stop offset="79%" stop-color="#ad8de6" />
-          <stop offset="100%" stop-color="#78c9ef" />
-        </linearGradient>
-        <filter
-          id="welcome-glow"
-          x="-25%"
-          y="-25%"
-          width="150%"
-          height="150%"
-          color-interpolation-filters="sRGB"
-        >
-          <feGaussianBlur in="SourceGraphic" stdDeviation="2.2" result="glow" />
-          <feMerge>
-            <feMergeNode in="glow" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      <path d="M46 149 C60 120 89 72 88 49 C87 27 67 36 62 61 C55 91 53 126 47 150 C60 125 77 110 88 116 C101 123 82 147 94 151 C105 156 119 135 127 123 C140 105 157 114 149 128 C144 137 125 141 123 132 C118 148 133 158 150 148 C172 135 203 72 200 47 C197 25 181 40 175 60 C167 87 160 129 168 145 C175 161 194 140 206 118 C220 94 239 54 231 41 C221 24 208 53 204 73 C199 100 193 139 205 149 C216 158 231 142 240 128 C255 104 280 110 277 130 C274 149 250 164 241 146 C231 126 252 107 269 114 C281 120 282 139 297 132" />
-    </svg>
-  </span>
+  <video muted playsinline preload="none" aria-hidden="true"></video>
 </button>
-
-<script is:inline>
+<script define:vars={{ desktop, mobile, poster: poster.src }}>
   (() => {
-    const welcome = document.getElementById('welcome');
-    if (!welcome) return;
-    const playedKey = 'quiet-notes-welcome-played-this-tab-v2';
+    const key = 'quiet-notes-welcome-played-this-tab-v3';
+    const connection = navigator.connection;
+    if (
+      document.hidden ||
+      location.hash ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      connection?.saveData ||
+      /2g|3g/.test(connection?.effectiveType)
+    )
+      return;
     try {
-      if (sessionStorage.getItem(playedKey) === '1') return;
-      sessionStorage.setItem(playedKey, '1');
-    } catch {}
-    const path = welcome.querySelector('path');
-    let frame = 0,
-      timer = 0,
-      hideTimer = 0,
-      failsafe = 0,
-      coverReady = false,
-      readyToLeave = false,
-      finished = true;
-    let shell;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      cancelAnimationFrame(frame);
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch {
+      return;
+    }
+    const overlay = document.getElementById('welcome');
+    const video = overlay.querySelector('video');
+    const controller = new AbortController();
+    const options = { signal: controller.signal, passive: true };
+    let timer;
+    function finish() {
+      if (controller.signal.aborted) return;
+      controller.abort();
       clearTimeout(timer);
-      clearTimeout(failsafe);
-      welcome.classList.add('welcome-leaving');
-      if (shell) shell.inert = false;
-      document.documentElement.classList.remove('welcome-pending');
-      document.documentElement.classList.remove('welcome-ready');
-      document.removeEventListener('keydown', onKey);
-      hideTimer = setTimeout(() => {
-        welcome.hidden = true;
-      }, 400);
-    };
-    const onKey = (event) => {
-      if (event.key === 'Escape') finish();
-    };
-    const endWhenReady = () => {
-      if (coverReady) finish();
-      else readyToLeave = true;
-    };
-    const start = () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      clearTimeout(failsafe);
-      clearTimeout(hideTimer);
-      finished = false;
-      // A failed animation must never leave the page blank indefinitely.
-      failsafe = setTimeout(finish, 10000);
-      coverReady = false;
-      readyToLeave = false;
-      welcome.classList.remove('welcome-leaving');
-      welcome.hidden = false;
-      shell = document.querySelector('.shell');
-      if (shell) shell.inert = true;
-      const cover = document.getElementById('home-cover-image');
-      const markReady = () => {
-        coverReady = true;
-        if (readyToLeave) finish();
-      };
-      if (!cover || (cover.complete && cover.naturalWidth > 0)) markReady();
-      else if (cover.decode) cover.decode().then(markReady, markReady);
-      else {
-        cover.addEventListener('load', markReady, { once: true });
-        cover.addEventListener('error', markReady, { once: true });
-      }
-      document.addEventListener('keydown', onKey);
-      const length = path.getTotalLength();
-      path.style.strokeDasharray = `${length} ${length}`;
-      path.style.strokeDashoffset = String(length);
-      document.documentElement.classList.add('welcome-ready');
-      let began;
-      const draw = (now) => {
-        if (finished) return;
-        if (began === undefined) began = now;
-        const elapsed = now - began;
-        const progress = Math.min(1, elapsed / 2100);
-        path.style.strokeDashoffset = String(length * (1 - progress));
-        if (progress < 1) frame = requestAnimationFrame(draw);
-        else timer = setTimeout(endWhenReady, 600);
-      };
-      frame = requestAnimationFrame(draw);
-      // Always release the page if a browser stops delivering animation frames.
-    };
-    welcome.addEventListener('click', finish);
-    start();
-    window.addEventListener('pageshow', (event) => {
-      if (event.persisted) finish();
-    });
+      overlay.classList.add('welcome-leaving');
+      video.pause();
+      setTimeout(() => {
+        overlay.hidden = true;
+        video.removeAttribute('src');
+        video.load();
+      }, 390);
+    }
+    for (const event of [
+      'click',
+      'keydown',
+      'wheel',
+      'touchmove',
+      'pagehide',
+      'focusin',
+      'pointerdown',
+    ])
+      window.addEventListener(event, finish, options);
+    document.addEventListener('visibilitychange', finish, options);
+    video.addEventListener('ended', finish, options);
+    video.addEventListener('error', finish, options);
+    video.addEventListener(
+      'playing',
+      () => {
+        clearTimeout(timer);
+        timer = setTimeout(finish, 14500);
+        overlay.hidden = false;
+      },
+      { ...options, once: true },
+    );
+    window.addEventListener(
+      'load',
+      () =>
+        requestAnimationFrame(() => {
+          if (controller.signal.aborted) return;
+          timer = setTimeout(finish, 2600);
+          video.muted = true;
+          video.poster = poster;
+          video.src = matchMedia('(max-width: 760px)').matches
+            ? mobile
+            : desktop;
+          video.play().catch(finish);
+        }),
+      options,
+    );
   })();
 </script>
