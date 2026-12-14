@@ -5,13 +5,13 @@ import poster from '../assets/galaxy-poster.jpg';
 ---
 
 <div id="welcome" class="welcome" hidden>
-  <video muted playsinline preload="none" aria-hidden="true"></video>
+  <video muted playsinline webkit-playsinline preload="none" aria-hidden="true"></video>
   <button type="button" class="play" hidden>▶ 播放开场 / Play intro</button>
-  <button type="button" class="skip">跳过 / Skip</button>
+  <button type="button" class="intro-skip">跳过 / Skip</button>
 </div>
 <style>
   .welcome button {position:absolute; color:white; background:#111a; border:1px solid #fff6; border-radius:24px; padding:12px 18px; cursor:pointer}
-  .skip {right:16px; top:calc(16px + env(safe-area-inset-top))}
+  .intro-skip {right:16px; top:calc(16px + env(safe-area-inset-top))}
   .play {left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap}
   .welcome [hidden] {display:none}
 </style>
@@ -40,18 +40,43 @@ import poster from '../assets/galaxy-poster.jpg';
         video.load();
       }, 390);
     }
+    let generation = 0;
+    let position = 0;
+    let manual = false;
     function promptPlay() {
-      if (controller.signal.aborted || !video.paused) return;
+      if (controller.signal.aborted) return;
       clearTimeout(timer);
+      timer = undefined;
+      generation++;
       play.hidden = false;
-      timer = setTimeout(finish, 10000);
+    }
+    function watch() {
+      clearTimeout(timer);
+      timer = setTimeout(promptPlay, 3200);
+    }
+    function progress() {
+      if (video.currentTime <= position || video.paused) return;
+      position = video.currentTime;
+      play.hidden = true;
+      watch();
     }
     function attempt() {
+      if (controller.signal.aborted || document.hidden) return;
+      const id = ++generation;
       play.hidden = true;
-      clearTimeout(timer);
-      timer = setTimeout(finish, 12000);
-      if (!video.src) video.src = matchMedia('(max-width: 760px)').matches ? mobile : desktop;
-      video.play().catch(promptPlay);
+      watch();
+      video.muted = true;
+      video.defaultMuted = true;
+      video.playsInline = true;
+      if (!video.src || video.error) {
+        position = 0;
+        video.src = matchMedia('(max-width: 760px)').matches ? mobile : desktop;
+      }
+      try {
+        video.play()?.catch(() => {
+          if (id === generation) promptPlay();
+        });
+      } catch { promptPlay(); }
     }
     function start() {
       if (document.hidden || started || controller.signal.aborted) return;
@@ -59,11 +84,19 @@ import poster from '../assets/galaxy-poster.jpg';
       video.muted = true;
       video.poster = poster;
       overlay.hidden = false;
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData)
-        promptPlay();
-      else attempt();
+      manual = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
+      if (manual) return promptPlay();
+      video.autoplay = true;
+      attempt();
     }
-    overlay.addEventListener('click', e => e.target === play ? attempt() : finish(), options);
+    document.addEventListener('WeixinJSBridgeReady', () => {
+      if (started && !manual && !position) attempt();
+    }, options);
+    overlay.addEventListener('click', e => {
+      if (e.target !== play) return finish();
+      if (video.src && !video.paused && !video.error) video.pause();
+      attempt();
+    }, options);
     window.addEventListener('keydown', e => { if (e.key === 'Escape') finish(); }, options);
     for (const event of ['wheel', 'touchmove', 'pagehide'])
       window.addEventListener(event, finish, options);
@@ -72,12 +105,14 @@ import poster from '../assets/galaxy-poster.jpg';
       else start();
     }, options);
     video.addEventListener('ended', finish, options);
-    video.addEventListener('error', finish, options);
-    video.addEventListener('playing', () => {
-      play.hidden = true;
-      clearTimeout(timer);
-      timer = setTimeout(finish, 18000);
-    }, options);
+    video.addEventListener('error', promptPlay, options);
+    for (const event of ['playing', 'timeupdate'])
+      video.addEventListener(event, progress, options);
+    for (const event of ['waiting', 'stalled', 'pause'])
+      video.addEventListener(event, () => {
+        if (!video.ended && !video.seeking && play.hidden && !timer) watch();
+        if (event === 'pause' && video.paused && !video.ended) promptPlay();
+      }, options);
     requestAnimationFrame(start);
   })();
 </script>
