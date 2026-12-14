@@ -15,12 +15,15 @@ Do not cache error responses. No changes to blog-api are required.
    The workflow uses AWS CLI v2 on ubuntu-latest. It uploads content-addressed files
    before deploying HTML and checks Range, size and MIME through the public host.
    A failed validation stops publication. Disable the variable and rebuild to roll back.
-3. Replace the intro with npm run intro -- "/absolute/path/to/master.mp4".
+3. Replace the landscape intro with npm run intro -- "/absolute/path/to/master.mp4".
+   The separate portrait phone asset is src/assets/galaxy-portrait.mp4 with
+   src/assets/galaxy-portrait.jpg. Keep both files when replacing the landscape master.
+   Verify the homepage center logo replays the right variant after skipping and after completion.
    Keep the master outside the repo. Commit both MP4s, poster and checksum.
    npm run build also validates H.264, pixel format, duration and Fast Start.
 4. Public uploads still enter GitHub via the existing editor. CI restores the derivative
    cache and generates AVIF/WebP, video posters and H.264 playback copies. Pages keeps
-   original editor URLs and a small emergency intro. Private KV content is excluded.
+   original editor URLs and both light landscape and portrait intros for fallback. Private KV content is excluded.
    No automatic deletion of older R2 keys. For takedowns remove every related object
    and purge its CDN URLs. Long-lived client caches may retain public downloads.
 

@@ -1,15 +1,16 @@
-// npm run intro -- "/path/to/master.mp4" generates both web copies.
+// npm run intro -- "/path/to/master.mp4" generates only landscape copies.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 const master = process.argv[2];
+const portrait = 'src/assets/galaxy-portrait.mp4';
 const files = ['src/assets/galaxy.mp4', 'src/assets/galaxy-sm.mp4'];
 const probe = file => JSON.parse(execFileSync('ffprobe', ['-v','error','-show_streams','-show_format','-of','json',file]));
 const source = master || files[0];
-if (master && files.some(f => resolve(f) === resolve(master))) throw Error('Keep the master outside the output paths');
+if (master && [...files, portrait].some(f => resolve(f) === resolve(master))) throw Error('Keep the master outside the output paths');
 const duration = Number(probe(source).format.duration);
-function compatible(file, width) {
+function compatible(file, width, vertical = false) {
   const {streams,format} = probe(file);
   const [v] = streams;
   const data = readFileSync(file);
@@ -17,10 +18,15 @@ function compatible(file, width) {
   const desktop = width === 1920;
   return streams.length === 1 && v.codec_name === 'h264' && v.pix_fmt === 'yuv420p' &&
     (desktop ? /High/.test(v.profile) && v.level <= 50 : /Baseline/.test(v.profile) && v.level <= 31) &&
-    v.width <= width && v.height <= (desktop ? 1080 : 720) &&
+    (vertical ? v.width === 540 && v.height === 960 :
+      v.width <= width && v.height <= (desktop ? 1080 : 720)) &&
     v.avg_frame_rate === (desktop ? '60/1' : '30/1') && moov > 0 && moov < data.indexOf('mdat') &&
-    duration > 0 && Math.abs(Number(format.duration)-duration) < 0.1;
+    Number(format.duration) > 0 && (vertical || Math.abs(Number(format.duration)-duration) < 0.1);
 }
+// The separately composed phone film must never be regenerated from the landscape master.
+if (!compatible(portrait, 540, true)) throw Error('Invalid 540x960 portrait intro');
+const [poster] = probe('src/assets/galaxy-portrait.jpg').streams;
+if (poster?.width !== 540 || poster.height !== 960) throw Error('Invalid portrait poster');
 const widths = [1920,768];
 const stamp = 'src/assets/galaxy.sha256';
 import { createHash } from 'node:crypto';
