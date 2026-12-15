@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 994 110" aria-hidden="true">
+  <defs>
+    <linearGradient id="ev-pearl">
+      <stop stop-color="#fff1df"/>
+      <stop offset=".48" stop-color="#fffaf1"/>
+      <stop offset=".76" stop-color="#f5f2ff"/>
+      <stop offset="1" stop-color="#e3f5ff"/>
+    </linearGradient>
+    <path id="ev-e" d="M1 0H66L68 19H66C63 6 59 3 45 3H21V47H42Q54 47 54 35H56V62H54Q54 50 42 50H21V89Q21 97 29 97H47C62 97 65 91 69 78H71L67 100H1V98Q11 98 11 89V11Q11 2 1 2Z"/>
+    <path id="ev-stem" d="M0 0H31V2Q21 2 21 11V89Q21 98 31 98V100H0V98Q11 98 11 89V11Q11 2 0 2Z"/>
+    <path id="ev-v" d="M0 0H34V2Q21 2 25 12L54 84L82 13Q86 2 72 2V0H99V2Q90 2 86 12L51 102H49L13 13Q9 2 0 2Z"/>
+  </defs>
+  <g fill="url(#ev-pearl)" transform="translate(0 4)">
+    <use href="#ev-e"/>
+    <path transform="translate(90)" d="M0 20L2 0H82L84 20H82C80 7 76 3 63 3H47V88Q47 98 60 98V100H24V98Q37 98 37 88V3H21C8 3 4 7 2 20Z"/>
+    <use href="#ev-stem" x="194"/>
+    <use href="#ev-stem" x="255"/>
+    <path d="M213 47H269V50H213Z"/>
+    <use href="#ev-v" transform="translate(396 100) rotate(180)"/>
+    <path d="M321 63H369V66H321Z"/>
+    <path transform="translate(412)" d="M0 0H20L79 81V13Q79 2 66 2V0H94V2Q82 2 82 13V102H80L15 13V87Q15 98 28 98V100H0V98Q12 98 12 87V14Q12 3 0 2Z"/>
+    <use href="#ev-v" x="520"/>
+    <use href="#ev-e" x="636"/>
+    <use href="#ev-stem" x="729"/>
+    <path transform="translate(729)" d="M20 0H39C62 0 75 9 75 25C75 41 62 49 48 51C63 55 64 67 76 85Q84 98 96 99V101C71 103 68 96 55 71C47 56 44 53 32 53H20V50H35C53 50 64 42 64 26C64 9 54 3 36 3H20Z"/>
+    <path transform="translate(837)" d="M57 23H55C52 8 43 1 30 1C18 1 10 8 10 19C10 43 63 43 63 74C63 92 49 102 30 102Q13 102 2 95L0 75H2C6 92 16 99 30 99C45 99 54 90 54 79C54 52 2 54 2 24C2 8 15 -2 31 -2Q46 -2 56 3Z"/>
+    <use href="#ev-e" x="922"/>
+  </g>
+</svg>
