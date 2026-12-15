@@ -1,4 +1,5 @@
 ---
+import { url } from '../lib/blog';
 import Layout from '../layouts/Layout.astro';
 import site from '../data/site.json';
 import wordmark from '../assets/ethanverse-wordmark.svg?raw';
@@ -14,71 +15,24 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
     {site.intro && <p class="intro-text">{site.intro}</p>}
     <div class="home-discovery">
       <p class="home-tagline" lang="en">A little universe of my own.</p>
-      <button class="home-explore" type="button" hidden aria-expanded="false" aria-controls="universe" aria-haspopup="dialog">
+      <a class="home-explore" href={url('universe/')}>
         Explore More
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-      </button>
+      </a>
     </div>
   </section>
-  <dialog id="universe" aria-label="Ethanverse">
-    <canvas aria-hidden="true"></canvas>
-    <button type="button" aria-label="返回首页" autofocus><span>← <span data-i18n="home">首页</span></span></button>
-  </dialog>
   <script is:inline>
-    (() => {
-      // The original header links remain available when scripts are disabled.
-      const menu = document.querySelector('.home-discovery');
-      const toggle = menu.querySelector('button');
-      const nav = document.getElementById('primary-nav');
-      nav.querySelector('[data-i18n="home"]')?.remove();
-      document.getElementById('universe').append(nav);
-      toggle.hidden = false;
-    })();
+    const redirectUniverse = () => {
+      if (location.hash === '#universe') location.replace(document.querySelector('.home-explore').href);
+    };
+    redirectUniverse();
+    window.addEventListener('hashchange', redirectUniverse);
   </script>
 </Layout>
 
 <script>
-  const toggle = document.querySelector<HTMLButtonElement>('.home-explore')!;
-  const dialog = document.querySelector<HTMLDialogElement>('#universe')!;
-  let session: AbortController | undefined;
-  function reset() {
-    session?.abort();
-    dialog.className = '';
-    dialog.style.removeProperty('--black');
-    dialog.querySelectorAll('.near').forEach(a => a.classList.remove('near'));
-    toggle.setAttribute('aria-expanded','false');
-  }
-  dialog.onclose = () => { if (!dialog.open) reset(); };
-  dialog.querySelector('button')!.onclick = () => dialog.close();
-  window.addEventListener('pagehide', () => {
-    if (dialog.open) { dialog.close(); reset(); }
-  });
-  async function openUniverse() {
-    reset();
-    const controller = new AbortController();
-    session = controller;
-    const fallback = () => {
-      if(controller.signal.aborted) return;
-      controller.abort();
-      dialog.className = 'still';
-    };
-    dialog.showModal();
-    toggle.setAttribute('aria-expanded','true');
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.hardwareConcurrency <= 2) return fallback();
-    const timer = setTimeout(fallback, 8000);
-    try {
-      const {start} = await import('../scripts/orbit');
-      if (!controller.signal.aborted) await start(dialog,controller.signal,fallback);
-    } catch { fallback(); }
-    finally {clearTimeout(timer);}
-  }
-  toggle.onclick = openUniverse;
-  if (location.hash === '#universe') {
-    history.replaceState(history.state, '', location.pathname + location.search);
-    void openUniverse();
-  }
   const logoButton = document.querySelector<HTMLButtonElement>('.home-logo-button');
   let replayTimer: number;
   let clickTimer: number;

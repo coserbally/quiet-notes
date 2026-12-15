@@ -109,7 +109,7 @@ function rings() {
 }
 
 export async function start(
-  root: HTMLDialogElement,
+  root: HTMLElement,
   signal: AbortSignal,
   fail: () => void,
 ) {
@@ -303,6 +303,7 @@ export async function start(
     );
   }
   root.style.backgroundImage = 'url("' + sky.src + '")';
+  root.classList.remove('still');
   root.classList.add('flying');
   let last = performance.now(),
     elapsed = 0,

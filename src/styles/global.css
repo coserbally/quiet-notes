@@ -2860,6 +2860,7 @@ html[data-theme='dark'] #theme .theme-moon {
   white-space: nowrap;
 }
 .home-explore {
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: 18px;
@@ -2877,8 +2878,7 @@ html[data-theme='dark'] #theme .theme-moon {
   transition: background-color 300ms, border-color 300ms, transform 340ms var(--ease-brand);
 }
 .home-explore svg { transition: transform 350ms var(--ease-brand); }
-.home-explore[aria-expanded=true] svg { transform: rotate(180deg); }
-.home-explore[aria-expanded=true], .home-explore:focus-visible {
+.home-explore:focus-visible {
   background-color: #0d203d66;
   border-color: #ffffffdc;
 }
@@ -2888,7 +2888,7 @@ html[data-theme='dark'] #theme .theme-moon {
     border-color: #ffffffd9;
     transform: translateY(-2px);
   }
-  .home-explore[aria-expanded=false]:hover svg { transform: translateY(2px); }
+  .home-explore:hover svg { transform: translateY(2px); }
 }
 .home-explore:active { transform: scale(.97); }
 @media (max-width: 760px) {
@@ -2933,162 +2933,6 @@ html[data-theme='dark'] #theme .theme-moon {
     from { opacity: .3; transform: translateY(8px) scale(.985); }
     to { opacity: 1; transform: none; }
   }
-}
-
-#universe {
-  position: fixed;
-  inset: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  overflow: hidden;
-  background: #03060e center / 106% auto no-repeat;
-  color: #edf4ff;
-  opacity: 0;
-  transition:
-    opacity 0.85s,
-    display 0.85s allow-discrete,
-    overlay 0.85s allow-discrete;
-}
-@media (max-aspect-ratio: 8/5) {
-  #universe {
-    background-size: auto 106%;
-  }
-}
-#universe::backdrop {
-  background: transparent;
-  backdrop-filter: none;
-}
-#universe[open] {
-  opacity: 1;
-}
-@starting-style {
-  #universe[open] {
-    opacity: 0;
-  }
-}
-#universe::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #010207;
-  opacity: var(--black, 0);
-  pointer-events: none;
-  z-index: 100002;
-}
-#universe button {
-  position: absolute;
-  top: max(14px, env(safe-area-inset-top));
-  left: max(clamp(12px, 2vw, 36px), env(safe-area-inset-left));
-  z-index: 100001;
-  width: clamp(62px, 6vw, 88px);
-  aspect-ratio: 1;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #eef4ff;
-  font: 14px Georgia, 'Songti SC', serif;
-  letter-spacing: .12em;
-  cursor: pointer;
-  white-space: nowrap;
-}
-#universe.flying button > span {
-  position: absolute;
-  left: 108%;
-  top: 50%;
-  transform: translate(-6px,-50%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity .3s, transform .3s;
-}
-#universe.flying button:is(:hover,:focus-visible) > span {
-  opacity: 1;
-  transform: translate(0,-50%);
-}
-#universe canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-#universe nav {
-  display: none;
-}
-#universe.still {
-  background: radial-gradient(ellipse at 65% 40%, #182742, #03060e 76%);
-}
-#universe.still nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 24px;
-  position: absolute;
-  inset: 25% 10%;
-  align-content: center;
-}
-#universe nav a {
-  color: #eff5ff;
-  font:
-    20px Georgia,
-    "Songti SC",
-    serif;
-  letter-spacing: 0.14em;
-  text-decoration: none;
-}
-#universe.flying nav {
-  display: contents;
-}
-#universe.flying a {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: block;
-  box-sizing: border-box;
-  border-radius: 50%;
-  white-space: nowrap;
-  padding: 0;
-  line-height: 1;
-  font-size: 0;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-#universe.flying a::after {
-  content: attr(aria-label);
-  letter-spacing: 0.14em;
-  position: absolute;
-  top: calc(100% + 15px);
-  left: 50%;
-  transform: translate(-50%, 6px);
-  color: #f3f6ff;
-  font-size: clamp(16px, 1.5vw, 26px);
-  opacity: 0;
-  transition:
-    opacity 0.35s,
-    transform 0.55s;
-  pointer-events: none;
-  text-shadow: 0 2px 10px #000;
-}
-#universe.flying a.near::after {
-  opacity: 1;
-  transform: translate(-50%, 0);
-  transition-delay: 0.25s;
-}
-@media (prefers-reduced-motion: reduce) {
-  #universe {
-    transition: none;
-  }
-}
-#universe.departing a.near::after,
-#universe.departing button {
-  opacity: 0;
-  transition: opacity 0.3s;
 }
 
 .journal-mode #compose-form > #essay-cover {
