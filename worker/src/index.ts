@@ -30,7 +30,7 @@ const recordSchema = z.object({
   title: str(160).default(''),
   description: str(300).default(''),
   date: z.string().datetime({ offset: true }),
-  category: z.enum(['life', 'research', 'travel']).default('life'),
+  category: z.enum(['life', 'travel']).default('life'),
   place: str(100).default(''),
   destination: str(20).default(''),
   cover: z.union([path, z.literal('')]).default(''),
@@ -168,6 +168,7 @@ async function commit(
   session: Session,
   files: { path: string; content?: string; sha?: string | null }[],
   message: string,
+  expectedRoomSha?: string,
 ) {
   const ref = await github(
     env,
@@ -176,6 +177,10 @@ async function commit(
   );
   if (!ref)
     throw new HttpError(409, 'The repository main branch does not exist.');
+  if (expectedRoomSha) {
+    const snapshot = await github(env, session.token, repoPath(env)+'/contents/src/data/room.json?ref='+ref.object.sha);
+    await checkExpected(snapshot, expectedRoomSha);
+  }
   const parent = await github(
     env,
     session.token,
@@ -721,6 +726,48 @@ async function routes(request: Request, env: Env): Promise<Response> {
       return response;
     }
     throw new HttpError(400, 'Invalid visibility');
+  }
+
+  if (route === '/room') {
+    const path = 'src/data/room.json';
+    const file = await getFile(env, session.token, path);
+    if (!file) throw new HttpError(404, 'Collection not found');
+    const previous: {id:string;image:string}[] = JSON.parse(decode(file.content));
+    if (request.method === 'GET') return json({items:previous, sha:file.sha});
+    if (request.method === 'POST') {
+      const input = z.object({
+        expectedSha:z.string(),
+        items:z.array(z.object({
+          id:z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
+          kind:z.enum(['books','music','film','desk','cabinet']),
+          name:z.string().trim().min(1).max(180),
+          image:z.string().regex(/^$|^\/uploads\/[\w-]+\.(?:jpg|png|webp|gif)$/),
+          link:z.string().trim().max(2048).refine(s=>!s || /^posts\/[\w-]+\/$/.test(s) || (/^https?:\/\//i.test(s)&&URL.canParse(s))),
+          note:z.string().max(6000)
+        })).max(2000),
+        upload:uploadSchema.omit({index:true}).extend({id:z.string()}).optional()
+      }).parse(await bodyJson(request));
+      await checkExpected(file,input.expectedSha);
+      const {items,upload}=input;
+      const existing=new Map(previous.map(i=>[i.id,i.image]));
+      if(new Set(items.map(i=>i.id)).size!==items.length || items.some(i=>i.image && existing.get(i.id)!==i.image))
+        throw new HttpError(400,'Invalid collection entry');
+      const files: {path:string;sha?:string;content?:string}[]=[];
+      if(upload){
+        const target=items.find(i=>i.id===upload.id);
+        if(!target)throw new HttpError(400,'Missing upload target');
+        validateImage({...upload,index:0});
+        const ext=upload.mime==='image/jpeg'?'jpg':upload.mime.split('/')[1];
+        target.image='/uploads/'+crypto.randomUUID()+'.'+ext;
+        const blob=await github(env,session.token,repoPath(env)+'/git/blobs','POST',{encoding:'base64',content:upload.data});
+        files.push({path:'public'+target.image,sha:blob.sha});
+      }
+      const content=JSON.stringify(items,null,2)+'\n';
+      if(new TextEncoder().encode(content).length>950000)throw new HttpError(413,'Collection exceeds GitHub Contents limit');
+      files.push({path,content});
+      const sha=await commit(env,session,files,'Update My Room',file.sha);
+      return json(await newJob(env,sha,env.SITE_URL+'/room/'));
+    }
   }
 
   if (route === '/site') {

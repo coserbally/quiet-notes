@@ -1,0 +1,388 @@
+export {};
+const main = document.querySelector('main')!,
+  pan = document.querySelector<HTMLElement>('#pan')!,
+  camera = pan.firstElementChild as HTMLElement;
+const scene = document.querySelector<SVGSVGElement>('#scene')!,
+  tip = document.querySelector('output')!,
+  reader = document.querySelector('dialog')!;
+const en = (localStorage.getItem('language') || navigator.language).startsWith(
+  'en',
+);
+const say = (cn: string, english: string) => (en ? english : cn);
+if (en) {
+  document.documentElement.lang = 'en';
+  document.title = 'My Room · Ethanverse';
+  document
+    .querySelector('meta[name=description]')!
+    .setAttribute(
+      'content',
+      'Explore my books, records, films, letters and keepsakes.',
+    );
+}
+const labels = {
+  books: say('书架', 'Bookshelf'),
+  music: say('唱片机', 'Turntable'),
+  film: say('复古电视', 'Television'),
+  desk: say('书桌', 'Writing desk'),
+  cabinet: say('陈列柜', 'Keepsakes'),
+  lamp: say('台灯', 'Desk lamp'),
+  home: say('返回首页', 'Return home'),
+};
+type Kind = keyof typeof labels;
+type Item = {
+  kind: Kind;
+  name: string;
+  image: string;
+  link: string;
+  note: string;
+};
+const items: Item[] = JSON.parse(main.dataset.items!);
+type Shape = [number, number, string];
+// Each silhouette is cut from the same perspective atlas. The first pair is the optical focus.
+const desktop: Record<Kind, Shape> = {
+  books: [549, 282, '438,104 493,93 673,162 668,492 633,509 454,440 442,322'],
+  music: [142, 463, '43,478 153,422 215,461 226,476 221,581 103,633 42,589'],
+  film: [740, 388, '676,333 724,317 823,348 823,437 749,472 677,441'],
+  desk: [
+    298,
+    386,
+    '161,397 331,323 412,351 402,466 367,477 316,524 226,538 226,470 161,445',
+  ],
+  cabinet: [784, 566, '703,479 820,436 866,451 864,654 747,717 704,700'],
+  lamp: [
+    218,
+    336,
+    '180,396 184,302 209,285 251,308 252,344 208,350 222,395 204,402',
+  ],
+  home: [91, 325, '54,288 125,257 125,366 54,398'],
+};
+const mobile: Record<Kind, Shape> = {
+  books: [135, 378, '30,171 239,171 233,744 27,763'],
+  music: [
+    436,
+    513,
+    '244,543 350,541 370,424 521,424 525,540 561,540 548,759 244,763',
+  ],
+  film: [1274, 525, '1146,426 1424,426 1424,639 1146,636'],
+  desk: [813, 547, '588,511 780,505 1089,511 1074,788 598,785'],
+  cabinet: [1556, 404, '1436,149 1667,149 1666,763 1444,760'],
+  lamp: [
+    989,
+    412,
+    '910,411 933,333 989,332 1047,370 1067,527 999,526 1026,414',
+  ],
+  home: [409, 281, '322,169 499,169 499,387 322,387'],
+};
+let narrow = false,
+  shapes = desktop,
+  width = 900,
+  height = 900,
+  lit = true;
+let active: Kind | null = null,
+  selection = 0,
+  group: Item[] = [];
+const mode = matchMedia(
+  '(max-width: 800px), (pointer: coarse) and (max-height: 600px)',
+);
+const kinds = Object.keys(labels) as Kind[];
+function light() {
+  const hour = new Date().getHours();
+  main.dataset.time =
+    hour < 6 || hour >= 20 ? 'night' : hour < 8 || hour >= 17 ? 'dusk' : 'day';
+  main.classList.toggle('lit', lit);
+  scene.querySelector('#lamp')?.setAttribute('aria-pressed', String(lit));
+}
+function props(kind: Kind) {
+  const count = Math.min(
+    items.filter((item) => item.kind === kind).length,
+    kind === 'cabinet' ? 3 : 6,
+  );
+  const colors = [
+    '#803b26',
+    '#294543',
+    '#a37034',
+    '#392f2d',
+    '#495439',
+    '#955440',
+  ];
+  return Array.from({ length: count }, (_, i) => {
+    const c = colors[i];
+    if (kind === 'books' || kind === 'music') {
+      const books = kind === 'books';
+      const [x, y, angle, s] = books
+        ? narrow
+          ? [43, 469, 0, 1.5]
+          : [454, 176, 17, 1]
+        : narrow
+          ? [377, 701, 0, 2.3]
+          : [143, 582, -23, 1];
+      return `<g class="spine" data-index="${i}" transform="translate(${x} ${y}) skewY(${angle}) scale(${s}) translate(${i * (books ? 11 : 5)} 0)"><g><rect y="-45" width="${books ? 11 : 5}" height="45" fill="${c}" stroke="#271b15"/><path d="M1 -40h${books ? 9 : 3} M1 -36h${books ? 9 : 3} M1 -6h${books ? 9 : 3}" stroke="#d3af71"/></g></g>`;
+    }
+    if (kind === 'cabinet') {
+      const [x, y] = narrow
+        ? [1497 + i * 46, 351]
+        : [753 + i * 16, 561 - i * 6];
+      const src = encodeURI(items.filter((a) => a.kind === kind)[i].image);
+      return `<g data-index="${i}" transform="translate(${x} ${y}) skewY(${narrow ? 0 : -21}) scale(${narrow ? 2 : 0.83})"><rect width="19" height="23" y="-23" fill="#f0d8ad" stroke="#6c4126" stroke-width="2"/>${src ? `<image href="${src}" width="15" height="18" x="2" y="-21" preserveAspectRatio="xMidYMid slice"/>` : '<circle cx="10" cy="-12" r="6" fill="#917047"/>'}</g>`;
+    }
+    if (kind === 'desk')
+      return `<g data-index="${i}" transform="translate(${narrow ? 630 + i * 14 : 319 + i * 6} ${narrow ? 532 - i * 3 : 364 - i * 2}) skewX(-42) scale(${narrow ? 2 : 1} .6)"><rect width="28" height="18" fill="#f3ddb4" stroke="#8a643c"/><path d="M0 0L14 11 28 0" fill="none" stroke="#b08860"/></g>`;
+    return '';
+  }).join('');
+}
+function setup() {
+  narrow = mode.matches;
+  shapes = narrow ? mobile : desktop;
+  width = narrow ? 1672 : 900;
+  height = narrow ? 941 : 900;
+  main.classList.toggle('compact', narrow);
+  const [x, y] = shapes.lamp;
+  const curtain = narrow
+    ? '986,15 1169,13 1177,495 1070,491 926,450 978,248'
+    : '139,154 231,115 212,217 167,318 178,389 139,424';
+  scene.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  scene.innerHTML = `<defs><image id="atlas" width="${width}" height="${height}"/>
+ <radialGradient id="amber"><stop stop-color="#ffce61" stop-opacity=".82"/><stop offset="1" stop-color="#ff9028" stop-opacity="0"/></radialGradient>
+ <clipPath id="linen"><polygon points="${curtain}"/></clipPath>
+ ${kinds.map((k) => `<clipPath id="cut-${k}"><polygon points="${shapes[k][2]}"/></clipPath>`).join('')}
+ <mask id="shell"><rect width="100%" height="100%" fill="white"/>
+ ${kinds.map((k) => `<polygon points="${shapes[k][2]}" fill="black" stroke="white" stroke-width="3"/>`).join('')}</mask>
+ </defs><use href="#atlas" mask="url(#shell)"/>
+ <polygon class="sky" points="${narrow ? '580,51 1144,51 1144,460 580,460' : '148,162 317,87 317,287 152,349'}"/>
+ <g class="curtain" clip-path="url(#linen)"><use href="#atlas"/></g>
+ ${kinds.map((k) => `<g id="${k}" role="button" tabindex="0" aria-label="${labels[k]}" clip-path="url(#cut-${k})"><use href="#atlas"/>${props(k)}</g>`).join('')}
+ <g pointer-events="none">
+ <ellipse class="warmth" cx="${x}" cy="${y}" rx="${narrow ? 300 : 139}" ry="${narrow ? 270 : 134}" fill="url(#amber)"/>
+ <g transform="${narrow ? 'translate(428 510) scale(1.55 .22)' : 'translate(146 459) scale(.88 .35)'}"><g class="disc"><circle r="41" fill="#191514"/><circle r="34" stroke="#534841" stroke-width="8" stroke-dasharray="39 66" fill="none"/><circle r="11" fill="#b96532"/><circle r="2" fill="ivory"/></g></g>
+ <rect class="tube" ${narrow ? 'x="1183" y="452" width="165" height="141" rx="25"' : 'transform="translate(688 344) skewY(16)" width="64" height="62" rx="12"'} fill="#ffe6b2"/>
+ </g>`;
+  const atlas = scene.querySelector('#atlas')!;
+  atlas.addEventListener('load', () => {
+    main.classList.add('ready');
+    if (
+      narrow &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      !active
+    ) {
+      // A brief lateral drift hints that both ends of the room can be explored.
+      pan.scrollBy({
+        left: -Math.min(innerWidth * 0.18, 76),
+        behavior: 'smooth',
+      });
+    }
+  });
+  atlas.setAttribute(
+    'href',
+    (narrow ? main.dataset.mobile : main.dataset.desktop)!,
+  );
+  for (const k of kinds) {
+    const node = scene.querySelector<SVGGElement>('#' + k)!;
+    function show() {
+      if (active) return;
+      const box = scene.getBoundingClientRect();
+      tip.textContent = labels[k];
+      tip.hidden = false;
+      tip.style.left =
+        Math.max(
+          58,
+          Math.min(
+            innerWidth - 58,
+            box.left + (box.width * shapes[k][0]) / width,
+          ),
+        ) + 'px';
+      tip.style.top =
+        Math.max(12, box.top + (box.height * shapes[k][1]) / height - 72) +
+        'px';
+    }
+    node.onpointerenter = (e) => {
+      if (e.pointerType === 'mouse') show();
+    };
+    node.onfocus = () => {
+      if (node.matches(':focus-visible')) show();
+    };
+    node.onblur = node.onpointerleave = () => (tip.hidden = true);
+    node.onclick = (e) =>
+      open(
+        k,
+        Number(
+          (e.target as Element)
+            .closest('[data-index]')
+            ?.getAttribute('data-index') || 0,
+        ),
+      );
+    node.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        open(k, 0);
+      }
+    };
+  }
+  light();
+  pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2;
+  zoom();
+}
+function zoom() {
+  if (!active) {
+    camera.style.transform = '';
+    return;
+  }
+  const [x, y] = shapes[active],
+    scale = narrow ? 1.65 : 1.85;
+  const destX =
+    innerWidth * (innerWidth < 740 ? 0.5 : x < width / 2 ? 0.27 : 0.73);
+  const destY = innerHeight * (innerWidth < 740 ? 0.23 : 0.5);
+  reader.classList.toggle('left', x > width / 2);
+  const dx =
+    destX +
+    pan.scrollLeft -
+    camera.offsetLeft -
+    ((camera.clientWidth * x) / width) * scale;
+  const dy =
+    destY - camera.offsetTop - ((camera.clientHeight * y) / height) * scale;
+  camera.style.transform = `translate(${dx}px,${dy}px) scale(${scale})`;
+}
+function open(k: Kind, index: number) {
+  tip.hidden = true;
+  if (k === 'home') {
+    location.assign(main.dataset.home!);
+    return;
+  }
+  if (k === 'lamp') {
+    lit = !lit;
+    light();
+    return;
+  }
+  group = items.filter((item) => item.kind === k);
+  selection = index;
+  active = k;
+  main.dataset.focus = k;
+  scene.style.translate = '';
+  scene.style.removeProperty('--near');
+  zoom();
+  display();
+  reader.showModal();
+}
+function display() {
+  const item = group[selection],
+    article = reader.querySelector('article')!;
+  reader.dataset.kind = active!;
+  const cover = document.createElement('figure'),
+    name = document.createElement('h1'),
+    note = document.createElement('p');
+  name.id = 'name';
+  name.textContent = item?.name || labels[active!];
+  note.textContent = item
+    ? item.note
+    : say('这里还没有收藏。', 'Nothing collected here yet.');
+  if (item?.image) {
+    const image = new Image();
+    image.src = item.image;
+    image.alt = '';
+    cover.append(image);
+  } else cover.textContent = item?.name || '';
+  article.replaceChildren(cover, name, note);
+  if (active === 'music' && item) {
+    const disc = scene.querySelector('.disc')!;
+
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      disc.animate(
+        [
+          { transform: 'translate(-15px,-125px)', opacity: 0 },
+          { transform: 'translate(0,0)', opacity: 1 },
+        ],
+        { duration: 850, easing: 'ease-out' },
+      );
+  }
+  if (item?.link) {
+    const a = document.createElement('a');
+    a.href = item.link;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = item.link.startsWith('/')
+      ? say('阅读原文 ↗', 'Read entry ↗')
+      : say('打开链接 ↗', 'Open link ↗');
+    article.append(a);
+  }
+  article.scrollTop = 0;
+  reader.querySelector('footer')!.hidden = group.length < 2;
+  reader.querySelector('footer span')!.textContent =
+    `${selection + 1} / ${group.length}`;
+  scene
+    .querySelectorAll('.selected')
+    .forEach((el) => el.classList.remove('selected'));
+  scene
+    .querySelector(`#${active} [data-index="${selection}"]`)
+    ?.classList.add('selected');
+}
+function move(step: number) {
+  if (group.length) {
+    selection = (selection + step + group.length) % group.length;
+    display();
+  }
+}
+for (const [selector, title, action] of [
+  ['.close', say('关闭', 'Close'), () => reader.close()],
+  ['#prev', say('上一件', 'Previous'), () => move(-1)],
+  ['#next', say('下一件', 'Next'), () => move(1)],
+] as const) {
+  const button = reader.querySelector<HTMLButtonElement>(selector)!;
+  button.ariaLabel = title;
+  button.onclick = action;
+}
+reader.onclick = (e) => {
+  const b = reader.getBoundingClientRect();
+  if (
+    e.target === reader &&
+    (e.clientX < b.left ||
+      e.clientX > b.right ||
+      e.clientY < b.top ||
+      e.clientY > b.bottom)
+  )
+    reader.close();
+};
+reader.onclose = () => {
+  active = null;
+  delete main.dataset.focus;
+  zoom();
+  scene
+    .querySelectorAll('.selected')
+    .forEach((el) => el.classList.remove('selected'));
+  reader.querySelector('article')!.replaceChildren();
+};
+document.addEventListener('keydown', (e) => {
+  if (reader.open) {
+    if (e.key === 'ArrowLeft') move(-1);
+    if (e.key === 'ArrowRight') move(1);
+  } else if (e.key === 'Escape') location.assign(main.dataset.home!);
+});
+main.onpointermove = (e) => {
+  if (
+    active ||
+    narrow ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+    return;
+  const x = e.clientX / innerWidth - 0.5,
+    y = e.clientY / innerHeight - 0.5;
+  scene.style.translate = `${-10 * x}px ${-7 * y}px`;
+  scene.style.setProperty('--near', `${-2 * x}px ${-2 * y}px`);
+};
+mode.onchange = setup;
+window.onresize = () => {
+  tip.hidden = true;
+  zoom();
+};
+let timer: number;
+function visibility() {
+  clearInterval(timer);
+  main.classList.toggle('paused', document.hidden);
+  if (!document.hidden) {
+    light();
+    timer = window.setInterval(light, 60000);
+  }
+}
+document.onvisibilitychange = visibility;
+window.onpagehide = () => clearInterval(timer);
+window.onpageshow = visibility;
+setup();
+visibility();

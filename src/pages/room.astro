@@ -1,0 +1,39 @@
+---
+import interior from '../assets/room/interior.webp';
+import mobile from '../assets/room/mobile.webp';
+import entries from '../data/room.json';
+import { media } from '../lib/media.mjs';
+import { url } from '../lib/blog';
+import '../styles/room.css';
+
+const items = entries.map(item => ({
+ ...item,
+ image: item.image ? media(item.image, import.meta.env.BASE_URL).at(800) : '',
+ link: item.link.startsWith('posts/') ? url(item.link) : item.link,
+}));
+---
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>私人收藏 · Ethanverse</title>
+<meta name="description" content="走进房间，翻阅书架、唱片、影像、手记和纪念品。"/>
+<link rel="canonical" href={new URL(url('room/'),Astro.site)}/>
+<link rel="icon" href={url('favicon.png')}/>
+</head>
+<body>
+<main data-desktop={interior.src} data-mobile={mobile.src} data-home={url()} data-items={JSON.stringify(items)}>
+<div id="pan"><div id="camera">
+<svg xmlns="http://www.w3.org/2000/svg" id="scene"></svg>
+</div></div>
+<output hidden></output>
+</main>
+<dialog aria-labelledby="name">
+<button class="close">×</button>
+<article aria-live="polite"></article>
+<footer><button id="prev">←</button><span></span><button id="next">→</button></footer>
+</dialog>
+<script>import '../scripts/room';</script>
+</body>
+</html>

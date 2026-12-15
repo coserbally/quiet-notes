@@ -2,7 +2,7 @@ import { environment } from './space-environment';
 import * as T from 'three';
 import life from '../assets/orbit/life.webp';
 import thoughts from '../assets/orbit/thoughts.webp';
-import science from '../assets/orbit/science.webp';
+import room from '../assets/orbit/room.webp';
 import journey from '../assets/orbit/journey.webp';
 import sky from '../assets/orbit/sky.webp';
 
@@ -21,8 +21,8 @@ const worlds = [
     spinSeconds: 158,
   },
   {
-    key: 'research',
-    map: science,
+    key: 'room',
+    map: room,
     size: 0.07,
     spinSeconds: 143,
   },
@@ -34,10 +34,11 @@ const worlds = [
   },
 ];
 
-function surface(map: T.Texture, ringed: boolean) {
+function surface(map: T.Texture, ringed: boolean, amber: boolean) {
   return new T.ShaderMaterial({
     uniforms: {
       atlas: { value: map },
+      amber: { value: amber },
       lightness: { value: 1 },
       ringed: { value: ringed },
     },
@@ -54,11 +55,12 @@ function surface(map: T.Texture, ringed: boolean) {
  varying vec2 st;
  uniform sampler2D atlas;
  uniform float lightness;
- uniform bool ringed;
+ uniform bool ringed, amber;
  void main(){
    vec3 N=normalize(n), L=normalize(vec3(-.84,.57,.38));
    float day=dot(N,L);
    vec3 albedo=texture2D(atlas,st).rgb;
+   if(amber) albedo=mix(vec3(.14,.065,.044),vec3(1.,.74,.48),pow(albedo.b,.85));
    float light=pow(max(day,0.),.62);
    if(ringed){
      vec3 axis=normalize(vec3(-.34,.89,.30));
@@ -148,7 +150,7 @@ export async function start(
     frame = 0;
   const bodies = worlds.map((w, i) => {
     const group = new T.Group();
-    const planet = new T.Mesh(sphere, surface(textures[i], i === 3));
+    const planet = new T.Mesh(sphere, surface(textures[i], i === 3, w.key === 'room'));
     // Apply the axial tilt after spinning around the local north pole.
     planet.rotation.order = 'ZYX';
     planet.rotation.z = [-0.29, 0.44, -0.56, 0.36][i];
@@ -162,7 +164,7 @@ export async function start(
     link.setAttribute(
       'aria-label',
       document.documentElement.lang.startsWith('en')
-        ? ['Life', 'Thoughts', 'Science', 'Journey'][i]
+        ? ['Life', 'Thoughts', 'My Room', 'Journey'][i]
         : link.textContent!.trim(),
     );
     return {

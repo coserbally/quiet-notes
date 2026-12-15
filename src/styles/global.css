@@ -1938,9 +1938,6 @@ body:not(.home-cover) > .shell > footer {
 .section-cover[data-section='life'] .section-backdrop img {
   object-position: 50% 60%;
 }
-.section-cover[data-section='research'] .section-backdrop img {
-  object-position: 50% 47%;
-}
 .section-cover[data-section='travel'] .section-backdrop img {
   object-position: 50% 63%;
 }
@@ -2336,7 +2333,7 @@ html[data-theme='dark'] #theme .theme-moon {
   }
 }
 
-/* Life essays and research notes share the visual full-screen editor. */
+/* Full-screen article editor. */
 .journal-toolbar,
 .journal-format {
   display: none;
