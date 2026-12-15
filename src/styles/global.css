@@ -755,13 +755,45 @@ main {
   box-shadow: 0 24px 60px rgb(7 19 28 / .28);
   isolation: isolate;
 }
-.travel-earth-map { position: absolute; inset: 0; }
+.travel-earth-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity .6s ease;
+  pointer-events: none;
+}
+.travel-earth-sphere {
+  width: min(58vmin, 500px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgb(255 255 255 / .35), transparent 42%),
+    radial-gradient(ellipse 46% 30% at 62% 38%, #7d9b6a 0 58%, transparent 72%),
+    radial-gradient(ellipse 34% 24% at 40% 62%, #8aa873 0 55%, transparent 70%),
+    radial-gradient(ellipse 26% 18% at 74% 66%, #6d8a5f 0 55%, transparent 70%),
+    radial-gradient(circle at 38% 34%, #3d7ea6, #1d4e6e 58%, #0d2c42 100%);
+  box-shadow:
+    inset -34px -22px 70px rgb(2 12 20 / .72),
+    inset 12px 10px 34px rgb(190 225 240 / .28),
+    0 0 64px rgb(110 180 215 / .38),
+    0 0 140px rgb(80 150 195 / .2);
+}
+.travel-earth.earth-ready .travel-earth-placeholder { opacity: 0; }
+.travel-earth-map {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity .5s ease;
+}
+.travel-earth.earth-ready .travel-earth-map { opacity: 1; }
 .travel-earth-map .maplibregl-canvas { outline: none; }
 .travel-earth-status {
   position: absolute;
   left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  bottom: 18px;
+  transform: translateX(-50%);
   z-index: 3;
   color: #d7e6ea;
   font-size: 14px;
@@ -916,6 +948,59 @@ main {
   .travel-earth-head { margin-bottom: 10px; }
   .travel-earth-head h2 { font-size: 24px; }
   .travel-earth-stage { height: calc(100svh - 118px); min-height: 300px; }
+}
+/* Guest travel page: fullscreen globe, only the top-right menu remains.
+   html.guest-earth is set before first paint for guests (no session) and
+   removed the moment the owner signs in, restoring the classic page. */
+html.guest-earth,
+html.guest-earth body {
+  height: 100dvh;
+  overflow: hidden;
+  background: #07131c;
+}
+html.guest-earth .section-backdrop,
+html.guest-earth .page-heading,
+html.guest-earth .places-grid,
+html.guest-earth .travel-carousel,
+html.guest-earth .post-list,
+html.guest-earth #primary-nav,
+html.guest-earth .tools-left,
+html.guest-earth .travel-earth-head,
+html.guest-earth .travel-earth-chips,
+html.guest-earth footer {
+  display: none !important;
+}
+html.guest-earth .shell {
+  height: 100dvh;
+  padding: 0;
+}
+html.guest-earth .site-header {
+  position: fixed;
+  inset: 0 0 auto auto;
+  z-index: 60;
+}
+html.guest-earth .toolbar {
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 0 0;
+}
+html.guest-earth #main {
+  height: 100dvh;
+}
+html.guest-earth .travel-earth {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+}
+html.guest-earth .travel-earth-stage {
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+html.guest-earth .travel-earth-status {
+  bottom: max(18px, env(safe-area-inset-bottom));
 }
 @media (max-width: 760px) {
   .travel-carousel {
