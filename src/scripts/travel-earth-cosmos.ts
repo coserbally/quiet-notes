@@ -78,6 +78,13 @@ export function initCosmosScene(stage: HTMLElement): CosmosScene {
   const shade = document.createElement('div');
   shade.className = 'travel-earth-shade';
   shade.setAttribute('aria-hidden', 'true');
+  // Atmosphere only: a soft limb vignette plus the CSS box-shadow
+  // glow. The terminator itself is geographic now (real solar
+  // position, travel-earth-daynight.ts), so no screen-space
+  // sunlight gradient may remain here — it would contradict the
+  // actual day/night distribution when the globe rotates.
+  shade.style.background =
+    'radial-gradient(circle, transparent 62%, rgba(3, 10, 20, 0.14) 86%, rgba(2, 6, 14, 0.30) 100%)';
 
   let width = 0;
   let height = 0;
