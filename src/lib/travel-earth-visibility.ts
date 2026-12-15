@@ -76,8 +76,7 @@ export function horizonAngleDegrees(camera: GlobeCameraGeometry): number {
 
 /**
  * Projected radius of the globe disc in CSS pixels, for overlays that
- * must hug the planet's silhouette (sunlight shading, atmosphere
- * glow). The disc's angular radius satisfies tan(θ) = 1/√(D²−1)
+ * must hug the planet's silhouette (atmosphere glow). The disc's angular radius satisfies tan(θ) = 1/√(D²−1)
  * with D the camera distance in globe radii; multiplying by the
  * camera-to-center pixel distance gives the on-screen radius. This
  * is the same geometry the horizon angle comes from, so the overlay
