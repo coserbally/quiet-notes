@@ -1,4 +1,5 @@
 ---
+import RoomTV from '../components/RoomTV.astro';
 import interior from '../assets/room/interior.webp';
 import windowView from '../assets/room/window.webp';
 import entries from '../data/room.json';
@@ -45,12 +46,17 @@ const items = entries.map(item => ({
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/></svg>
       <span>返回桌面</span>
     </a>
+    <a href={url('#universe')} data-universe>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="12" ry="3" transform="rotate(-30 12 12)"/></svg>
+      <span>导航栏</span>
+    </a>
     <button type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-5-5M21 16H3l5 5"/></svg>
       <span>切换视角</span>
     </button>
   </div>
 </details>
+<RoomTV />
 <dialog aria-labelledby="name">
 <button class="close">×</button>
 <article aria-live="polite"></article>

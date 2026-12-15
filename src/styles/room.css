@@ -108,8 +108,7 @@ main[data-time='dusk'] #scene {
   filter: brightness(1.3);
 }
 .warmth,
-.disc,
-.tube {
+.disc {
   opacity: 0;
   transition: opacity 0.85s;
 }
@@ -130,26 +129,6 @@ main:not(.lit) #lamp {
 @keyframes spin {
   to {
     rotate: 360deg;
-  }
-}
-.tube {
-  transform-origin: center;
-  transform-box: fill-box;
-}
-[data-focus='film'] .tube {
-  opacity: 0.6;
-  animation: power 0.9s both;
-}
-@keyframes power {
-  from {
-    scale: 0.1 0.01;
-    opacity: 0;
-  }
-  40% {
-    scale: 1 0.025;
-  }
-  to {
-    scale: 1;
   }
 }
 .spine g {
@@ -297,18 +276,6 @@ figure img {
   border-radius: 50%;
   object-fit: cover;
 }
-[data-kind='film'] {
-  background: #553524;
-  border: 10px ridge #865e3f;
-  color: #fff3cd;
-}
-[data-kind='film'] article {
-  background: radial-gradient(#3e413a, #121716);
-  margin: 12px;
-  border-radius: 10%;
-  animation: power 1s 0.35s both;
-}
-[data-kind='film'] figure,
 [data-kind='cabinet'] figure {
   aspect-ratio: 4/3;
   width: 270px;
@@ -342,7 +309,6 @@ figure:empty:not([data-kind='music'] figure) {
   figure {
     width: min(120px, 17dvh);
   }
-  [data-kind='film'] figure,
   [data-kind='cabinet'] figure {
     width: min(200px, 25dvh);
   }
@@ -394,7 +360,7 @@ main:not(.front-view)[data-time='night'] {
 #room-menu {
   position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + clamp(14px, 2.5vw, 32px));
-  right: calc(env(safe-area-inset-right, 0px) + clamp(16px, 3vw, 42px));
+  left: calc(env(safe-area-inset-left, 0px) + clamp(16px, 3vw, 42px));
   color: #fff5e4;
 }
 #room-menu summary,
@@ -418,7 +384,7 @@ main:not(.front-view)[data-time='night'] {
 }
 #room-menu div {
   position: absolute;
-  right: 0;
+  left: 0;
   top: calc(100% + 10px);
   padding: 6px;
   border-radius: 16px;

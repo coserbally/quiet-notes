@@ -1,4 +1,4 @@
-export {};
+import { television } from './television';
 const main = document.querySelector('main')!,
   pan = document.querySelector<HTMLElement>('#pan')!,
   camera = pan.firstElementChild as HTMLElement;
@@ -64,7 +64,7 @@ const front: Record<Kind, Shape> = {
     513,
     '244,543 350,541 370,424 521,424 525,540 561,540 548,759 244,763',
   ],
-  film: [1274, 525, '1146,426 1424,426 1424,639 1146,636'],
+  film: [1274, 525, '1144,420 1427,420 1427,620 1144,620'],
   desk: [813, 547, '588,511 780,505 1089,511 1074,788 598,785'],
   cabinet: [1556, 404, '1436,149 1667,149 1666,763 1444,760'],
   lamp: [
@@ -136,8 +136,10 @@ const trigger = menu.querySelector('summary')!;
 const switchView = menu.querySelector('button')!;
 trigger.ariaLabel = say('菜单', 'Menu');
 menu.querySelector('a span')!.textContent = say('返回桌面', 'Back to home');
+menu.querySelector('[data-universe] span')!.textContent = say('导航栏', 'Navigation');
 let chosenView: boolean | undefined;
 
+const tv = television(scene, say);
 function closeMenu() {
   menu.open = false;
   trigger.focus({ preventScroll: true });
@@ -182,11 +184,12 @@ function setup() {
  </defs><use href="#atlas" mask="url(#shell)"/>
  <polygon class="sky" points="${frontView ? '580,51 1144,51 1144,460 580,460' : '148,162 317,87 317,287 152,349'}"/>
  <g class="curtain" clip-path="url(#linen)"><use href="#atlas"/></g>
- ${kinds.map((k) => `<g id="${k}" role="button" tabindex="0" aria-label="${labels[k]}" clip-path="url(#cut-${k})"><use href="#atlas"/>${props(k)}</g>`).join('')}
+ ${kinds.map((k) => `<g id="${k}" role="button" tabindex="0" aria-label="${labels[k]}" clip-path="url(#cut-${k})">${k==='film' ? '<polygon points="'+shapes.film[2]+'" fill="transparent"/>' : '<use href="#atlas"/>'+props(k)}</g>`).join('')}
  <g pointer-events="none">
  <ellipse class="warmth" cx="${x}" cy="${y}" rx="${frontView ? 300 : 139}" ry="${frontView ? 270 : 134}" fill="url(#amber)"/>
  <g transform="${frontView ? 'translate(428 510) scale(1.55 .22)' : 'translate(146 459) scale(.88 .35)'}"><g class="disc"><circle r="41" fill="#191514"/><circle r="34" stroke="#534841" stroke-width="8" stroke-dasharray="39 66" fill="none"/><circle r="11" fill="#b96532"/><circle r="2" fill="ivory"/></g></g>
- <rect class="tube" ${frontView ? 'x="1183" y="452" width="165" height="141" rx="25"' : 'transform="translate(688 344) skewY(16)" width="64" height="62" rx="12"'} fill="#ffe6b2"/>
+ <linearGradient id="wall"><stop stop-color="#916647"/><stop offset="1" stop-color="#ba875a"/></linearGradient>
+ ${frontView ? '<path fill="url(#wall)" d="M1145 421H1426V619H1145Z"/>' : '<path fill="url(#wall)" d="M675 333L725 315L824 346V437L754 469L675 442Z"/>'}
  </g>`;
   const atlas = scene.querySelector('#atlas')!;
   atlas.addEventListener('load', () => {
@@ -241,6 +244,7 @@ function setup() {
   light();
   pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2;
   zoom();
+  tv.track();
 }
 function zoom() {
   if (!active) {
@@ -264,6 +268,11 @@ function zoom() {
 }
 function open(k: Kind, index: number) {
   tip.hidden = true;
+  if (k === 'film') {
+    closeMenu();
+    tv.approach();
+    return;
+  }
   if (k === 'home') {
     location.assign(main.dataset.home!);
     return;
@@ -396,6 +405,7 @@ reader.onclose = () => {
   reader.querySelector('article')!.replaceChildren();
 };
 document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || tv.near()) return;
   if (menu.open && e.key === 'Escape') {
     e.preventDefault();
     closeMenu();
@@ -425,6 +435,7 @@ mode.onchange = () => {
 window.onresize = () => {
   tip.hidden = true;
   zoom();
+  tv.track();
 };
 let timer: number;
 function visibility() {

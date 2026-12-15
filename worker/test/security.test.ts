@@ -174,5 +174,18 @@ test('room changes require ownership, a current revision and a safe atomic media
     assert.equal(tree.length,2);
     assert.equal(tree[1].path,'src/data/room.json');
     assert.equal('public'+JSON.parse(tree[1].content)[0].image,tree[0].path);
+    const uploadFilm=(kind:string,data:string)=>worker.fetch(new Request(endpoint+'/video',{
+      method:'POST',headers,body:JSON.stringify({expectedSha:'now',items:[{...item,kind}],
+        videoUpload:{id:'b',mime:'video/mp4',data:btoa(data)}})
+    }),env);
+    const mp4='0000ftypisom'+'0'.repeat(16);
+    assert.equal((await uploadFilm('books',mp4)).status,400);
+    assert.equal((await uploadFilm('film','invalid')).status,400);
+    assert.equal((await uploadFilm('film',mp4)).status,200);
+    assert.equal(tree.length,2);
+    assert.match(tree[0].path,/^public\/uploads\/[\w-]+\.mp4$/);
+    const film=JSON.parse(tree[1].content)[0];
+    assert.equal('public'+film.link,tree[0].path);
+    assert.equal((await save({items:[film]})).status,200);
   } finally { globalThis.fetch=original }
 });

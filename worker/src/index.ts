@@ -728,7 +728,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
     throw new HttpError(400, 'Invalid visibility');
   }
 
-  if (route === '/room') {
+  if (route === '/room' || (route === '/room/video' && request.method === 'POST')) {
     const path = 'src/data/room.json';
     const file = await getFile(env, session.token, path);
     if (!file) throw new HttpError(404, 'Collection not found');
@@ -742,9 +742,10 @@ async function routes(request: Request, env: Env): Promise<Response> {
           kind:z.enum(['books','music','film','desk','cabinet']),
           name:z.string().trim().min(1).max(180),
           image:z.string().regex(/^$|^\/uploads\/[\w-]+\.(?:jpg|png|webp|gif)$/),
-          link:z.string().trim().max(2048).refine(s=>!s || /^posts\/[\w-]+\/$/.test(s) || (/^https?:\/\//i.test(s)&&URL.canParse(s))),
+          link:z.string().trim().max(2048).refine(s=>!s || /^\/uploads\/[\w-]+\.(mp4|webm)$/.test(s) || /^posts\/[\w-]+\/$/.test(s) || (/^https?:\/\//i.test(s)&&URL.canParse(s))),
           note:z.string().max(6000)
         })).max(2000),
+        videoUpload:videoUploadSchema.extend({id:z.string()}).optional(),
         upload:uploadSchema.omit({index:true}).extend({id:z.string()}).optional()
       }).parse(await bodyJson(request));
       await checkExpected(file,input.expectedSha);
@@ -753,6 +754,17 @@ async function routes(request: Request, env: Env): Promise<Response> {
       if(new Set(items.map(i=>i.id)).size!==items.length || items.some(i=>i.image && existing.get(i.id)!==i.image))
         throw new HttpError(400,'Invalid collection entry');
       const files: {path:string;sha?:string;content?:string}[]=[];
+      const video=input.videoUpload;
+      if(video){
+        const target=items.find(i=>i.id===video.id && i.kind==='film');
+        if(!target)throw new HttpError(400,'Missing film');
+        validateVideo(video);
+        target.link='/uploads/'+crypto.randomUUID()+(video.mime==='video/mp4'?'.mp4':'.webm');
+        const blob=await github(env,session.token,repoPath(env)+'/git/blobs','POST',{encoding:'base64',content:video.data});
+        files.push({path:'public'+target.link,sha:blob.sha});
+      }
+      if(items.some(i=>i.kind==='film' && (!i.link || i.link.startsWith('posts/'))))
+        throw new HttpError(400,'Video file or direct URL required');
       if(upload){
         const target=items.find(i=>i.id===upload.id);
         if(!target)throw new HttpError(400,'Missing upload target');
