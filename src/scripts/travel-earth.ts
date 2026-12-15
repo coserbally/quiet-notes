@@ -7,6 +7,8 @@ import {
   markerVisibility,
 } from '../lib/travel-earth-visibility';
 import type { CosmosScene } from './travel-earth-cosmos';
+import { createMiniGlobe } from './travel-earth-mini';
+import { setupGeoSearch } from './travel-earth-geo';
 
 export interface TravelEarthHandle {
   destroy: () => void;
@@ -18,8 +20,9 @@ export interface TravelEarthHandle {
  *
  * Clarity strategy: instead of stretching one earth texture, the globe is
  * MapLibre's globe projection over EOX Sentinel-2 cloudless raster tiles.
- * Tiles are fetched per zoom level (0–14), so zooming from the whole
- * planet down to a country or region keeps loading sharper imagery
+ * Tiles are fetched per zoom level, and past region level Esri World
+ * Imagery cross-fades in (loaded on demand only), so zooming from the
+ * whole planet down to a city street keeps loading sharper imagery
  * instead of magnifying a blurry bitmap. A raster-DEM terrain layer adds
  * relief shading on top of the satellite image, but only after first
  * paint: DEM tiles dwarf satellite tiles and must not block the globe.
@@ -35,6 +38,34 @@ export function initTravelEarth(
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const narrow = () => container.clientWidth < 640;
+
+  // Progressive LOD: pick render resolution and upgrade timing from
+  // device + network signals. Weak links get a lighter globe that
+  // still upgrades on zoom; strong devices prefetch neighbours.
+  const connection = (
+    navigator as Navigator & {
+      connection?: { effectiveType?: string; saveData?: boolean };
+      deviceMemory?: number;
+    }
+  ).connection;
+  const deviceMemory = (navigator as Navigator & { deviceMemory?: number })
+    .deviceMemory;
+  const weakNetwork =
+    !!connection?.saveData ||
+    /(^|-)2g$/.test(connection?.effectiveType ?? '') ||
+    connection?.effectiveType === '3g';
+  const weakDevice =
+    (deviceMemory !== undefined && deviceMemory <= 2) ||
+    (navigator.hardwareConcurrency || 8) <= 4;
+  const pixelRatio = weakNetwork
+    ? 1
+    : weakDevice
+      ? Math.min(1.5, devicePixelRatio || 1)
+      : Math.min(2, devicePixelRatio || 1);
+  // Detail imagery cross-fades later on weak links (less data while
+  // merely passing through region zoom), earlier on strong ones.
+  const detailFadeStart = weakNetwork ? 8 : 6.5;
+  const detailFadeEnd = weakNetwork ? 10 : 8.5;
 
   let map: maplibregl.Map;
   try {
@@ -78,6 +109,22 @@ export function initTravelEarth(
             attribution:
               'EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noopener">cloudless.eox.at</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2020)',
           },
+          // High-zoom detail: EOX cloudless tops out around z14 and
+          // turns soft when magnified, so past region level Esri
+          // World Imagery (sub-metre in cities) cross-fades in.
+          // minzoom keeps it off the first paint entirely — tiles
+          // only load once the visitor actually zooms in.
+          detail: {
+            type: 'raster',
+            tiles: [
+              'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            ],
+            tileSize: 256,
+            minzoom: 6,
+            maxzoom: 18,
+            attribution:
+              'Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+          },
           // Terrain DEM is added after first paint (see addTerrain):
           // its 512px tiles are 40–150KB each and would otherwise
           // compete with the satellite tiles for first-paint bandwidth.
@@ -110,6 +157,28 @@ export function initTravelEarth(
             },
           },
           {
+            id: 'detail',
+            type: 'raster',
+            source: 'detail',
+            // Layer minzoom also gates tile requests: weak links
+            // don't download detail tiles they can't see yet.
+            minzoom: detailFadeStart,
+            paint: {
+              // Cross-fade over the cloudless base between region
+              // and city level; fully detailed from z8.5 up.
+              'raster-opacity': [
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                detailFadeStart,
+                0,
+                detailFadeEnd,
+                1,
+              ],
+              'raster-fade-duration': 120,
+            },
+          },
+          {
             // A faint pinpoint under each DOM marker: just enough to
             // anchor it to the surface, never a halo competing with
             // the globe itself.
@@ -137,7 +206,9 @@ export function initTravelEarth(
       center: [112, 26],
       zoom: narrow() ? 1.05 : 1.55,
       minZoom: 0.9,
-      maxZoom: 12.5,
+      // Deep enough to read streets in visited cities; the detail
+      // source stays sharp to z18, so z16 never magnifies a bitmap.
+      maxZoom: 16,
       attributionControl: false,
       cooperativeGestures: false,
       pitchWithRotate: false,
@@ -145,7 +216,8 @@ export function initTravelEarth(
       touchPitch: false,
       renderWorldCopies: false,
       fadeDuration: 120,
-      maxTileCacheSize: narrow() ? 180 : 320,
+      pixelRatio,
+      maxTileCacheSize: weakDevice ? 140 : narrow() ? 180 : 320,
     });
   } catch {
     root.classList.add('earth-unavailable');
@@ -169,10 +241,10 @@ export function initTravelEarth(
     // Bottom-right: the top-right corner belongs to the site menu.
     'bottom-right',
   );
-  map.addControl(
-    new maplibregl.AttributionControl({ compact: true }),
-    'bottom-right',
-  );
+  // No AttributionControl: the ⓘ button cluttered the corner above
+  // the zoom buttons. Tile attribution (EOX/Copernicus, Mapterhorn)
+  // lives as a quiet line inside the top-right menu instead
+  // (.earth-attribution in Layout.astro, guest-earth only).
   map.touchZoomRotate.enable();
   map.scrollZoom.enable();
   map.doubleClickZoom.enable();
@@ -507,6 +579,23 @@ export function initTravelEarth(
   map.on('dragend', resumeLater);
   map.on('zoomend', resumeLater);
 
+  // Miniature globe controller, bottom-left: dragging it rotates
+  // the big globe; every big-globe move spins it in sync.
+  const mini = createMiniGlobe({
+    visited: entries.map((entry) => ({ lng: entry.lng, lat: entry.lat })),
+    onDragStart: stopAutoRotate,
+    onDragEnd: resumeLater,
+    onDrag: (lng, lat) => map.jumpTo({ center: [lng, lat] }),
+  });
+  (root.querySelector('.travel-earth-stage') ?? root).append(mini.element);
+  const syncMini = () => {
+    const center = map.getCenter();
+    mini.update(center.lng, center.lat, map.getZoom());
+  };
+  map.on('move', syncMini);
+  syncMini();
+  const destroyGeoSearch = setupGeoSearch(map, stopAutoRotate);
+
   const rotate = () => {
     raf = requestAnimationFrame(rotate);
     if (reducedMotion || interacting || selectedIndex !== null) return;
@@ -555,12 +644,35 @@ export function initTravelEarth(
     map.setTerrain({ source: 'terrain', exaggeration: 1.15 });
   };
   const scheduleTerrain = () => {
+    // Weak links: relief is decoration — only fetch DEM once the
+    // visitor actually zooms in (zoomend handler below).
+    if (weakNetwork) return;
     if (terrainAdded || terrainTimer || terrainIdle) return;
     if (typeof requestIdleCallback === 'function') {
       terrainIdle = requestIdleCallback(addTerrain, { timeout: 4000 });
     } else {
       terrainTimer = setTimeout(addTerrain, 2500);
     }
+  };
+  // Strong devices: idle-prefetch the low-zoom ring around the
+  // opening view into the browser cache, so the first rotation /
+  // zoom-in upgrades instantly instead of popping. Weak links and
+  // save-data skip this entirely.
+  let prefetched = false;
+  const prefetchNeighbours = () => {
+    if (prefetched || weakNetwork || weakDevice) return;
+    prefetched = true;
+    const run = () => {
+      for (let y = 1; y <= 2; y++) {
+        for (let x = 0; x < 4; x++) {
+          const img = new Image();
+          img.src = `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/2/${y}/${x}.jpg`;
+        }
+      }
+    };
+    if (typeof requestIdleCallback === 'function')
+      requestIdleCallback(run, { timeout: 6000 });
+    else setTimeout(run, 3000);
   };
   map.on('zoomend', () => {
     if (map.getZoom() >= 3) addTerrain();
@@ -575,6 +687,7 @@ export function initTravelEarth(
     root.classList.add('earth-ready');
     if (status) status.hidden = true;
     scheduleTerrain();
+    prefetchNeighbours();
   };
   map.on('sourcedata', (event) => {
     if (event.sourceId === 'satellite' && event.tile) markReady();
@@ -583,7 +696,15 @@ export function initTravelEarth(
     markReady();
     map.resize();
   });
-  map.on('error', () => {
+  let detailFailures = 0;
+  map.on('error', (event) => {
+    // High-zoom source failing must never blank the globe: drop the
+    // detail layer and keep flying on the cloudless base.
+    const sourceId = (event as { sourceId?: string }).sourceId;
+    if (sourceId === 'detail' && ++detailFailures >= 3) {
+      if (map.getLayer('detail')) map.removeLayer('detail');
+      return;
+    }
     if (!loaded && status) {
       status.hidden = false;
       status.dataset.i18n = 'earthSlow';
@@ -607,6 +728,8 @@ export function initTravelEarth(
       observer.disconnect();
       captions.forEach(watcher => watcher.disconnect());
       removeEventListener('orientationchange', onOrientation);
+      mini.destroy();
+      destroyGeoSearch();
       map.remove();
     },
   };
