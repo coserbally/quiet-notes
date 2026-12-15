@@ -54,15 +54,14 @@ main.ready {
     transform: scale(0.83);
   }
 }
-main.compact #pan {
-  overflow-x: auto;
-}
-main.compact #camera {
-  width: max(100vw, 177.683dvh);
+main.front-view #camera {
+  width: min(100vw, 215dvh);
+  align-self: center;
   aspect-ratio: 1672/941;
 }
-main.compact #scene {
+main.front-view #scene {
   mask: none;
+  transform: scale(1.012);
 }
 main[data-focus] #pan {
   overflow: hidden;
@@ -376,4 +375,10 @@ figure:empty:not([data-kind='music'] figure) {
   [data-kind='books'] figure:not(:has(img)) {
     width: 80px;
   }
+}
+main:not(.front-view) #camera {
+  mask-image: linear-gradient(transparent, #000 2% 98%, transparent);
+}
+main:not(.front-view)[data-time='night'] {
+  background: #0a0e14;
 }

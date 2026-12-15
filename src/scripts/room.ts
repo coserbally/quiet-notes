@@ -39,7 +39,7 @@ type Item = {
 const items: Item[] = JSON.parse(main.dataset.items!);
 type Shape = [number, number, string];
 // Each silhouette is cut from the same perspective atlas. The first pair is the optical focus.
-const desktop: Record<Kind, Shape> = {
+const isometric: Record<Kind, Shape> = {
   books: [549, 282, '438,104 493,93 673,162 668,492 633,509 454,440 442,322'],
   music: [142, 463, '43,478 153,422 215,461 226,476 221,581 103,633 42,589'],
   film: [740, 388, '676,333 724,317 823,348 823,437 749,472 677,441'],
@@ -56,7 +56,7 @@ const desktop: Record<Kind, Shape> = {
   ],
   home: [91, 325, '54,288 125,257 125,366 54,398'],
 };
-const mobile: Record<Kind, Shape> = {
+const front: Record<Kind, Shape> = {
   books: [135, 378, '30,171 239,171 233,744 27,763'],
   music: [
     436,
@@ -73,8 +73,8 @@ const mobile: Record<Kind, Shape> = {
   ],
   home: [409, 281, '322,169 499,169 499,387 322,387'],
 };
-let narrow = false,
-  shapes = desktop,
+let frontView = false,
+  shapes = isometric,
   width = 900,
   height = 900,
   lit = true;
@@ -82,7 +82,7 @@ let active: Kind | null = null,
   selection = 0,
   group: Item[] = [];
 const mode = matchMedia(
-  '(max-width: 800px), (pointer: coarse) and (max-height: 600px)',
+  '(pointer: coarse) and (max-width: 1000px), (pointer: coarse) and (max-height: 600px)',
 );
 const kinds = Object.keys(labels) as Kind[];
 function light() {
@@ -110,34 +110,34 @@ function props(kind: Kind) {
     if (kind === 'books' || kind === 'music') {
       const books = kind === 'books';
       const [x, y, angle, s] = books
-        ? narrow
+        ? frontView
           ? [43, 469, 0, 1.5]
           : [454, 176, 17, 1]
-        : narrow
+        : frontView
           ? [377, 701, 0, 2.3]
           : [143, 582, -23, 1];
       return `<g class="spine" data-index="${i}" transform="translate(${x} ${y}) skewY(${angle}) scale(${s}) translate(${i * (books ? 11 : 5)} 0)"><g><rect y="-45" width="${books ? 11 : 5}" height="45" fill="${c}" stroke="#271b15"/><path d="M1 -40h${books ? 9 : 3} M1 -36h${books ? 9 : 3} M1 -6h${books ? 9 : 3}" stroke="#d3af71"/></g></g>`;
     }
     if (kind === 'cabinet') {
-      const [x, y] = narrow
+      const [x, y] = frontView
         ? [1497 + i * 46, 351]
         : [753 + i * 16, 561 - i * 6];
       const src = encodeURI(items.filter((a) => a.kind === kind)[i].image);
-      return `<g data-index="${i}" transform="translate(${x} ${y}) skewY(${narrow ? 0 : -21}) scale(${narrow ? 2 : 0.83})"><rect width="19" height="23" y="-23" fill="#f0d8ad" stroke="#6c4126" stroke-width="2"/>${src ? `<image href="${src}" width="15" height="18" x="2" y="-21" preserveAspectRatio="xMidYMid slice"/>` : '<circle cx="10" cy="-12" r="6" fill="#917047"/>'}</g>`;
+      return `<g data-index="${i}" transform="translate(${x} ${y}) skewY(${frontView ? 0 : -21}) scale(${frontView ? 2 : 0.83})"><rect width="19" height="23" y="-23" fill="#f0d8ad" stroke="#6c4126" stroke-width="2"/>${src ? `<image href="${src}" width="15" height="18" x="2" y="-21" preserveAspectRatio="xMidYMid slice"/>` : '<circle cx="10" cy="-12" r="6" fill="#917047"/>'}</g>`;
     }
     if (kind === 'desk')
-      return `<g data-index="${i}" transform="translate(${narrow ? 630 + i * 14 : 319 + i * 6} ${narrow ? 532 - i * 3 : 364 - i * 2}) skewX(-42) scale(${narrow ? 2 : 1} .6)"><rect width="28" height="18" fill="#f3ddb4" stroke="#8a643c"/><path d="M0 0L14 11 28 0" fill="none" stroke="#b08860"/></g>`;
+      return `<g data-index="${i}" transform="translate(${frontView ? 630 + i * 14 : 319 + i * 6} ${frontView ? 532 - i * 3 : 364 - i * 2}) skewX(-42) scale(${frontView ? 2 : 1} .6)"><rect width="28" height="18" fill="#f3ddb4" stroke="#8a643c"/><path d="M0 0L14 11 28 0" fill="none" stroke="#b08860"/></g>`;
     return '';
   }).join('');
 }
 function setup() {
-  narrow = mode.matches;
-  shapes = narrow ? mobile : desktop;
-  width = narrow ? 1672 : 900;
-  height = narrow ? 941 : 900;
-  main.classList.toggle('compact', narrow);
+  frontView = !mode.matches;
+  shapes = frontView ? front : isometric;
+  width = frontView ? 1672 : 900;
+  height = frontView ? 941 : 900;
+  main.classList.toggle('front-view', frontView);
   const [x, y] = shapes.lamp;
-  const curtain = narrow
+  const curtain = frontView
     ? '986,15 1169,13 1177,495 1070,491 926,450 978,248'
     : '139,154 231,115 212,217 167,318 178,389 139,424';
   scene.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -148,32 +148,21 @@ function setup() {
  <mask id="shell"><rect width="100%" height="100%" fill="white"/>
  ${kinds.map((k) => `<polygon points="${shapes[k][2]}" fill="black" stroke="white" stroke-width="3"/>`).join('')}</mask>
  </defs><use href="#atlas" mask="url(#shell)"/>
- <polygon class="sky" points="${narrow ? '580,51 1144,51 1144,460 580,460' : '148,162 317,87 317,287 152,349'}"/>
+ <polygon class="sky" points="${frontView ? '580,51 1144,51 1144,460 580,460' : '148,162 317,87 317,287 152,349'}"/>
  <g class="curtain" clip-path="url(#linen)"><use href="#atlas"/></g>
  ${kinds.map((k) => `<g id="${k}" role="button" tabindex="0" aria-label="${labels[k]}" clip-path="url(#cut-${k})"><use href="#atlas"/>${props(k)}</g>`).join('')}
  <g pointer-events="none">
- <ellipse class="warmth" cx="${x}" cy="${y}" rx="${narrow ? 300 : 139}" ry="${narrow ? 270 : 134}" fill="url(#amber)"/>
- <g transform="${narrow ? 'translate(428 510) scale(1.55 .22)' : 'translate(146 459) scale(.88 .35)'}"><g class="disc"><circle r="41" fill="#191514"/><circle r="34" stroke="#534841" stroke-width="8" stroke-dasharray="39 66" fill="none"/><circle r="11" fill="#b96532"/><circle r="2" fill="ivory"/></g></g>
- <rect class="tube" ${narrow ? 'x="1183" y="452" width="165" height="141" rx="25"' : 'transform="translate(688 344) skewY(16)" width="64" height="62" rx="12"'} fill="#ffe6b2"/>
+ <ellipse class="warmth" cx="${x}" cy="${y}" rx="${frontView ? 300 : 139}" ry="${frontView ? 270 : 134}" fill="url(#amber)"/>
+ <g transform="${frontView ? 'translate(428 510) scale(1.55 .22)' : 'translate(146 459) scale(.88 .35)'}"><g class="disc"><circle r="41" fill="#191514"/><circle r="34" stroke="#534841" stroke-width="8" stroke-dasharray="39 66" fill="none"/><circle r="11" fill="#b96532"/><circle r="2" fill="ivory"/></g></g>
+ <rect class="tube" ${frontView ? 'x="1183" y="452" width="165" height="141" rx="25"' : 'transform="translate(688 344) skewY(16)" width="64" height="62" rx="12"'} fill="#ffe6b2"/>
  </g>`;
   const atlas = scene.querySelector('#atlas')!;
   atlas.addEventListener('load', () => {
     main.classList.add('ready');
-    if (
-      narrow &&
-      !matchMedia('(prefers-reduced-motion: reduce)').matches &&
-      !active
-    ) {
-      // A brief lateral drift hints that both ends of the room can be explored.
-      pan.scrollBy({
-        left: -Math.min(innerWidth * 0.18, 76),
-        behavior: 'smooth',
-      });
-    }
   });
   atlas.setAttribute(
     'href',
-    (narrow ? main.dataset.mobile : main.dataset.desktop)!,
+    (frontView ? main.dataset.desktop : main.dataset.mobile)!,
   );
   for (const k of kinds) {
     const node = scene.querySelector<SVGGElement>('#' + k)!;
@@ -227,7 +216,7 @@ function zoom() {
     return;
   }
   const [x, y] = shapes[active],
-    scale = narrow ? 1.65 : 1.85;
+    scale = frontView ? 1.65 : 2.3;
   const destX =
     innerWidth * (innerWidth < 740 ? 0.5 : x < width / 2 ? 0.27 : 0.73);
   const destY = innerHeight * (innerWidth < 740 ? 0.23 : 0.5);
@@ -358,7 +347,7 @@ document.addEventListener('keydown', (e) => {
 main.onpointermove = (e) => {
   if (
     active ||
-    narrow ||
+    !frontView ||
     matchMedia('(prefers-reduced-motion: reduce)').matches
   )
     return;
