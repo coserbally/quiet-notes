@@ -1658,9 +1658,8 @@ dialog::backdrop {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, #071625a6, #1a304d33 24%, #39253612 54%, #081d3099 86%, #05121ee0),
-    radial-gradient(ellipse 60% 36% at 50% 43%, #15213c7d, transparent),
-    radial-gradient(ellipse 78% 70% at 48% 52%, transparent 53%, #08182c69);
+    linear-gradient(180deg, #03224c66, transparent 17%, transparent 81%, #03204b80),
+    radial-gradient(ellipse 54% 19% at 50% 41%, #00235766, transparent);
 }
 .cover-scrim {
   position: absolute;
@@ -1861,7 +1860,7 @@ html[data-theme='dark'] .home-cover { background: #081329; }
   .home-backdrop { background-position: 82% 50%; }
   .home-backdrop img { object-position: 36% 50%; }
   .home-backdrop::after {
-    background: linear-gradient(180deg, #071627a8, #132c4833 24%, #201e3457 44%, #121b301a 60%, #061322ef);
+    background: linear-gradient(180deg, #03224c59, transparent 15%, transparent 28%, #0023574d 41%, transparent 54%, transparent 82%, #03204b80);
   }
   .home-cover > .shell {
     padding-inline: max(16px, 5vw, env(safe-area-inset-left)) max(16px, 5vw, env(safe-area-inset-right));
