@@ -9,6 +9,7 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
     <h1 class="home-logo-heading"><button class="home-logo-button" type="button" aria-label="单击播放标志动画，双击播放开场动画" aria-controls="welcome"><span class="home-logo" set:html={logoSvg} /></button></h1>
     {site.intro && <p class="intro-text">{site.intro}</p>}
     <div class="home-discovery">
+      <p class="home-tagline" lang="en">A little universe of my own.</p>
       <button class="home-explore" type="button" hidden aria-expanded="false" aria-controls="primary-nav">
         Explore More
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -37,7 +38,19 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
           toggle.focus();
         }
       });
+      const account = document.querySelector('.home-account');
+      const auth = document.getElementById('auth');
+      account.append(auth);
+      account.hidden = false;
+      auth.addEventListener('click', () => { account.open = false; });
+      account.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && account.open) {
+          account.open = false;
+          account.querySelector('summary').focus();
+        }
+      });
       const dismiss = event => {
+        if (account.open && !account.contains(event.target)) account.open = false;
         if (!nav.hasAttribute('inert') && !menu.contains(event.target)) expand(false);
       };
       document.addEventListener('click', dismiss);
