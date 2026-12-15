@@ -151,8 +151,7 @@ h3,
   fill: var(--brand);
   stroke: none;
 }
-.brand-lockup > span,
-.home-cover .home-hero h1 {
+.brand-lockup > span {
   background: linear-gradient(105deg, #cb4ac5 2%, #6754d4 24%, #2569cd 47%, #22a3b4 70%, #43b978 97%);
   background-clip: text;
   -webkit-background-clip: text;
@@ -1730,18 +1729,21 @@ html[data-theme='dark'] .cover-scrim {
   color: #ffffffe0;
 }
 .home-cover .home-hero .home-logo-heading {
-  margin: 0;
+  width: min(70vw, 119svh, 1160px);
+  margin: 0 auto;
   line-height: 0;
-  filter: drop-shadow(0 3px 12px #06152d63);
+  filter: drop-shadow(0 2px 10px #17233747);
 }
-.home-cover .home-hero .home-logo {
+.home-logo-button .home-logo {
   display: block;
   width: 100%;
 }
 .home-logo-button {
   display: block;
-  width: min(52vw, 78svh, 780px);
-  margin-inline: auto;
+  width: clamp(126px, 11vw, 174px);
+  min-height: 44px;
+  margin-left: -.55vw;
+  line-height: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1766,7 +1768,8 @@ html[data-theme='dark'] .cover-scrim {
   outline-offset: 8px;
   border-radius: 8px;
 }
-.home-cover .home-hero .home-logo svg {
+.home-logo-heading svg,
+.home-logo-button svg {
   display: block;
   width: 100%;
   height: auto;
@@ -1862,10 +1865,10 @@ html[data-theme='dark'] .cover-scrim {
   .home-cover .tools-left { gap: 10px; }
   .home-cover .language { font-size: 12px; letter-spacing: .4px; }
   .home-account .login svg { display: block; }
-  .home-logo-button { width: min(98%, 520px, 88svh); }
+  .home-cover .home-hero .home-logo-heading { width: 100%; }
+  .home-logo-button { width: 122px; margin-left: -6px; }
   .home-cover .home-hero { padding-bottom: 6svh; }
   .home-cover footer {
-    flex-direction: column;
     gap: 4px;
     padding: 17px 0 max(16px, env(safe-area-inset-bottom));
     text-align: center;
@@ -2016,15 +2019,6 @@ body:not(.home-cover) > .shell > footer {
   .section-cover[data-section='travel'] .section-backdrop img {
     object-position: 60% 58%;
   }
-}
-
-/* Keep the home footer focused on its closing line. */
-.home-cover footer > span {
-  font-family: 'Songti SC', 'Noto Serif SC', serif;
-  font-size: clamp(13px, 1.05vw, 17px);
-  letter-spacing: .12em;
-  color: #ffffffde;
-  text-wrap: balance;
 }
 
 /* The theme icon represents the current appearance. */
@@ -2807,11 +2801,6 @@ html[data-theme='dark'] #theme .theme-moon {
   align-items: center;
   gap: 6px;
 }
-.home-cover .footer-brand > span {
-  background-image: linear-gradient(105deg,#f1bce7,#bebfff 34%,#99d6fa 64%,#92e3c9);
-  font-size: 16px;
-  letter-spacing: -.035em;
-}
 .home-cover .footer-instagram {
   display: grid;
   place-items: center;
@@ -2851,7 +2840,7 @@ html[data-theme='dark'] #theme .theme-moon {
 /* Keep the logo anchored when the home navigation opens. */
 .home-discovery {
   position: relative;
-  --hero-gap: clamp(24px, 5svh, 60px);
+  --hero-gap: clamp(58px, 9svh, 100px);
   margin-top: var(--hero-gap);
   display: grid;
   justify-items: center;
@@ -2937,8 +2926,7 @@ html[data-theme='dark'] #theme .theme-moon {
   height: 1px;
 }
 @media (max-width: 760px) {
-  .home-cover .footer-social-brand { margin: 0; padding-right: 12px; }
-  .home-cover footer > span { letter-spacing: .065em; }
+  .home-cover .footer-social-brand { margin-right: -10px; }
   .home-explore { min-height: 44px; font-size: 11px; padding-inline: 21px 17px; gap: 12px; }
   .home-discovery nav {
     top: calc(100% + 12px);
@@ -2950,10 +2938,10 @@ html[data-theme='dark'] #theme .theme-moon {
   .home-discovery nav a { font-size: 13px; }
 }
 @media (max-height: 640px) {
-  .home-discovery { --hero-gap: 32px; margin-top: 16px; top: 16px; }
+  .home-discovery { --hero-gap: 48px; }
   .home-cover .toolbar { padding-block: 6px; }
   .home-cover footer { padding-block: 6px; gap: 0; }
-  .home-logo-button { width: min(56svh, 95%); }
+
   .home-cover .home-hero { padding-bottom: 9svh; }
   .home-cover .home-hero:has([aria-expanded=true]) { transform: translateY(-5svh); }
   .home-explore { min-height: 44px; }
@@ -2962,9 +2950,8 @@ html[data-theme='dark'] #theme .theme-moon {
 @media (max-height: 480px) and (orientation: landscape) {
   .home-cover footer { flex-direction: row; padding: 0; }
   .home-cover .footer-social-brand { margin: 0 0 0 auto; padding: 0; }
-  .home-cover footer > span { font-size: 12px; }
-  .home-logo-button { width: 64svh; }
-  .home-discovery { --hero-gap: 26px; margin-top: 10px; }
+  .home-cover .home-hero .home-logo-heading { width: min(74vw, 118svh); }
+  .home-discovery { --hero-gap: 36px; }
   .home-tagline { font-size: 11px; }
   .home-discovery nav { gap: 0 10px; padding: 0 12px; }
   .home-discovery nav a { font-size: 12px; }
