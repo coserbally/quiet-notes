@@ -291,10 +291,20 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
                   <Icon name="search" />
                   <span data-i18n="searchMenu">搜索</span>
                 </button>
-                <button data-open="about" aria-haspopup="dialog">
-                  <Icon name="about" />
-                  <span data-i18n="aboutOwner">关于号主</span>
-                </button>
+                {section === 'moments' || section === 'life' || section === 'travel' ? (
+                  <a href={url('universe/')}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="m16 8-2.5 5.5L8 16l2.5-5.5Z" />
+                    </svg>
+                    <span data-i18n="navigation">导航栏</span>
+                  </a>
+                ) : (
+                  <button data-open="about" aria-haspopup="dialog">
+                    <Icon name="about" />
+                    <span data-i18n="aboutOwner">关于号主</span>
+                  </button>
+                )}
                 <button id="language" aria-label="切换语言 / Change language">
                   <Icon name="globe" />
                   <span data-i18n="switchLanguage">切换到英语</span>

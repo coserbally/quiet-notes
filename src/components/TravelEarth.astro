@@ -19,19 +19,19 @@ const { entries } = Astro.props;
       <div class="travel-earth-head">
         <div>
           <p class="eyebrow">EARTH DIARY</p>
-          <h2>把故事留在地球上</h2>
-          <p class="travel-earth-sub">
+          <h2 data-i18n="earthTitle">把故事留在地球上</h2>
+          <p class="travel-earth-sub" data-earth-count={entries.length}>
             只点亮去过的地方 · 已点亮 {entries.length} 处
           </p>
         </div>
         <p class="travel-earth-hint">
-          <span class="hint-desktop">拖动旋转 · 滚轮放大 · 点照片看游记</span>
-          <span class="hint-mobile">拖动旋转 · 双指放大 · 点照片看游记</span>
+          <span class="hint-desktop" data-i18n="earthDesktop">拖动旋转 · 滚轮放大 · 点照片看游记</span>
+          <span class="hint-mobile" data-i18n="earthMobile">拖动旋转 · 双指放大 · 点照片看游记</span>
         </p>
       </div>
       <div class="travel-earth-stage">
         <div class="travel-earth-map" data-earth-map />
-        <p class="travel-earth-status" data-earth-status role="status">
+        <p class="travel-earth-status" data-earth-status data-i18n="earthLoading" role="status">
           正在加载地球影像…
         </p>
       </div>
@@ -40,7 +40,7 @@ const { entries } = Astro.props;
           <a href={entry.href}>
             {entry.flag && <img src={entry.flag} alt="" loading="lazy" />}
             <span>
-              {entry.label} · {entry.title}
+              <span>{entry.label}</span> · <span data-earth-title>{entry.title}</span>
             </span>
           </a>
         ))}
@@ -100,8 +100,8 @@ const { entries } = Astro.props;
               );
               if (status) {
                 status.hidden = false;
-                status.textContent =
-                  '地球暂时没能加载出来，下面的游记列表照样可以看。';
+                status.dataset.i18n = 'earthError';
+                document.dispatchEvent(new Event('earth-status'));
               }
             })
             .finally(() => {
