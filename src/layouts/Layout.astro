@@ -88,7 +88,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     {section === 'research' && <meta name="robots" content="noindex" />}
     <link rel="icon" href={url('thumbs/' + icon)} type="image/webp" sizes="64x64" />
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png?v=ethanverse-orbit-20261211')} />
-    {section !== 'life' && sectionCover && mobileSectionCover && (
+    {section !== 'life' && section !== 'travel' && sectionCover && mobileSectionCover && (
       <>
         <link
           rel="preload"
@@ -105,6 +105,20 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           fetchpriority="high"
         />
       </>
+    )}
+    {section === 'travel' && (
+      <script is:inline>
+        // Guest travel page is a fullscreen globe: decide before first
+        // paint so neither the classic page nor the globe flashes.
+        // A stored session keeps the original page until auth resolves.
+        try {
+          if (!sessionStorage.getItem('writingSession')) {
+            document.documentElement.classList.add('guest-earth');
+          }
+        } catch {
+          document.documentElement.classList.add('guest-earth');
+        }
+      </script>
     )}
     <script is:inline>
       let savedTheme;
@@ -175,13 +189,13 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         <picture>
           <source
             media="(max-width: 760px)"
-            srcset={section==='life' ? undefined : mobileSectionCover.src}
-            data-owner-src={section==='life' ? mobileSectionCover.src : undefined}
+            srcset={section==='life' || section==='travel' ? undefined : mobileSectionCover.src}
+            data-owner-src={section==='life' || section==='travel' ? mobileSectionCover.src : undefined}
             type="image/webp"
           />
           <img
-            src={section==='life' ? undefined : sectionCover.src}
-            data-owner-src={section==='life' ? sectionCover.src : undefined}
+            src={section==='life' || section==='travel' ? undefined : sectionCover.src}
+            data-owner-src={section==='life' || section==='travel' ? sectionCover.src : undefined}
             width={sectionImage.width}
             height={sectionImage.height}
             alt=""
@@ -205,7 +219,20 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           else image.addEventListener('load', decode, { once: true });
         }
         const section = document.querySelector('.section-backdrop');
-        if (section) return reveal(section);
+        if (section) {
+          // Owner-only covers (life/travel) ship without src so guests
+          // never download them; a stored session restores the hero
+          // immediately, before auth verification resolves.
+          try {
+            if (sessionStorage.getItem('writingSession')) {
+              section.querySelectorAll('[data-owner-src]').forEach((el) => {
+                el.setAttribute(el.tagName === 'SOURCE' ? 'srcset' : 'src', el.dataset.ownerSrc);
+                delete el.dataset.ownerSrc;
+              });
+            }
+          } catch {}
+          return reveal(section);
+        }
         const scenes = document.getElementById('home-scenes');
         if (!scenes) return;
         const root = document.documentElement;

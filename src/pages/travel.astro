@@ -18,7 +18,7 @@ const places = [
 // Guest globe data comes straight from the travel posts above: every post
 // with a destination lights up its country/province, new posts included.
 const flagFor = (destination: string) => {
-  if (/^CN-\d+$/.test(destination)) return 'https://flagcdn.com/cn.svg';
+  if (/^CN-\d+$/.test(destination)) return url('flags/cn.svg');
   if (!/^[A-Z]{2}$/.test(destination)) return '';
   return ['JP', 'SG', 'MY'].includes(destination)
     ? url(`flags/${destination.toLowerCase()}.svg`)
@@ -33,7 +33,9 @@ const earthEntries = travelEarthEntries(
       href: url(`posts/${post.id}/`),
       destination: post.data.destination,
       place: post.data.place,
-      photo: photo ? media(photo, import.meta.env.BASE_URL).at(360) : '',
+      // Markers render at ~50px; the 240px variant is plenty even on
+      // retina screens and roughly half the bytes of the 420px one.
+      photo: photo ? media(photo, import.meta.env.BASE_URL).at(160) : '',
       flag: flagFor(post.data.destination),
     };
   }),

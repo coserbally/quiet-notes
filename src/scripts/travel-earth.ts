@@ -15,7 +15,8 @@ export interface TravelEarthHandle {
  * Tiles are fetched per zoom level (0–14), so zooming from the whole
  * planet down to a country or region keeps loading sharper imagery
  * instead of magnifying a blurry bitmap. A raster-DEM terrain layer adds
- * relief shading on top of the satellite image.
+ * relief shading on top of the satellite image, but only after first
+ * paint: DEM tiles dwarf satellite tiles and must not block the globe.
  */
 export function initTravelEarth(
   root: HTMLElement,
@@ -66,10 +67,9 @@ export function initTravelEarth(
             attribution:
               'EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noopener">cloudless.eox.at</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2020)',
           },
-          terrain: {
-            type: 'raster-dem',
-            url: 'https://tiles.mapterhorn.com/tilejson.json',
-          },
+          // Terrain DEM is added after first paint (see addTerrain):
+          // its 512px tiles are 40–150KB each and would otherwise
+          // compete with the satellite tiles for first-paint bandwidth.
           visited: {
             type: 'geojson',
             data: {
@@ -98,18 +98,7 @@ export function initTravelEarth(
             paint: {
               'raster-saturation': 0.08,
               'raster-contrast': 0.04,
-              'raster-fade-duration': 250,
-            },
-          },
-          {
-            id: 'relief',
-            type: 'hillshade',
-            source: 'terrain',
-            paint: {
-              'hillshade-exaggeration': 0.35,
-              'hillshade-shadow-color': '#1c2b33',
-              'hillshade-highlight-color': '#ffffff',
-              'hillshade-accent-color': '#315c68',
+              'raster-fade-duration': 120,
             },
           },
           {
@@ -153,7 +142,6 @@ export function initTravelEarth(
             },
           },
         ],
-        terrain: { source: 'terrain', exaggeration: 1.15 },
       },
       center: [112, 26],
       zoom: narrow() ? 1.05 : 1.55,
@@ -165,7 +153,7 @@ export function initTravelEarth(
       dragRotate: false,
       touchPitch: false,
       renderWorldCopies: false,
-      fadeDuration: 250,
+      fadeDuration: 120,
       maxTileCacheSize: narrow() ? 180 : 320,
     });
   } catch {
@@ -183,7 +171,8 @@ export function initTravelEarth(
       showCompass: false,
       visualizePitch: false,
     }),
-    'top-right',
+    // Bottom-right: the top-right corner belongs to the site menu.
+    'bottom-right',
   );
   map.addControl(
     new maplibregl.AttributionControl({ compact: true }),
@@ -313,10 +302,69 @@ export function initTravelEarth(
   if (!reducedMotion) raf = requestAnimationFrame(rotate);
 
   let loaded = false;
-  map.on('load', () => {
+  let destroyed = false;
+  let terrainAdded = false;
+  let terrainTimer: ReturnType<typeof setTimeout> | undefined;
+  let terrainIdle = 0;
+
+  // Relief shading is decorative at globe zoom, so it loads only
+  // after the satellite imagery has painted: on idle, or once the
+  // visitor zooms in far enough for terrain to matter.
+  const addTerrain = () => {
+    if (destroyed || terrainAdded || !map.isStyleLoaded()) return;
+    terrainAdded = true;
+    const link = document.createElement('link');
+    link.rel = 'preconnect';
+    link.href = 'https://tiles.mapterhorn.com';
+    link.crossOrigin = 'anonymous';
+    document.head.append(link);
+    map.addSource('terrain', {
+      type: 'raster-dem',
+      url: 'https://tiles.mapterhorn.com/tilejson.json',
+    });
+    map.addLayer(
+      {
+        id: 'relief',
+        type: 'hillshade',
+        source: 'terrain',
+        paint: {
+          'hillshade-exaggeration': 0.35,
+          'hillshade-shadow-color': '#1c2b33',
+          'hillshade-highlight-color': '#ffffff',
+          'hillshade-accent-color': '#315c68',
+        },
+      },
+      'visited-halo',
+    );
+    map.setTerrain({ source: 'terrain', exaggeration: 1.15 });
+  };
+  const scheduleTerrain = () => {
+    if (terrainAdded || terrainTimer || terrainIdle) return;
+    if (typeof requestIdleCallback === 'function') {
+      terrainIdle = requestIdleCallback(addTerrain, { timeout: 4000 });
+    } else {
+      terrainTimer = setTimeout(addTerrain, 2500);
+    }
+  };
+  map.on('zoomend', () => {
+    if (map.getZoom() >= 3) addTerrain();
+  });
+
+  // Reveal the globe as soon as the first satellite tile lands
+  // instead of waiting for every tile ('load'); the rest stream in
+  // progressively over the placeholder sphere.
+  const markReady = () => {
+    if (loaded) return;
     loaded = true;
     root.classList.add('earth-ready');
     if (status) status.hidden = true;
+    scheduleTerrain();
+  };
+  map.on('sourcedata', (event) => {
+    if (event.sourceId === 'satellite' && event.tile) markReady();
+  });
+  map.on('load', () => {
+    markReady();
     map.resize();
   });
   map.on('error', () => {
@@ -335,6 +383,9 @@ export function initTravelEarth(
   return {
     resize: () => map.resize(),
     destroy: () => {
+      destroyed = true;
+      clearTimeout(terrainTimer);
+      if (terrainIdle) cancelIdleCallback(terrainIdle);
       cancelAnimationFrame(raf);
       observer.disconnect();
       captions.forEach(watcher => watcher.disconnect());
