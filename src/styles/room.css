@@ -360,7 +360,7 @@ main:not(.front-view)[data-time='night'] {
 #room-menu {
   position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + clamp(14px, 2.5vw, 32px));
-  left: calc(env(safe-area-inset-left, 0px) + clamp(16px, 3vw, 42px));
+  right: calc(env(safe-area-inset-right, 0px) + clamp(16px, 3vw, 42px));
   color: #fff5e4;
 }
 #room-menu summary,
@@ -384,7 +384,7 @@ main:not(.front-view)[data-time='night'] {
 }
 #room-menu div {
   position: absolute;
-  left: 0;
+  right: 0;
   top: calc(100% + 10px);
   padding: 6px;
   border-radius: 16px;

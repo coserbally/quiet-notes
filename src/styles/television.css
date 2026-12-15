@@ -121,7 +121,10 @@ main:not(.ready) ~ #tv {
   width: 711px;
   border-radius: 14px;
   background: linear-gradient(145deg, #151311, #453c32 55%, #635345);
-  padding: 30px 24px;
+  /* The 667 × 424 tube keeps the opening film’s wordmark inside the curved edges. */
+  top: 61px;
+  bottom: 103px;
+  padding: 56px 22px;
 }
 #tv .glass {
   position: relative;
@@ -166,7 +169,7 @@ main:not(.ready) ~ #tv {
   background: #060909;
 }
 #tv video {
-  object-fit: contain;
+  object-fit: cover;
 }
 #tv .beam {
   transform: scale(0);
@@ -233,14 +236,14 @@ main:not(.ready) ~ #tv {
 }
 #tv .osd {
   background: #061917f5;
-  padding: 66px 45px 55px;
+  padding: 29px 48px;
 }
 #tv .osd button {
   display: flex;
   width: 100%;
   align-items: center;
   gap: 16px;
-  padding: 9px;
+  padding: 6px 9px;
   margin-top: 6px;
   text-align: left;
 }

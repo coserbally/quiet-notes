@@ -327,7 +327,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             )}
           </div>
         </div>
-        {!section && <nav id="primary-nav" aria-label="主导航">
+        {!home && !section && <nav id="primary-nav" aria-label="主导航">
           {[
             ['', 'home', '首页'],
             ['moments/', 'moments', '随手记'],

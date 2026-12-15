@@ -1,0 +1,75 @@
+---
+import { url } from '../lib/blog';
+import '../styles/universe.css';
+
+const worlds = [
+  ['moments/', 'moments', '随手记', 'Moments'],
+  ['category/life/', 'life', '人生随笔', 'Life & Essays'],
+  ['room/', 'room', '私人收藏', 'My Room'],
+  ['travel/', 'travel', '漫步世间', 'Places & Passages'],
+];
+---
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>导航栏 · Ethanverse</title>
+  <link rel="canonical" href={new URL(url('universe/'), Astro.site)} />
+  <link rel="icon" href={url('favicon.png')} />
+</head>
+<body>
+  <main id="universe" class="still">
+    <canvas aria-hidden="true"></canvas>
+    <form action={url()}>
+      <button type="submit"><span data-en="← Home">← 首页</span></button>
+    </form>
+    <nav aria-label="主导航">
+      {worlds.map(([path, key, label, english]) => (
+        <a href={url(path)} data-i18n={key} data-en={english}>{label}</a>
+      ))}
+    </nav>
+  </main>
+  <script>
+    const root = document.querySelector<HTMLElement>('#universe')!;
+    let language = navigator.language;
+    try { language = localStorage.getItem('language') || language; } catch {}
+    if (!language.startsWith('zh')) {
+      document.documentElement.lang = 'en';
+      document.title = 'Navigation · Ethanverse';
+      root.querySelector('nav')!.ariaLabel = 'Navigation';
+      root.querySelectorAll<HTMLElement>('[data-en]').forEach(el => el.textContent = el.dataset.en!);
+    }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') location.assign(root.querySelector('form')!.action);
+    });
+
+    let session: AbortController | undefined;
+    async function launch() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.hardwareConcurrency <= 2) return;
+      const controller = new AbortController();
+      session = controller;
+      const fallback = () => {
+        if (controller.signal.aborted) return;
+        controller.abort();
+        root.className = 'still';
+        root.style.removeProperty('--black');
+      };
+      const timer = setTimeout(fallback, 8000);
+      try {
+        const { start } = await import('../scripts/orbit');
+        if (!controller.signal.aborted) await start(root, controller.signal, fallback);
+      } catch { fallback(); }
+      finally { clearTimeout(timer); }
+    }
+    window.addEventListener('pagehide', () => {
+      session?.abort();
+      root.className = 'still';
+      root.style.removeProperty('--black');
+      root.querySelectorAll('.near').forEach(el => el.classList.remove('near'));
+    });
+    window.addEventListener('pageshow', e => { if (e.persisted) void launch(); });
+    void launch();
+  </script>
+</body>
+</html>
