@@ -703,7 +703,7 @@ function setOwner(value: boolean) {
   document.documentElement.classList.toggle('is-owner', value);
   const actions = document.querySelector('.home-account .account-actions');
   if (actions) (value ? $('.tools-left') : actions).append($('#auth'));
-  if (document.body.dataset.section === 'life') {
+  if (['life', 'travel'].includes(document.body.dataset.section || '')) {
     document.body.classList.toggle('section-cover', value);
     if (value) {
       for (const el of document.querySelectorAll<HTMLElement>('[data-owner-src]')) {
