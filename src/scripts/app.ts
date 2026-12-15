@@ -85,6 +85,11 @@ const zh: Record<string, string> = {
   earthLoading: '正在加载地球影像…',
   earthError: '地球暂时没能加载出来，下面的游记列表照样可以看。',
   earthSlow: '地球影像加载有点慢，稍等一下，或者先看下面的游记。',
+  earthWorldLoading: '正在加载世界，请稍候……',
+  earthLoadFailed: '世界没能加载出来，请重试。',
+  earthRetry: '重新加载',
+  geoSearchPlaceholder: '探索世界',
+  geoSearchButton: '搜索地点',
   earthOpenStory: '打开游记 →',
   earthClose: '×',
   travelHint: '左右滑动，按日期浏览游记',
@@ -246,6 +251,11 @@ const en: Record<string, string> = {
   earthLoading: 'Loading the globe…',
   earthError: 'The globe is unavailable. Browse the travel stories below.',
   earthSlow: 'The globe is still loading. You can browse the stories below.',
+  earthWorldLoading: 'Loading the world, please wait...',
+  earthLoadFailed: 'The world could not load. Please try again.',
+  earthRetry: 'Try again',
+  geoSearchPlaceholder: 'Explore the world',
+  geoSearchButton: 'Search places',
   earthOpenStory: 'Read the story →',
   earthClose: '×',
   travelHint: 'Swipe left or right to browse travel stories by date',
@@ -484,10 +494,6 @@ const t = (key: string) =>
 const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
   document.querySelector<T>(s)!;
 const originalPageTitle = document.title;
-document.addEventListener('earth-status', () => {
-  const status = document.querySelector<HTMLElement>('[data-earth-status]');
-  if (status?.dataset.i18n) status.textContent = t(status.dataset.i18n);
-});
 function translate() {
   void translateContent();
   document.title = originalPageTitle;
@@ -498,7 +504,24 @@ function translate() {
     .forEach((el) => (el.textContent = t(el.dataset.i18n!)));
   document
     .querySelectorAll<HTMLInputElement>('[data-placeholder]')
-    .forEach((el) => (el.placeholder = t(el.dataset.placeholder!)));
+    .forEach((el) => {
+      const text = t(el.dataset.placeholder!);
+      el.placeholder = text;
+      // Keep an existing aria-label in the same single language as the
+      // placeholder (e.g. the geo search input), never a zh/en mix.
+      if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', text);
+    });
+  document
+    .querySelectorAll<HTMLElement>('[data-aria-label]')
+    .forEach((el) =>
+      el.setAttribute('aria-label', t(el.dataset.ariaLabel!)),
+    );
+  // Dynamically created UI (e.g. the geo search overlay input) can read
+  // document.documentElement.dataset.lang at creation time and listen
+  // for this event to re-apply its own single-language copy on toggle.
+  window.dispatchEvent(
+    new CustomEvent('app:languagechange', { detail: { language } }),
+  );
   const count = document.querySelector<HTMLElement>('[data-earth-count]');
   if (count) count.textContent = language === 'en'
     ? `Places visited: ${count.dataset.earthCount}`

@@ -787,35 +787,144 @@ main {
 .travel-earth.earth-ready .travel-earth-shade {
   opacity: var(--cosmos-strength, 1);
 }
-.travel-earth-placeholder {
-  position: absolute;
+/* Guest loading cover: a full-screen sunrise over the earth while
+   the globe chunk and first tiles stream in underneath. The image
+   element ships without src (guests get it injected by script), so
+   the signed-in owner never downloads the artwork. */
+.earth-loading-overlay {
+  position: fixed;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: opacity .6s ease;
+  z-index: 90;
+  overflow: hidden;
+  background: #010204;
+  opacity: 1;
+  transition: opacity .7s ease;
+}
+.earth-loading-overlay[hidden],
+.earth-loading-retry[hidden] {
+  display: none !important;
+}
+.earth-loading-overlay.is-leaving {
+  opacity: 0;
   pointer-events: none;
 }
-.travel-earth-sphere {
-  width: min(56vmin, 500px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  /* Same sun as the real globe's shading disc: upper right, with
-     the night side falling away to the lower left. */
-  background:
-    radial-gradient(circle at 70% 24%, rgb(230 244 255 / .4), transparent 44%),
-    radial-gradient(ellipse 46% 30% at 62% 38%, #74896a 0 58%, transparent 72%),
-    radial-gradient(ellipse 34% 24% at 40% 62%, #7d9670 0 55%, transparent 70%),
-    radial-gradient(ellipse 26% 18% at 74% 66%, #657f5e 0 55%, transparent 70%),
-    radial-gradient(circle at 62% 30%, #417fa3, #1d4e6e 56%, #0a2438 100%),
-    linear-gradient(218deg, transparent 42%, rgb(0 2 6 / .55) 88%);
-  box-shadow:
-    inset 34px -26px 64px rgb(1 6 12 / .78),
-    inset -14px 12px 36px rgb(170 218 248 / .3),
-    0 0 42px rgb(96 165 250 / .3),
-    0 0 120px rgb(56 130 246 / .16);
+.earth-loading-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The sun sits at the centre of the artwork; keep it centred on
+     every aspect ratio instead of stretching. */
+  object-position: center;
+  /* Fade in, then an almost imperceptible 18s push-in. */
+  animation:
+    earth-loading-fade 1.4s ease both,
+    earth-loading-drift 18s ease-out forwards;
 }
-.travel-earth.earth-ready .travel-earth-placeholder { opacity: 0; }
+@keyframes earth-loading-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes earth-loading-drift {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+/* Sunrise halo breathing over the sun's position (centre, a touch
+   above middle) — kept extremely faint so it reads as light, not FX. */
+.earth-loading-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    42vmin 42vmin at 50% 48%,
+    rgb(255 214 150 / .20),
+    rgb(255 190 120 / .07) 45%,
+    transparent 72%
+  );
+  mix-blend-mode: screen;
+  animation: earth-loading-breathe 6s ease-in-out infinite alternate;
+}
+@keyframes earth-loading-breathe {
+  from { opacity: .35; }
+  to { opacity: .65; }
+}
+.earth-loading-ui {
+  position: absolute;
+  left: 50%;
+  top: 85%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(90vw, 560px);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  text-align: center;
+}
+.earth-loading-text {
+  margin: 0;
+  color: #f7ecd8;
+  font-size: clamp(14px, 10px + 1.1vw, 17px);
+  font-weight: 300;
+  letter-spacing: .18em;
+  text-indent: .18em;
+  text-shadow: 0 1px 14px rgb(0 0 0 / .55);
+}
+html[lang='en'] .earth-loading-text {
+  letter-spacing: .05em;
+  text-indent: .05em;
+}
+.earth-loading-bar {
+  width: min(240px, 40vw);
+  height: 1px;
+  background: rgb(247 236 216 / .16);
+  overflow: hidden;
+}
+.earth-loading-bar-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, rgb(232 201 138 / .55), #ecd3a0);
+  transform-origin: left center;
+  transform: scaleX(var(--earth-load-progress, .08));
+  transition: transform .5s ease;
+}
+.earth-loading-retry {
+  margin-top: 4px;
+  padding: 9px 26px;
+  border: 1px solid rgb(236 211 160 / .45);
+  border-radius: 999px;
+  background: rgb(10 14 20 / .25);
+  color: #f3e3c0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 300;
+  letter-spacing: .14em;
+  text-indent: .14em;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+.earth-loading-retry:hover {
+  background: rgb(236 211 160 / .14);
+}
+.earth-loading-retry:focus-visible {
+  outline: 1px solid rgb(236 211 160 / .8);
+  outline-offset: 3px;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .earth-loading-ui { top: 82%; gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .earth-loading-img,
+  .earth-loading-glow {
+    animation: none;
+  }
+  .earth-loading-overlay,
+  .earth-loading-bar-fill {
+    transition: none;
+  }
+}
 /* The extra classes are load-bearing: MapLibre adds .maplibregl-map
    (position: relative) to this same element, and its stylesheet can
    land after this one depending on chunk import order. At equal
@@ -835,23 +944,6 @@ main {
 }
 .travel-earth.earth-ready .travel-earth-map { opacity: 1; }
 .travel-earth-map .maplibregl-canvas { outline: none; }
-.travel-earth-status {
-  position: absolute;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  z-index: 3;
-  color: #d7e6ea;
-  font-size: 14px;
-  letter-spacing: 1px;
-  text-align: center;
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: rgb(7 19 28 / .55);
-  backdrop-filter: blur(6px);
-  pointer-events: none;
-}
-.travel-earth.earth-ready .travel-earth-status { display: none; }
 .travel-earth .maplibregl-ctrl-group {
   border-radius: 12px;
   overflow: hidden;
@@ -1160,7 +1252,6 @@ main {
   .earth-marker-open,
   .earth-marker-close,
   .travel-earth-shade,
-  .travel-earth-placeholder,
   .travel-earth-map {
     transition-duration: .01ms;
   }
@@ -1261,39 +1352,18 @@ html.guest-earth .travel-earth-stage {
   border-radius: 0;
   box-shadow: none;
 }
-html.guest-earth .travel-earth-status {
-  bottom: max(18px, env(safe-area-inset-bottom));
-}
-/* Tile attribution lives quietly at the foot of the top-right menu
-   (guest globe only) instead of an ⓘ button over the earth. Hidden
-   by default so the signed-in page and other sections are unchanged. */
-.earth-attribution {
-  display: none;
-}
-html.guest-earth .earth-attribution {
-  display: block;
-  max-width: 210px;
-  margin: 4px 6px 2px;
-  padding-top: 8px;
-  border-top: 1px solid #ffffff1f;
-  white-space: normal;
-  font-size: 10px;
-  line-height: 1.55;
-  color: #ffffff8c;
-}
-html.guest-earth .account-actions .earth-attribution a {
-  display: inline;
-  width: auto;
-  min-height: 0;
-  padding: 0;
-  font-size: inherit;
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-html.guest-earth .account-actions .earth-attribution a:hover {
-  background: none;
-  color: #ffffffcc;
+/* While the loading cover is up, nothing interactive shows through:
+   no menu, zoom controls, mini globe, markers or hints. The globe
+   keeps loading and rendering underneath; removing the class (on
+   ready) restores everything as the cover fades. */
+html.earth-loading .site-header,
+html.earth-loading .travel-earth-head,
+html.earth-loading .travel-earth-chips,
+html.earth-loading .travel-earth-hint,
+html.earth-loading .earth-mini,
+html.earth-loading .earth-marker,
+html.earth-loading .travel-earth .maplibregl-ctrl-container {
+  display: none !important;
 }
 /* Miniature globe controller, bottom-left. Dragging it rotates the
    big globe; it shrinks and fades back once zoomed into a region. */
@@ -1336,7 +1406,10 @@ html.guest-earth .account-actions .earth-attribution a:hover {
 }
 /* Guest globe menu: article search becomes a geographic locator.
    Hidden everywhere else, so other pages and the signed-in travel
-   page keep the original search untouched. */
+   page keep the original search untouched. The menu carries only
+   the entry button (#geo-search-open.geo-search-entry); the search
+   itself floats over the upper middle of the page in
+   .geo-search-overlay, built at runtime by travel-earth-geo.ts. */
 .geo-search {
   display: none;
 }
@@ -1350,6 +1423,19 @@ html.guest-earth .geo-search {
   display: block;
   padding: 6px 6px 8px;
 }
+/* Entry button: guest globe only. Signed-in / other states keep
+   the original article search and never see this. The scoped
+   selectors outrank the generic .account-actions button rule. */
+.account-actions .geo-search-entry,
+#geo-search-open {
+  display: none;
+}
+html.guest-earth .account-actions .geo-search-entry,
+html.guest-earth #geo-search-open {
+  display: flex;
+}
+/* Legacy in-menu input (pre-swap fallback): tapping it opens the
+   overlay, so it only needs to look like a search field. */
 .geo-search input {
   width: 100%;
   box-sizing: border-box;
@@ -1376,12 +1462,144 @@ html.guest-earth .geo-search {
   max-height: min(46dvh, 340px);
   overflow-y: auto;
 }
-#geo-search-results .geo-result {
+/* Floating search overlay: centred, upper third, restrained glass
+   over the deep-space globe. The backdrop only dims a touch so the
+   earth stays present; clicking it dismisses. z-index sits above
+   the header/menu (60) and below the loading cover (90). */
+.geo-search-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  box-sizing: border-box;
+  padding: 18dvh 16px 24px;
+  background:
+    radial-gradient(90vmin 60vmin at 50% 0%, rgb(10 24 42 / .28), transparent 70%),
+    rgb(1 4 10 / .18);
+  overscroll-behavior: contain;
+}
+.geo-search-overlay[hidden] {
+  display: none !important;
+}
+.geo-search-panel {
+  width: min(560px, 92vw);
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid #ffffff2b;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgb(18 28 42 / .72), rgb(6 12 22 / .8));
+  box-shadow:
+    0 24px 70px rgb(0 0 0 / .45),
+    inset 0 1px 0 #ffffff1f;
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  color: #fff;
+  animation: geo-search-in .28s cubic-bezier(.2, .8, .25, 1) both;
+}
+.geo-search-panel:focus-within {
+  border-color: #9fc4d466;
+}
+@keyframes geo-search-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.geo-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+}
+.geo-search-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: #cfe3eecc;
+}
+.geo-search-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.geo-search-field {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  /* 16px keeps iOS Safari from auto-zooming on focus. */
+  font-size: 16px;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.geo-search-field::placeholder {
+  color: #ffffff8c;
+}
+.geo-search-field::-webkit-search-cancel-button {
+  display: none;
+}
+.geo-search-close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #ffffff10;
+  color: #ffffffcc;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.geo-search-close:is(:hover, :focus-visible) {
+  background: #ffffff1f;
+  color: #fff;
+}
+.geo-search-close:focus-visible {
+  outline: 1px solid #9fc4d4aa;
+  outline-offset: 2px;
+}
+.geo-search-list {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: min(52dvh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid #ffffff1a;
+  scrollbar-width: thin;
+}
+.geo-search-list[hidden] {
+  display: none;
+}
+.geo-search-empty {
+  padding: 16px 14px;
+  color: #ffffff99;
+  font-size: 14px;
+  text-align: center;
+}
+#geo-search-results .geo-result,
+.geo-search-list .geo-result {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
   width: 100%;
+  box-sizing: border-box;
   min-height: 42px;
   padding: 6px 12px;
   border: 0;
@@ -1392,13 +1610,42 @@ html.guest-earth .geo-search {
   text-align: left;
   cursor: pointer;
 }
-#geo-search-results .geo-result small {
+.geo-search-list .geo-result {
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.geo-search-list .geo-result span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#geo-search-results .geo-result small,
+.geo-search-list .geo-result small {
+  flex: none;
   color: #ffffff8c;
   font-size: 11px;
   white-space: nowrap;
 }
-#geo-search-results .geo-result:is(:hover, .is-active) {
+#geo-search-results .geo-result:is(:hover, .is-active),
+.geo-search-list .geo-result:is(:hover, .is-active) {
   background: #ffffff1c;
+}
+@media (max-width: 760px) {
+  .geo-search-overlay {
+    /* Higher on phones so the panel and results stay clear of the
+       on-screen keyboard; dvh tracks the keyboard opening. */
+    padding: 13dvh 4vw 16px;
+  }
+  .geo-search-list {
+    max-height: min(48dvh, 420px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .geo-search-panel {
+    animation: none;
+  }
 }
 @media (max-width: 760px) {
   .earth-mini {

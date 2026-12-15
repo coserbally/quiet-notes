@@ -15,6 +15,14 @@ export interface TravelEarthHandle {
   resize: () => void;
 }
 
+export interface TravelEarthHooks {
+  /** Real loading stages, 0..1: map created, style, first tile. */
+  onProgress?: (progress: number) => void;
+  /** Base imagery painted and interaction live. */
+  onReady?: () => void;
+  onError?: () => void;
+}
+
 /**
  * Guest-only globe for the travel page.
  *
@@ -31,10 +39,13 @@ export function initTravelEarth(
   root: HTMLElement,
   entries: TravelEarthEntry[],
   cosmos?: CosmosScene,
+  hooks?: TravelEarthHooks,
 ): TravelEarthHandle {
   const container = root.querySelector<HTMLElement>('[data-earth-map]');
-  const status = root.querySelector<HTMLElement>('[data-earth-status]');
-  if (!container) return { destroy: () => {}, resize: () => {} };
+  if (!container) {
+    hooks?.onError?.();
+    return { destroy: () => {}, resize: () => {} };
+  }
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const narrow = () => container.clientWidth < 640;
@@ -204,7 +215,8 @@ export function initTravelEarth(
         ],
       },
       center: [112, 26],
-      zoom: narrow() ? 1.05 : 1.55,
+      zoom:
+        container.clientHeight < 500 ? 0.95 : narrow() ? 1.05 : 1.55,
       minZoom: 0.9,
       // Deep enough to read streets in visited cities; the detail
       // source stays sharp to z18, so z16 never magnifies a bitmap.
@@ -221,17 +233,41 @@ export function initTravelEarth(
     });
   } catch {
     root.classList.add('earth-unavailable');
-    if (status) {
-      status.hidden = false;
-      status.dataset.i18n = 'earthError';
-      document.dispatchEvent(new Event('earth-status'));
-    }
+    hooks?.onError?.();
     return { destroy: () => {}, resize: () => {} };
   }
+  hooks?.onProgress?.(0.55);
 
   // Sunlight shading disc inside the canvas container, added before
   // any marker element so markers always paint above the terminator.
   if (cosmos) map.getCanvasContainer().append(cosmos.shade);
+
+  // Real day/night: geographic terminator + city lights, loaded
+  // asynchronously so it never blocks first paint. The overlay
+  // canvas sits above the tiles and below the markers; if the
+  // chunk fails the globe simply keeps its atmosphere glow.
+  let dayNight: { destroy: () => void; refresh: () => void } | undefined;
+  let dayNightWanted = true;
+  const stageEl = root.querySelector<HTMLElement>('.travel-earth-stage');
+  import('./travel-earth-daynight')
+    .then(({ initDayNight }) => {
+      if (dayNightWanted && stageEl) {
+        dayNight = initDayNight(map, stageEl);
+      }
+    })
+    .catch(() => undefined);
+
+  // Boundary light particles after a geo search: listens for the
+  // 'earth-boundary-glow' event geo search dispatches, loads real
+  // boundary data on first use, and dissolves after ~2s.
+  let boundaryGlow: { destroy: () => void } | undefined;
+  import('./travel-earth-boundary')
+    .then(({ initBoundaryGlow }) => {
+      if (dayNightWanted && stageEl) {
+        boundaryGlow = initBoundaryGlow(map, stageEl);
+      }
+    })
+    .catch(() => undefined);
 
   map.addControl(
     new maplibregl.NavigationControl({
@@ -241,10 +277,9 @@ export function initTravelEarth(
     // Bottom-right: the top-right corner belongs to the site menu.
     'bottom-right',
   );
-  // No AttributionControl: the ⓘ button cluttered the corner above
-  // the zoom buttons. Tile attribution (EOX/Copernicus, Mapterhorn)
-  // lives as a quiet line inside the top-right menu instead
-  // (.earth-attribution in Layout.astro, guest-earth only).
+  // No AttributionControl and no visible attribution text anywhere
+  // in the UI (owner's request); data-source credits live in the
+  // README and the style sources' attribution fields above.
   map.touchZoomRotate.enable();
   map.scrollZoom.enable();
   map.doubleClickZoom.enable();
@@ -685,12 +720,19 @@ export function initTravelEarth(
     if (loaded) return;
     loaded = true;
     root.classList.add('earth-ready');
-    if (status) status.hidden = true;
+    hooks?.onProgress?.(1);
+    hooks?.onReady?.();
     scheduleTerrain();
     prefetchNeighbours();
   };
+  map.on('styledata', () => {
+    if (!loaded) hooks?.onProgress?.(0.7);
+  });
   map.on('sourcedata', (event) => {
-    if (event.sourceId === 'satellite' && event.tile) markReady();
+    if (event.sourceId === 'satellite' && event.tile) {
+      hooks?.onProgress?.(0.9);
+      markReady();
+    }
   });
   map.on('load', () => {
     markReady();
@@ -705,11 +747,8 @@ export function initTravelEarth(
       if (map.getLayer('detail')) map.removeLayer('detail');
       return;
     }
-    if (!loaded && status) {
-      status.hidden = false;
-      status.dataset.i18n = 'earthSlow';
-      document.dispatchEvent(new Event('earth-status'));
-    }
+    // Tile errors before first paint are surfaced by the loading
+    // screen's timeout/retry path, not by an in-globe notice.
   });
 
   const observer = new ResizeObserver(() => map.resize());
@@ -728,6 +767,9 @@ export function initTravelEarth(
       observer.disconnect();
       captions.forEach(watcher => watcher.disconnect());
       removeEventListener('orientationchange', onOrientation);
+      dayNightWanted = false;
+      dayNight?.destroy();
+      boundaryGlow?.destroy();
       mini.destroy();
       destroyGeoSearch();
       map.remove();

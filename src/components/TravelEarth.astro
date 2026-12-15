@@ -30,15 +30,7 @@ const { entries } = Astro.props;
         </p>
       </div>
       <div class="travel-earth-stage">
-        {/* Zero-byte CSS planet shown instantly while the MapLibre
-            chunk and satellite tiles load; fades out on first tile. */}
-        <div class="travel-earth-placeholder" aria-hidden="true">
-          <span class="travel-earth-sphere" />
-        </div>
         <div class="travel-earth-map" data-earth-map />
-        <p class="travel-earth-status" data-earth-status data-i18n="earthLoading" role="status">
-          正在加载地球影像…
-        </p>
       </div>
       <nav class="travel-earth-chips" aria-label="已点亮的地方">
         {entries.map((entry) => (
@@ -50,20 +42,101 @@ const { entries } = Astro.props;
           </a>
         ))}
       </nav>
+      {/* Guest loading cover: sunrise-over-earth artwork, shown only
+          while the globe loads. The <img> ships without src; the
+          module script dynamically imports the embedded WebP (960 or
+          1920, chosen by viewport) only on the guest path, so the
+          signed-in owner never downloads it. */}
+      <div
+        class="earth-loading-overlay"
+        data-earth-loading
+        role="status"
+        aria-live="polite"
+        hidden
+      >
+        <img
+          class="earth-loading-img"
+          data-earth-loading-img
+          alt=""
+          decoding="async"
+          fetchpriority="high"
+        />
+        <div class="earth-loading-glow" aria-hidden="true" />
+        <div class="earth-loading-ui">
+          <p
+            class="earth-loading-text"
+            data-earth-loading-text
+            data-i18n="earthWorldLoading"
+          >
+            正在加载世界，请稍候……
+          </p>
+          <div class="earth-loading-bar" aria-hidden="true">
+            <span class="earth-loading-bar-fill" />
+          </div>
+          <button
+            type="button"
+            class="earth-loading-retry"
+            data-earth-retry
+            data-i18n="earthRetry"
+            hidden
+          >
+            重新加载
+          </button>
+        </div>
+      </div>
     </section>
     <script is:inline>
       // Anti-flash: a stored GitHub session means this might be the
       // owner, so keep the globe hidden until auth resolves. Guests
-      // (no token) see it immediately; app.ts dispatches
+      // (no token) see the loading cover immediately; app.ts dispatches
       // 'ethanverse:owner-change' for login/logout/invalid sessions.
       (() => {
         const show = () => {
           const section = document.querySelector('[data-travel-earth]');
           if (!section) return;
-          document.documentElement.classList.add('guest-earth');
+          const root = document.documentElement;
+          root.classList.add('guest-earth');
+          // Hide menu/controls from the first frame; the module
+          // script removes this once the globe is ready.
+          root.classList.add('earth-loading');
           section.removeAttribute('hidden');
-          // Guests only: warm up tile/flag connections while the
-          // globe chunk downloads. The owner never pays for these.
+          // Set the loading copy in the visitor's language right away
+          // so English guests never flash the Chinese default before
+          // app.ts runs (it later re-applies the same strings via
+          // [data-i18n]).
+          let lang = 'zh';
+          try {
+            const saved = localStorage.getItem('language');
+            lang =
+              saved === 'en' || saved === 'zh'
+                ? saved
+                : navigator.language.startsWith('zh')
+                  ? 'zh'
+                  : 'en';
+          } catch {
+            lang = navigator.language.startsWith('zh') ? 'zh' : 'en';
+          }
+          root.lang = lang === 'en' ? 'en' : 'zh-CN';
+          root.dataset.lang = lang;
+          const overlay = section.querySelector('[data-earth-loading]');
+          if (overlay) {
+            const text = overlay.querySelector('[data-earth-loading-text]');
+            const retry = overlay.querySelector('[data-earth-retry]');
+            if (text) {
+              text.textContent =
+                lang === 'en'
+                  ? 'Loading the world, please wait...'
+                  : '正在加载世界，请稍候……';
+            }
+            if (retry) {
+              retry.textContent = lang === 'en' ? 'Try again' : '重新加载';
+            }
+            overlay.style.setProperty('--earth-load-progress', '0.08');
+            overlay.dataset.since = String(Date.now());
+            overlay.removeAttribute('hidden');
+          }
+          // Warm up tile/flag connections while the globe chunk
+          // downloads. The owner never pays for these.
           const warm = (href, cors) => {
             const link = document.createElement('link');
             link.rel = 'preconnect';
@@ -88,6 +161,15 @@ const { entries } = Astro.props;
       import type { TravelEarthHandle } from '../scripts/travel-earth';
       import type { CosmosScene } from '../scripts/travel-earth-cosmos';
 
+      // Progress/ready hooks the globe reports through. Declared here
+      // (and applied via a cast below) so this component works both
+      // before and after travel-earth.ts grows the parameter.
+      interface EarthLoadHooks {
+        onProgress?: (p: number) => void;
+        onReady?: () => void;
+        onError?: () => void;
+      }
+
       const section = document.querySelector<HTMLElement>(
         '[data-travel-earth]',
       );
@@ -95,10 +177,202 @@ const { entries } = Astro.props;
         const entries = JSON.parse(
           section.dataset.entries || '[]',
         ) as TravelEarthEntry[];
+        const overlay = section.querySelector<HTMLElement>(
+          '[data-earth-loading]',
+        );
+        const overlayImg = section.querySelector<HTMLImageElement>(
+          '[data-earth-loading-img]',
+        );
+        const overlayText = section.querySelector<HTMLElement>(
+          '[data-earth-loading-text]',
+        );
+        const retryButton = section.querySelector<HTMLButtonElement>(
+          '[data-earth-retry]',
+        );
+
+        const COPY = {
+          zh: {
+            earthWorldLoading: '正在加载世界，请稍候……',
+            earthLoadFailed: '世界没能加载出来，请重试。',
+            earthRetry: '重新加载',
+          },
+          en: {
+            earthWorldLoading: 'Loading the world, please wait...',
+            earthLoadFailed: 'The world could not load. Please try again.',
+            earthRetry: 'Try again',
+          },
+        } as const;
+        type CopyKey = keyof (typeof COPY)['zh'];
+        // app.ts owns language state; mirror its resolution so copy
+        // set here matches what translate() will apply via data-i18n.
+        const currentLang = (): 'zh' | 'en' => {
+          const fromHtml = document.documentElement.dataset.lang;
+          if (fromHtml === 'en' || fromHtml === 'zh') return fromHtml;
+          try {
+            const saved = localStorage.getItem('language');
+            if (saved === 'en' || saved === 'zh') return saved;
+          } catch {}
+          return navigator.language.startsWith('zh') ? 'zh' : 'en';
+        };
+        const setCopy = (key: CopyKey) => {
+          if (!overlayText) return;
+          overlayText.dataset.i18n = key;
+          overlayText.textContent = COPY[currentLang()][key];
+        };
+
         let handle: TravelEarthHandle | undefined;
         let cosmos: CosmosScene | undefined;
-        let loading: Promise<void> | undefined;
         let wanted = false;
+        let phase: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
+        // Bumped on hide/retry so stale async work from a previous
+        // attempt can never resurrect the globe or the cover.
+        let generation = 0;
+
+        // --- progress -------------------------------------------------
+        // Stage milestones set the goal; while waiting for the first
+        // tile the goal creeps exponentially toward 0.85 and stalls
+        // there — it only completes on a real ready signal.
+        let shown = 0;
+        let goal = 0;
+        let creepTimer: number | undefined;
+        let timeoutTimer: number | undefined;
+        let leaveTimer: number | undefined;
+
+        const paintProgress = () => {
+          overlay?.style.setProperty(
+            '--earth-load-progress',
+            shown.toFixed(3),
+          );
+        };
+        const advanceTo = (p: number) => {
+          goal = Math.max(goal, Math.min(p, 1));
+          shown = Math.max(shown, Math.min(goal, 1));
+          paintProgress();
+        };
+        const stopTimers = () => {
+          if (creepTimer !== undefined) clearInterval(creepTimer);
+          if (timeoutTimer !== undefined) clearTimeout(timeoutTimer);
+          if (leaveTimer !== undefined) clearTimeout(leaveTimer);
+          creepTimer = timeoutTimer = leaveTimer = undefined;
+        };
+        const startCreep = () => {
+          if (creepTimer !== undefined) return;
+          creepTimer = window.setInterval(() => {
+            if (phase !== 'loading') return;
+            if (goal < 0.85) goal += (0.85 - goal) * 0.045;
+            // Ease the painted value toward the goal; the CSS
+            // transition on the bar smooths the remaining steps.
+            shown += (goal - shown) * 0.35;
+            if (goal - shown < 0.001) shown = goal;
+            paintProgress();
+          }, 160);
+        };
+
+        let coverImageRequested = false;
+        const ensureCoverImage = () => {
+          if (
+            !overlayImg ||
+            overlayImg.getAttribute('src') ||
+            coverImageRequested
+          )
+            return;
+          coverImageRequested = true;
+          // Embedded WebP, one chunk per size so only the chosen
+          // tier downloads. Mirrors the old srcset choice: the
+          // smallest tier covering viewport width x DPR.
+          const need = innerWidth * Math.min(devicePixelRatio || 1, 2);
+          const load =
+            need <= 960
+              ? import('../scripts/travel-earth-loading-image-960').then(
+                  (m) => m.EARTH_LOADING_960_DATA_URI,
+                )
+              : import('../scripts/travel-earth-loading-image-1920').then(
+                  (m) => m.EARTH_LOADING_1920_DATA_URI,
+                );
+          load
+            .then((uri) => {
+              if (overlayImg && !overlayImg.getAttribute('src')) {
+                overlayImg.src = uri;
+              }
+            })
+            .catch(() => {
+              // Cover stays near-black with copy/progress; the globe
+              // itself is unaffected.
+              coverImageRequested = false;
+            });
+        };
+
+        const beginLoadingUi = () => {
+          document.documentElement.classList.add('earth-loading');
+          ensureCoverImage();
+          setCopy('earthWorldLoading');
+          if (retryButton) {
+            retryButton.hidden = true;
+            retryButton.textContent = COPY[currentLang()].earthRetry;
+          }
+          shown = 0;
+          goal = 0;
+          advanceTo(0.08);
+          overlay?.classList.remove('is-leaving');
+          if (overlay) overlay.hidden = false;
+          // 25s budget from when the cover first appeared (the inline
+          // script stamps data-since; retries/logout restamp it).
+          const since = Number(overlay?.dataset.since || 0);
+          const elapsed = since ? Date.now() - since : 0;
+          const budget = Math.max(1000, 25_000 - elapsed);
+          if (timeoutTimer !== undefined) clearTimeout(timeoutTimer);
+          const gen = generation;
+          timeoutTimer = window.setTimeout(() => {
+            if (gen === generation && phase === 'loading') fail();
+          }, budget);
+        };
+
+        const finishReady = () => {
+          if (phase === 'ready' || !wanted) return;
+          // Also recovers from the failed state if tiles land late.
+          phase = 'ready';
+          if (creepTimer !== undefined) clearInterval(creepTimer);
+          if (timeoutTimer !== undefined) clearTimeout(timeoutTimer);
+          creepTimer = timeoutTimer = undefined;
+          if (retryButton) retryButton.hidden = true;
+          advanceTo(1);
+          const gen = generation;
+          // Let the bar visibly fill, then fade the whole cover out
+          // and bring the menu/controls back as it lifts.
+          leaveTimer = window.setTimeout(() => {
+            if (gen !== generation || phase !== 'ready') return;
+            overlay?.classList.add('is-leaving');
+            document.documentElement.classList.remove('earth-loading');
+            leaveTimer = window.setTimeout(() => {
+              if (gen !== generation) return;
+              if (overlay) overlay.hidden = true;
+              overlay?.classList.remove('is-leaving');
+            }, 750);
+          }, 350);
+        };
+
+        const fail = () => {
+          if (phase === 'ready' || phase === 'failed' || !wanted) return;
+          phase = 'failed';
+          if (creepTimer !== undefined) clearInterval(creepTimer);
+          if (timeoutTimer !== undefined) clearTimeout(timeoutTimer);
+          creepTimer = timeoutTimer = undefined;
+          // Cover (and its background) stays; only the copy changes
+          // and the retry affordance appears. earth-loading stays on
+          // so the menu does not pop over the failure state.
+          setCopy('earthLoadFailed');
+          if (retryButton) {
+            retryButton.textContent = COPY[currentLang()].earthRetry;
+            retryButton.hidden = false;
+          }
+          if (overlay) overlay.hidden = false;
+        };
+
+        // Fallback ready signal: travel-earth.ts adds .earth-ready on
+        // first tile even if the hooks above are not wired yet.
+        new MutationObserver(() => {
+          if (section.classList.contains('earth-ready')) finishReady();
+        }).observe(section, { attributes: true, attributeFilter: ['class'] });
 
         let warmed = false;
         const show = () => {
@@ -113,10 +387,22 @@ const { entries } = Astro.props;
             link.crossOrigin = 'anonymous';
             document.head.append(link);
           }
-          if (handle) {
+          if (phase === 'ready' && handle) {
             handle.resize();
             return;
           }
+          if (phase === 'loading' || phase === 'failed') {
+            // Already on its way (or awaiting retry): just make sure
+            // the cover is up, without resetting progress or timers.
+            document.documentElement.classList.add('earth-loading');
+            ensureCoverImage();
+            if (overlay) overlay.hidden = false;
+            return;
+          }
+          phase = 'loading';
+          const gen = ++generation;
+          section.classList.remove('earth-ready', 'earth-unavailable');
+          beginLoadingUi();
           // Deep space loads in parallel with the globe chunk: it
           // has no MapLibre dependency, so stars are up before the
           // first satellite tile. Guests only, like everything here.
@@ -125,46 +411,89 @@ const { entries } = Astro.props;
           );
           const cosmosReady = import('../scripts/travel-earth-cosmos')
             .then((cosmosModule) => {
-              if (wanted && stage && !cosmos) {
+              if (gen !== generation || !wanted) return undefined;
+              if (stage && !cosmos) {
                 cosmos = cosmosModule.initCosmosScene(stage);
               }
+              advanceTo(0.3);
               return cosmos;
             })
             .catch(() => undefined);
-          loading ??= Promise.all([
-            import('../scripts/travel-earth'),
-            cosmosReady,
-          ])
+          Promise.all([import('../scripts/travel-earth'), cosmosReady])
             .then(([{ initTravelEarth }, scene]) => {
-              if (!wanted || handle) return;
-              handle = initTravelEarth(section, entries, scene);
+              if (gen !== generation || !wanted || handle) return;
+              advanceTo(0.5);
+              const hooks: EarthLoadHooks = {
+                onProgress: (p) => {
+                  if (gen === generation && phase === 'loading')
+                    advanceTo(p);
+                },
+                onReady: () => {
+                  if (gen === generation) finishReady();
+                },
+                onError: () => {
+                  if (gen === generation) fail();
+                },
+              };
+              const init = initTravelEarth as (
+                root: HTMLElement,
+                list: TravelEarthEntry[],
+                scene: CosmosScene | undefined,
+                hooks?: EarthLoadHooks,
+              ) => TravelEarthHandle;
+              handle = init(section, entries, scene, hooks);
+              // Init done: creep toward the 0.85 ceiling while the
+              // first tiles stream in.
+              if (phase === 'loading') startCreep();
+              if (section.classList.contains('earth-ready')) finishReady();
             })
             .catch(() => {
-              section.classList.add('earth-unavailable');
-              const status = section.querySelector<HTMLElement>(
-                '[data-earth-status]',
-              );
-              if (status) {
-                status.hidden = false;
-                status.dataset.i18n = 'earthError';
-                document.dispatchEvent(new Event('earth-status'));
-              }
-            })
-            .finally(() => {
-              loading = undefined;
+              if (gen === generation) fail();
             });
         };
 
-        const hide = () => {
-          wanted = false;
-          document.documentElement.classList.remove('guest-earth');
-          section.hidden = true;
+        const teardown = () => {
           handle?.destroy();
           handle = undefined;
           cosmos?.destroy();
           cosmos = undefined;
-          section.classList.remove('earth-ready');
+          section.classList.remove('earth-ready', 'earth-unavailable');
         };
+
+        const hide = () => {
+          wanted = false;
+          generation++;
+          phase = 'idle';
+          stopTimers();
+          document.documentElement.classList.remove(
+            'guest-earth',
+            'earth-loading',
+          );
+          section.hidden = true;
+          if (overlay) {
+            overlay.hidden = true;
+            overlay.classList.remove('is-leaving');
+            delete overlay.dataset.since;
+          }
+          if (retryButton) retryButton.hidden = true;
+          setCopy('earthWorldLoading');
+          shown = 0;
+          goal = 0;
+          paintProgress();
+          teardown();
+        };
+
+        retryButton?.addEventListener('click', () => {
+          if (phase !== 'failed') return;
+          // Full reload of the globe: drop the old handle/cosmos and
+          // run the guest show flow again (cover image is cached).
+          generation++;
+          phase = 'idle';
+          stopTimers();
+          teardown();
+          if (overlay) overlay.dataset.since = String(Date.now());
+          show();
+        });
 
         // Initial state mirrors the inline anti-flash script: no token
         // means guest; a token means wait for auth to resolve.
