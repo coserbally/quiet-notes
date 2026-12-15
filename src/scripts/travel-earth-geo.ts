@@ -1,17 +1,5 @@
 import type * as maplibregl from 'maplibre-gl';
 
-/**
- * Geographic locator for the guest globe menu.
- *
- * Replaces article search only inside the guest travel menu: every
- * country in the world plus China's provinces / SARs / Taiwan can
- * be found by Chinese or English name, short name or fuzzy match,
- * whether or not a travel record exists there. The place index
- * (~54KB) is lazy-loaded on first focus so first paint pays
- * nothing. Selecting a place closes the menu and flies the globe
- * there with a zoom fitted to the place's real extent.
- */
-
 interface GeoPlace {
   id: string;
   kind: 'country' | 'province';
@@ -67,121 +55,172 @@ export function fitZoom(
   return Math.max(1.3, Math.min(11, Math.min(zLng, zLat)));
 }
 
-function ringPolygon(lng: number, lat: number, radiusKm: number) {
-  const points: [number, number][] = [];
-  const d = radiusKm / 6371;
-  const phi1 = (lat * Math.PI) / 180;
-  const lambda1 = (lng * Math.PI) / 180;
-  for (let i = 0; i <= 72; i++) {
-    const bearing = (i / 72) * Math.PI * 2;
-    const phi2 = Math.asin(
-      Math.sin(phi1) * Math.cos(d) +
-        Math.cos(phi1) * Math.sin(d) * Math.cos(bearing),
-    );
-    const lambda2 =
-      lambda1 +
-      Math.atan2(
-        Math.sin(bearing) * Math.sin(d) * Math.cos(phi1),
-        Math.cos(d) - Math.sin(phi1) * Math.sin(phi2),
-      );
-    points.push([(lambda2 * 180) / Math.PI, (phi2 * 180) / Math.PI]);
-  }
-  return {
-    type: 'Feature' as const,
-    properties: {},
-    geometry: { type: 'Polygon' as const, coordinates: [points] },
-  };
-}
+type GeoLang = 'zh' | 'en';
 
+const GEO_STRINGS: Record<
+  GeoLang,
+  {
+    placeholder: string;
+    close: string;
+    loading: string;
+    empty: string;
+    failed: string;
+  }
+> = {
+  zh: {
+    placeholder: '探索世界',
+    close: '关闭搜索',
+    loading: '正在加载…',
+    empty: '没有匹配的国家或省份',
+    failed: '加载失败，请重试',
+  },
+  en: {
+    placeholder: 'Explore the world',
+    close: 'Close search',
+    loading: 'Loading…',
+    empty: 'No matching country or province',
+    failed: 'Failed to load, please retry',
+  },
+};
+
+/**
+ * Geographic locator overlay for the guest globe.
+ *
+ * The menu only carries an entry point: `#geo-search-open` once the
+ * layout ships it, or the legacy `#geo-search-input` until then
+ * (focusing / tapping it opens the overlay instead of typing in the
+ * menu). Triggers are bound by delegation, so the markup swap needs
+ * no change here. The overlay itself is built at runtime, floats
+ * over the upper middle of the page, and is removed on destroy.
+ *
+ * Selecting a place closes the overlay, flies the globe there with
+ * a zoom fitted to the place's real extent, keeps the soft ring
+ * glow, and dispatches `earth-boundary-glow` on window with
+ * `{ id, kind, lng, lat, bbox }` for the boundary-particle module.
+ */
 export function setupGeoSearch(
   map: maplibregl.Map,
   onLocateStart: () => void,
 ): () => void {
-  const input = document.querySelector<HTMLInputElement>('#geo-search-input');
-  const list = document.querySelector<HTMLUListElement>('#geo-search-results');
-  if (!input || !list) return () => {};
+  // A previous instance that was never destroyed (HMR / re-init)
+  // must not leave a second overlay behind.
+  document.querySelector('.geo-search-overlay')?.remove();
+  const legacyList = document.querySelector<HTMLUListElement>(
+    '#geo-search-results',
+  );
+  if (legacyList) legacyList.hidden = true;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'geo-search-overlay';
+  overlay.hidden = true;
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+
+  const panel = document.createElement('div');
+  panel.className = 'geo-search-panel';
+
+  const bar = document.createElement('div');
+  bar.className = 'geo-search-bar';
+
+  const icon = document.createElement('span');
+  icon.className = 'geo-search-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.innerHTML =
+    '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/>' +
+    '<path d="m20 20-3.8-3.8"/></svg>';
+
+  const input = document.createElement('input');
+  input.className = 'geo-search-field';
+  input.type = 'search';
+  input.autocomplete = 'off';
+  input.autocapitalize = 'off';
+  input.spellcheck = false;
+  input.setAttribute('enterkeyhint', 'search');
+  // app.ts translate() syncs [data-placeholder] inputs (and their
+  // aria-label) to the single current language on every toggle.
+  input.dataset.placeholder = 'geoSearchPlaceholder';
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
+  input.setAttribute('aria-controls', 'geo-search-overlay-results');
+
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.className = 'geo-search-close';
+  closeButton.textContent = '×';
+
+  const list = document.createElement('ul');
+  list.className = 'geo-search-list';
+  list.id = 'geo-search-overlay-results';
+  list.hidden = true;
+  list.setAttribute('role', 'listbox');
+
+  bar.append(icon, input, closeButton);
+  panel.append(bar, list);
+  overlay.append(panel);
+  document.body.append(overlay);
 
   let places: GeoPlace[] | null = null;
   let loading: Promise<void> | null = null;
+  let loadFailed = false;
   let results: GeoPlace[] = [];
   let active = -1;
-  let glowRaf = 0;
+  let isOpen = false;
   let destroyed = false;
 
-  const ensureData = () => {
-    loading ??= import('../data/geo-places.json').then((mod) => {
-      places = (mod.default as { places: GeoPlace[] }).places;
-      render();
-    });
-    return loading;
-  };
+  function currentLang(explicit?: string | null): GeoLang {
+    if (explicit === 'en' || explicit === 'zh') return explicit;
+    const root = document.documentElement;
+    if (root.dataset.lang === 'en' || root.dataset.lang === 'zh')
+      return root.dataset.lang;
+    return root.lang.toLowerCase().startsWith('en') ? 'en' : 'zh';
+  }
 
-  const closeMenu = () => {
-    const details = input.closest('details');
-    if (details) details.open = false;
-    list.hidden = true;
-    input.blur();
-  };
-
-  const glow = (place: GeoPlace, flightMs = 0) => {
-    const radiusKm = Math.max(
-      22,
-      Math.min(2600, Math.sqrt(Math.max(20, place.area) / Math.PI) * 0.92),
-    );
-    const data = ringPolygon(place.lng, place.lat, radiusKm);
-    const source = map.getSource('geo-glow') as
-      | maplibregl.GeoJSONSource
-      | undefined;
-    if (source) {
-      source.setData(data);
-    } else if (map.isStyleLoaded()) {
-      map.addSource('geo-glow', { type: 'geojson', data });
-      map.addLayer({
-        id: 'geo-glow-fill',
-        type: 'fill',
-        source: 'geo-glow',
-        paint: { 'fill-color': '#ffd98a', 'fill-opacity': 0.1 },
-      });
-      map.addLayer({
-        id: 'geo-glow-line',
-        type: 'line',
-        source: 'geo-glow',
-        paint: {
-          'line-color': '#ffe3a3',
-          'line-width': 1.6,
-          'line-opacity': 0.85,
-          'line-blur': 1.2,
-        },
-      });
-    } else {
-      return;
+  function applyLanguage(explicit?: string | null) {
+    const strings = GEO_STRINGS[currentLang(explicit)];
+    // Single-language placeholder / labels, never bilingual.
+    input.placeholder = strings.placeholder;
+    input.setAttribute('aria-label', strings.placeholder);
+    overlay.setAttribute('aria-label', strings.placeholder);
+    closeButton.setAttribute('aria-label', strings.close);
+    closeButton.title = strings.close;
+    // Until the layout swaps in the entry button, the legacy menu
+    // input is still visible before it is tapped: keep it in sync.
+    const legacyInput =
+      document.querySelector<HTMLInputElement>('#geo-search-input');
+    if (legacyInput) {
+      legacyInput.placeholder = strings.placeholder;
+      legacyInput.setAttribute('aria-label', strings.placeholder);
     }
-    cancelAnimationFrame(glowRaf);
-    const started = performance.now() + Math.max(0, flightMs - 900);
-    const fade = (now: number) => {
-      if (destroyed) return;
-      const t = (now - started) / 3400;
-      if (t < 0) { glowRaf = requestAnimationFrame(fade); return; }
-      if (t >= 1) {
-        if (map.getLayer('geo-glow-fill'))
-          map.setPaintProperty('geo-glow-fill', 'fill-opacity', 0);
-        if (map.getLayer('geo-glow-line'))
-          map.setPaintProperty('geo-glow-line', 'line-opacity', 0);
-        return;
-      }
-      // Hold briefly after arrival, then melt away.
-      const k = t < 0.45 ? 1 : 1 - (t - 0.45) / 0.55;
-      if (map.getLayer('geo-glow-fill'))
-        map.setPaintProperty('geo-glow-fill', 'fill-opacity', 0.1 * k);
-      if (map.getLayer('geo-glow-line'))
-        map.setPaintProperty('geo-glow-line', 'line-opacity', 0.85 * k);
-      glowRaf = requestAnimationFrame(fade);
-    };
-    glowRaf = requestAnimationFrame(fade);
-  };
+  }
 
-  const locate = (place: GeoPlace) => {
-    closeMenu();
+  function ensureData() {
+    if (places) return Promise.resolve();
+    loading ??= import('../data/geo-places.json')
+      .then((mod) => {
+        places = (mod.default as { places: GeoPlace[] }).places;
+        loadFailed = false;
+      })
+      .catch(() => {
+        loadFailed = true;
+        loading = null; // allow a retry on the next keystroke / open
+      })
+      .then(() => render(true));
+    return loading;
+  }
+
+  function closeMenuDetails(trigger?: Element | null) {
+    trigger?.closest('details')?.removeAttribute('open');
+    document
+      .querySelectorAll<HTMLDetailsElement>('details.home-account')
+      .forEach((details) => {
+        details.open = false;
+      });
+  }
+
+  function locate(place: GeoPlace) {
+    close();
+    closeMenuDetails();
     onLocateStart();
     const container = map.getContainer();
     const zoom = fitZoom(place, container.clientWidth, container.clientHeight);
@@ -190,6 +229,20 @@ export function setupGeoSearch(
     const dLat = Math.abs(place.lat - center.lat);
     const distance = Math.hypot(dLng, dLat);
     const duration = Math.min(4200, 1900 + distance * 14);
+    // Boundary particles sync their start with the flight.
+    window.dispatchEvent(
+      new CustomEvent('earth-boundary-glow', {
+        detail: {
+          id: place.id,
+          kind: place.kind,
+          lng: place.lng,
+          lat: place.lat,
+          bbox: place.bbox ? ([...place.bbox] as GeoPlace['bbox']) : null,
+          // Light the boundary as the flight arrives, not at takeoff.
+          delayMs: Math.max(0, duration - 900),
+        },
+      }),
+    );
     map.flyTo({
       center: [place.lng, place.lat],
       zoom,
@@ -197,18 +250,65 @@ export function setupGeoSearch(
       curve: 1.35,
       essential: true,
     });
-    glow(place, duration);
     input.value = '';
+    const legacyInput =
+      document.querySelector<HTMLInputElement>('#geo-search-input');
+    if (legacyInput) legacyInput.value = '';
     results = [];
     active = -1;
-  };
+    list.hidden = true;
+    list.replaceChildren();
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+  }
 
-  const render = () => {
+  function paintActive(scroll = false) {
+    list.querySelectorAll('.geo-result').forEach((el, index) => {
+      const isActive = index === active;
+      el.classList.toggle('is-active', isActive);
+      el.closest('[role="option"]')?.setAttribute(
+        'aria-selected',
+        String(isActive),
+      );
+      if (isActive && scroll) el.scrollIntoView({ block: 'nearest' });
+    });
+    if (active >= 0 && results[active]) {
+      input.setAttribute(
+        'aria-activedescendant',
+        `geo-search-option-${active}`,
+      );
+    } else {
+      input.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function renderNote(text: string) {
+    const item = document.createElement('li');
+    item.className = 'geo-search-empty';
+    item.textContent = text;
+    list.replaceChildren(item);
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+  }
+
+  function render(keepActive = false) {
+    if (destroyed) return;
     const query = input.value.trim();
-    if (!places || !query) {
+    if (!query) {
+      results = [];
+      active = -1;
       list.hidden = true;
       list.replaceChildren();
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+      return;
+    }
+    const strings = GEO_STRINGS[currentLang()];
+    if (!places) {
       results = [];
+      active = -1;
+      renderNote(loadFailed ? strings.failed : strings.loading);
       return;
     }
     results = places
@@ -217,66 +317,210 @@ export function setupGeoSearch(
       .sort((a, b) => b.s - a.s || b.place.area - a.place.area)
       .slice(0, 8)
       .map((entry) => entry.place);
-    active = results.length ? 0 : -1;
+    if (!results.length) {
+      active = -1;
+      renderNote(strings.empty);
+      return;
+    }
+    active = keepActive && active >= 0 && active < results.length ? active : 0;
     list.replaceChildren(
       ...results.map((place, index) => {
         const item = document.createElement('li');
+        item.id = `geo-search-option-${index}`;
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', String(index === active));
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'geo-result' + (index === active ? ' is-active' : '');
+        button.tabIndex = -1; // keyboard stays in the input (combobox)
+        button.className =
+          'geo-result' + (index === active ? ' is-active' : '');
         const main = document.createElement('span');
         main.textContent = place.zh;
         const sub = document.createElement('small');
         sub.textContent = `${place.en} · ${place.kind === 'province' ? '省份' : '国家'}`;
         button.append(main, sub);
         button.addEventListener('click', () => locate(place));
+        button.addEventListener('mouseenter', () => {
+          if (active !== index) {
+            active = index;
+            paintActive();
+          }
+        });
         item.append(button);
         return item;
       }),
     );
-    list.hidden = results.length === 0;
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    paintActive();
+  }
+
+  function open(trigger?: Element | null) {
+    if (destroyed) return;
+    closeMenuDetails(trigger);
+    applyLanguage();
+    if (!isOpen) {
+      isOpen = true;
+      overlay.hidden = false;
+      document
+        .querySelector('#geo-search-open')
+        ?.setAttribute('aria-expanded', 'true');
+    }
+    void ensureData();
+    render(true);
+    // Synchronous focus inside the tap/click handler so mobile
+    // browsers raise the keyboard; reopening keeps the last query
+    // selected so typing replaces it, searching again just works.
+    input.focus({ preventScroll: true });
+    if (input.value) input.select();
+  }
+
+  function close() {
+    if (!isOpen) return;
+    isOpen = false;
+    overlay.hidden = true;
+    document
+      .querySelector('#geo-search-open')
+      ?.setAttribute('aria-expanded', 'false');
+    input.blur();
+  }
+
+  const onDocumentClick = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    const openButton = target?.closest?.('#geo-search-open');
+    if (openButton) {
+      event.preventDefault();
+      open(openButton);
+      return;
+    }
+    // Fallback while the layout still ships the in-menu input.
+    const legacyInput = target?.closest?.('#geo-search-input');
+    if (legacyInput && !isOpen) open(legacyInput);
   };
 
-  const paintActive = () => {
-    list.querySelectorAll('.geo-result').forEach((el, index) => {
-      el.classList.toggle('is-active', index === active);
-    });
+  const onFocusIn = (event: FocusEvent) => {
+    const target = event.target as Element | null;
+    if (target?.id === 'geo-search-input' && !isOpen) open(target);
+  };
+
+  const onOverlayClick = (event: MouseEvent) => {
+    // Clicking the blank backdrop (not the panel) dismisses.
+    if (event.target === overlay) close();
   };
 
   const onInput = () => {
-    void ensureData().then(render);
+    void ensureData();
     render();
   };
-  const onFocus = () => void ensureData();
-  const onKeydown = (event: KeyboardEvent) => {
+
+  const onInputKeydown = (event: KeyboardEvent) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (!results.length) return;
       event.preventDefault();
       active =
         (active + (event.key === 'ArrowDown' ? 1 : -1) + results.length) %
         results.length;
-      paintActive();
+      paintActive(true);
     } else if (event.key === 'Enter') {
       if (results[active]) {
         event.preventDefault();
         locate(results[active]);
       }
-    } else if (event.key === 'Escape') {
-      event.stopPropagation();
-      list.hidden = true;
-      results = [];
-      active = -1;
     }
   };
+
+  // Capture phase so Escape / Tab are handled before page-level
+  // handlers (menu, dialogs) see them while the overlay is up.
+  const onDocumentKeydown = (event: KeyboardEvent) => {
+    if (!isOpen) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (event.key === 'Tab') {
+      const focusables = [input, closeButton];
+      const index = focusables.indexOf(
+        document.activeElement as HTMLInputElement,
+      );
+      if (index === -1) {
+        event.preventDefault();
+        input.focus({ preventScroll: true });
+      } else if (event.shiftKey && index === 0) {
+        event.preventDefault();
+        closeButton.focus({ preventScroll: true });
+      } else if (!event.shiftKey && index === focusables.length - 1) {
+        event.preventDefault();
+        input.focus({ preventScroll: true });
+      }
+    }
+  };
+
+  // app.ts translate() dispatches this after syncing html lang,
+  // [data-i18n] and [data-placeholder]; re-apply the overlay's own
+  // single-language copy (close label, empty/loading notes).
+  const onLanguageChange = (event: Event) => {
+    const language = (event as CustomEvent<{ language?: string }>).detail
+      ?.language;
+    applyLanguage(language);
+    if (isOpen) render(true);
+  };
+
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== 'language' && event.key !== null) return;
+    applyLanguage(event.newValue);
+    if (isOpen) render(true);
+  };
+
+  const onPageShow = (event: PageTransitionEvent) => {
+    if (!event.persisted) return;
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem('language');
+    } catch {
+      // storage unavailable; fall back to the html attributes
+    }
+    applyLanguage(stored);
+    if (isOpen) render(true);
+  };
+
+  // app.ts flips html lang / data-lang on toggle; follow it live.
+  const langObserver = new MutationObserver(() => {
+    applyLanguage();
+    if (isOpen) render(true);
+  });
+  langObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['lang', 'data-lang'],
+  });
+
+  applyLanguage();
+  document
+    .querySelector('#geo-search-open')
+    ?.setAttribute('aria-expanded', 'false');
+  document.addEventListener('click', onDocumentClick);
+  document.addEventListener('focusin', onFocusIn);
+  document.addEventListener('keydown', onDocumentKeydown, true);
+  overlay.addEventListener('click', onOverlayClick);
+  closeButton.addEventListener('click', close);
   input.addEventListener('input', onInput);
-  input.addEventListener('focus', onFocus);
-  input.addEventListener('keydown', onKeydown);
+  input.addEventListener('keydown', onInputKeydown);
+  window.addEventListener('app:languagechange', onLanguageChange);
+  window.addEventListener('storage', onStorage);
+  window.addEventListener('pageshow', onPageShow);
 
   return () => {
     destroyed = true;
-    cancelAnimationFrame(glowRaf);
+    langObserver.disconnect();
+    document.removeEventListener('click', onDocumentClick);
+    document.removeEventListener('focusin', onFocusIn);
+    document.removeEventListener('keydown', onDocumentKeydown, true);
+    overlay.removeEventListener('click', onOverlayClick);
+    closeButton.removeEventListener('click', close);
     input.removeEventListener('input', onInput);
-    input.removeEventListener('focus', onFocus);
-    input.removeEventListener('keydown', onKeydown);
+    input.removeEventListener('keydown', onInputKeydown);
+    window.removeEventListener('app:languagechange', onLanguageChange);
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener('pageshow', onPageShow);
+    overlay.remove();
   };
 }

@@ -315,16 +315,15 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
               </summary>
               <div class="account-actions">
                 {section === 'travel' && (
-                  <div class="geo-search">
-                    <input
-                      id="geo-search-input"
-                      type="search"
-                      placeholder="探索世界 / Explore the World"
-                      aria-label="探索世界 / Explore the World"
-                      autocomplete="off"
-                    />
-                    <ul id="geo-search-results" hidden></ul>
-                  </div>
+                  <button
+                    type="button"
+                    id="geo-search-open"
+                    class="geo-search-entry"
+                    aria-haspopup="dialog"
+                  >
+                    <Icon name="search" />
+                    <span data-i18n="geoSearchButton">搜索地点</span>
+                  </button>
                 )}
                 <button data-open="search" aria-haspopup="dialog">
                   <Icon name="search" />
@@ -358,20 +357,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
                   <Icon name="github" />
                   <span data-i18n="login">GitHub 登录</span>
                 </button>
-                {section === 'travel' && (
-                  <p class="earth-attribution">
-                    Imagery:{' '}
-                    <a href="https://cloudless.eox.at" target="_blank" rel="noopener">
-                      EOxCloudless
-                    </a>{' '}
-                    by EOX IT Services GmbH (modified Copernicus Sentinel data
-                    2020); detail imagery Esri, Maxar, Earthstar Geographics ·
-                    Terrain:{' '}
-                    <a href="https://mapterhorn.com" target="_blank" rel="noopener">
-                      Mapterhorn
-                    </a>
-                  </p>
-                )}
+                <!-- Earth imagery/terrain attribution: see source code / README -->
               </div>
             </details>
           </div>
