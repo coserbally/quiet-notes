@@ -30,7 +30,7 @@ if (poster?.width !== 540 || poster.height !== 960) throw Error('Invalid portrai
 const widths = [1920,768];
 const stamp = 'src/assets/galaxy.sha256';
 import { createHash } from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 const fingerprint = () => createHash('sha256').update(readFileSync(files[0])).digest('hex');
 if (master || !existsSync(stamp) || readFileSync(stamp,'utf8').trim() !== fingerprint() ||
     !files.every((file,i) => existsSync(file) && compatible(file,widths[i]))) {
@@ -84,4 +84,23 @@ for (const [input, name, size, rate, fps] of [
     copyFileSync(file,output);
     writeFileSync(output+'.sha256',key);
   } finally { rmSync(dir,{recursive:true,force:true}); }
+}
+
+// Mux the shared score into every rendition without re-encoding the picture.
+// Keep the small tiers within their playback budgets on slow connections.
+const audio = 'src/assets/galaxy.m4a';
+const soundDir = 'src/assets/intro-sound';
+mkdirSync(soundDir, {recursive: true});
+for (const suffix of ['', '-medium', '-sm', '-portrait', '-portrait-lite']) {
+  const name = 'galaxy' + suffix + '.mp4';
+  const output = resolve(soundDir, name);
+  const compact = ['-sm', '-portrait', '-portrait-lite'].includes(suffix);
+  execFileSync('ffmpeg', ['-v','error','-y','-i','src/assets/'+name,'-i',audio,
+    '-map','0:v:0','-map','1:a:0','-c:v','copy',
+    ...(compact ? ['-c:a','aac','-b:a',suffix === '-portrait-lite' ? '48k' : '80k'] : ['-c:a','copy']),
+    '-movflags','+faststart',output]);
+  const [picture, sound] = probe(output).streams;
+  if (sound?.codec_name !== 'aac' || sound.channels !== 2 ||
+      Math.abs(Number(sound.duration) - Number(picture.duration)) > 0.05)
+    throw Error('Invalid intro soundtrack: '+name);
 }
