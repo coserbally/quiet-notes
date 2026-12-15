@@ -38,6 +38,13 @@ const [desktop, mobile] = await Promise.all([
     </div>
   </section>
   <script is:inline>
+    // Pages redirects project roots to a directory URL. Keep the short address
+    // in this history entry, including any real query parameters and fragment.
+    const homePath = location.pathname.replace(/\/$/, '') || '/';
+    const homeUrl = homePath + location.search + location.hash;
+    if (location.href !== location.origin + homeUrl) {
+      history.replaceState(history.state, '', homeUrl);
+    }
     const redirectUniverse = () => {
       if (location.hash === '#universe') location.replace(document.querySelector('.home-explore').href);
     };

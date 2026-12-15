@@ -21,9 +21,7 @@ const worlds = [
 <body>
   <main id="universe" class="still">
     <canvas aria-hidden="true"></canvas>
-    <form action={url()}>
-      <button type="submit"><span data-en="← Home">← 首页</span></button>
-    </form>
+    <a class="universe-home" href={url()}><span data-en="← Home">← 首页</span></a>
     <nav aria-label="主导航">
       {worlds.map(([path, key, label, english]) => (
         <a href={url(path)} data-i18n={key} data-en={english}>{label}</a>
@@ -41,7 +39,7 @@ const worlds = [
       root.querySelectorAll<HTMLElement>('[data-en]').forEach(el => el.textContent = el.dataset.en!);
     }
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') location.assign(root.querySelector('form')!.action);
+      if (e.key === 'Escape') location.assign(root.querySelector<HTMLAnchorElement>('.universe-home')!.href);
     });
 
     let session: AbortController | undefined;
