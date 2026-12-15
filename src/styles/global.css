@@ -816,6 +816,17 @@ main {
     0 0 120px rgb(56 130 246 / .16);
 }
 .travel-earth.earth-ready .travel-earth-placeholder { opacity: 0; }
+/* The extra classes are load-bearing: MapLibre adds .maplibregl-map
+   (position: relative) to this same element, and its stylesheet can
+   land after this one depending on chunk import order. At equal
+   specificity the container collapses to height 0 and the globe
+   canvas shrinks to its 300px default, leaving only the starfield.
+   Outrank it explicitly and sit above the cosmos canvas (z 0). */
+.travel-earth-stage > .travel-earth-map.maplibregl-map {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
 .travel-earth-map {
   position: absolute;
   inset: 0;
