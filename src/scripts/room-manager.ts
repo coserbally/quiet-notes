@@ -36,7 +36,8 @@ export async function manageRoom(
  <label>${t('图片', 'Picture')}<input type="file" accept="image/jpeg,image/webp,image/png,image/gif"></label>
  <img hidden alt="" style="max-height:100px;max-width:100%"/>
  <button type="button" hidden>${t('移除图片', 'Remove image')}</button>
- <label>${t('链接（选填）', 'Link (optional)')}<input name="link" maxlength="2048" placeholder="https://…" pattern="https?://.+|posts/[a-zA-Z0-9_\\-]+/"></label>
+ <label hidden id="film-upload">${t('上传视频（MP4 / WebM，最大 10 MB）或填写视频直链', 'Upload MP4 / WebM up to 10 MB or enter a direct video URL')}<input type="file" accept="video/mp4,video/webm"></label>
+ <label>${t('链接（选填）', 'Link (optional)')}<input name="link" maxlength="2048" placeholder="https://…" pattern="https?://.+|/uploads/[a-zA-Z0-9_\\-]+\\.(mp4|webm)|posts/[a-zA-Z0-9_\\-]+/"></label>
  <label>${t('简介或感想（选填）', 'Notes (optional)')}<textarea name="note" maxlength="6000" rows="3"></textarea></label>
  <button class="primary" type="submit">${t('保存并发布', 'Save and publish')}</button>
  <button type="reset">${t('新建', 'New item')}</button></form>
@@ -49,6 +50,14 @@ export async function manageRoom(
     status = d.querySelector<HTMLElement>('[role=status]')!;
   const field = (key: string) =>
     form.elements.namedItem(key) as HTMLInputElement;
+  const film = form.querySelector<HTMLElement>('#film-upload')!;
+  const clip = film.querySelector('input')!;
+  function syncFilm() {
+    film.hidden = field('kind').value !== 'film';
+    if (film.hidden) clip.value = '';
+    field('link').required = !film.hidden && !clip.files?.length;
+  }
+  field('kind').onchange = clip.onchange = syncFilm;
   let current: Entry | undefined,
     image = '',
     preview = '',
@@ -72,6 +81,7 @@ export async function manageRoom(
   };
   form.onreset = () => {
     current = undefined;
+    queueMicrotask(syncFilm);
     picture('');
     status.textContent = '';
   };
@@ -91,11 +101,28 @@ export async function manageRoom(
       const file = entry && input.files?.[0];
       const photo = file ? await compress(file) : null;
       if (photo) URL.revokeObjectURL(photo.url);
-      const result = await api('/room', {
+      const movie = entry?.kind === 'film' && clip.files?.[0];
+      let videoUpload;
+      if (movie && entry) {
+        if (!movie.size || movie.size > 10 * 1024 * 1024)
+          throw new Error(
+            t('视频大小需在 10 MB 以内', 'Video must be up to 10 MB'),
+          );
+        const data = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',')[1]);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(movie);
+        });
+        videoUpload = { id: entry.id, mime: movie.type, data };
+      }
+      // A legacy Worker must fail visibly instead of dropping the video field.
+      const result = await api(videoUpload ? '/room/video' : '/room', {
         method: 'POST',
         body: JSON.stringify({
           expectedSha: sha,
           items: next,
+          videoUpload,
           upload:
             photo && entry
               ? { id: entry.id, mime: photo.mime, data: photo.data }
@@ -155,6 +182,8 @@ export async function manageRoom(
         picture(item.image);
         for (const key of ['kind', 'name', 'link', 'note'] as const)
           field(key).value = item[key];
+        clip.value = '';
+        syncFilm();
         status.textContent = t('正在编辑 ', 'Editing ') + item.name;
         field('name').focus();
         d.scrollTop = 0;

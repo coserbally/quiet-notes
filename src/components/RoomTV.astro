@@ -1,0 +1,93 @@
+---
+import intro from '../assets/intro-sound/galaxy.mp4?url';
+import poster from '../assets/galaxy-poster.jpg';
+import entries from '../data/room.json';
+import { media, mediaOrigin } from '../lib/media.mjs';
+import '../styles/television.css';
+const films = entries
+  .filter((i) => i.kind === 'film' && i.link)
+  .map((i) => {
+    const local = i.link.startsWith('/uploads/')
+      ? media(i.link, import.meta.env.BASE_URL)
+      : null;
+    return {
+      name: i.name,
+      // Use the Pages copy for uploaded films so Web Audio can process them.
+      src:
+        local &&
+        mediaOrigin &&
+        local.playback.startsWith(mediaOrigin + '/thumbs/')
+          ? import.meta.env.BASE_URL.replace(/\/$/, '') +
+            local.playback.slice(mediaOrigin.length)
+          : local?.playback || i.link,
+      cover: i.image
+        ? media(i.image, import.meta.env.BASE_URL).at(320)
+        : local?.poster,
+    };
+  });
+---
+
+<div id="tv-shade" hidden></div>
+<section
+  id="tv"
+  data-films={JSON.stringify(films)}
+  data-intro={intro}
+  aria-label="CRT"
+>
+  <div class="case">
+    <div class="bezel">
+      <div class="glass">
+        <div class="beam">
+          <video
+            loop
+            playsinline
+            disablepictureinpicture
+            disableRemotePlayback
+            poster={poster.src}
+          ></video>
+          <canvas width="240" height="160" hidden></canvas>
+          <div class="osd" hidden></div>
+          <div class="status" aria-live="polite" hidden></div>
+        </div>
+      </div>
+    </div>
+    <aside>
+      <strong>
+        Quiet <small>COLOR</small>
+      </strong>
+      {['CHANNEL', 'VOLUME'].map((name) => (
+        <button class="dial" aria-label={name}>
+          <span></span>
+          {name}
+        </button>
+      ))}
+      <div class="grille"></div>
+      <div class="keys">
+        {['MENU', 'PLAY', 'BACK', 'POWER'].map((name) => (
+          <button aria-label={name}>
+            <i></i>
+            {name}
+          </button>
+        ))}
+      </div>
+    </aside>
+    <button class="latch" aria-expanded="false">
+      ◂　 PICTURE　•　TAPE　 ▸
+    </button>
+    <div class="panel" hidden>
+      {['SPEED', 'TIME', 'LIGHT', 'CONTRAST', 'COLOR'].map((label, i) => (
+        <label>
+          {label}
+          <input
+            type="range"
+            min={i === 0 ? 25 : 0}
+            max={i === 1 ? 1000 : 200}
+            step={i === 0 ? 25 : 1}
+            value={i === 1 ? 0 : 100}
+          />
+        </label>
+      ))}
+      <button>RESET</button>
+    </div>
+  </div>
+</section>

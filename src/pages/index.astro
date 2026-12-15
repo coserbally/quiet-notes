@@ -55,7 +55,7 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
   window.addEventListener('pagehide', () => {
     if (dialog.open) { dialog.close(); reset(); }
   });
-  toggle.onclick = async () => {
+  async function openUniverse() {
     reset();
     const controller = new AbortController();
     session = controller;
@@ -73,7 +73,12 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
       if (!controller.signal.aborted) await start(dialog,controller.signal,fallback);
     } catch { fallback(); }
     finally {clearTimeout(timer);}
-  };
+  }
+  toggle.onclick = openUniverse;
+  if (location.hash === '#universe') {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    void openUniverse();
+  }
   const logoButton = document.querySelector<HTMLButtonElement>('.home-logo-button');
   let replayTimer: number;
   let clickTimer: number;
