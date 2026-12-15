@@ -1616,7 +1616,7 @@ dialog::backdrop {
   pointer-events: none;
   background-image: var(--cover-placeholder);
   background-size: cover;
-  background-position: 50% 56%;
+  background-position: 83% 56%;
 }
 .home-backdrop > picture,
 .home-backdrop img {
@@ -1626,7 +1626,7 @@ dialog::backdrop {
 }
 .home-backdrop img {
   object-fit: cover;
-  object-position: 50% 56%;
+  object-position: 83% 56%;
 }
 .home-backdrop img {
   opacity: 0;
@@ -1659,7 +1659,7 @@ dialog::backdrop {
   inset: 0;
   background:
     linear-gradient(180deg, #071625a6, #1a304d33 24%, #39253612 54%, #081d3099 86%, #05121ee0),
-    radial-gradient(ellipse 43% 36% at 50% 43%, #15213c70, transparent),
+    radial-gradient(ellipse 60% 36% at 50% 43%, #15213c7d, transparent),
     radial-gradient(ellipse 78% 70% at 48% 52%, transparent 53%, #08182c69);
 }
 .cover-scrim {
@@ -1859,7 +1859,7 @@ html[data-theme='dark'] .home-cover { background: #081329; }
 }
 @media (max-width: 760px) {
   .home-backdrop { background-position: 82% 50%; }
-  .home-backdrop img { object-position: 71% 50%; }
+  .home-backdrop img { object-position: 36% 50%; }
   .home-backdrop::after {
     background: linear-gradient(180deg, #071627a8, #132c4833 24%, #201e3457 44%, #121b301a 60%, #061322ef);
   }
@@ -2969,6 +2969,10 @@ html[data-theme='dark'] #theme .theme-moon {
   .home-discovery nav { gap: 0 8px; padding-inline: 6px; }
   .home-discovery nav a { font-size: 12px; padding-inline: 1px; }
   .home-cover .tools-left { gap: 6px; }
+}
+/* Keep the walker clear of Explore More on tall phones. */
+@media (max-width: 760px) and (max-aspect-ratio: 1/2) {
+  .home-backdrop img { object-position: 45% 50%; }
 }
 @media (max-width: 760px) and (orientation: landscape) {
   .home-backdrop img { object-position: 50% 56%; }
