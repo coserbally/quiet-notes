@@ -29,14 +29,17 @@ const {
 // smaller export to stay within the existing transfer budget.
 async function homeCover(src: ImageMetadata, night = false) {
   const [desktop, portrait, wide] = await Promise.all([
-    getImage({ src, format: 'webp', width: night ? 1584 : 1672, quality: night ? 76 : 87 }),
+    getImage({ src, format: 'webp', width: night ? 1584 : src.width, quality: night ? 76 : 87 }),
     getImage({
-      src, format: 'webp', width: night ? 424 : 560, height: night ? 576 : 760,
+      src, format: 'webp', width: night ? 424 : 640, height: night ? 576 : 760,
       fit: 'cover', position: night ? 'center' : 'right', quality: night ? 69 : 71,
     }),
     getImage({ src, format: 'webp', width: night ? 692 : 840, quality: 69 }),
   ]);
-  return { desktop: desktop.src, portrait: portrait.src, wide: wide.src };
+  return {
+    width: desktop.attributes.width, height: desktop.attributes.height,
+    desktop: desktop.src, portrait: portrait.src, wide: wide.src,
+  };
 }
 const covers = home ? {
   light: await homeCover(landscape),
@@ -145,7 +148,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
               <picture>
                 <source media="(max-width: 760px) and (orientation: landscape)" srcset={covers[theme].wide} type="image/webp" />
                 <source media="(max-width: 760px)" srcset={covers[theme].portrait} type="image/webp" />
-                <img src={covers[theme].desktop} width="1672" height="941" alt="" decoding="async" />
+                <img src={covers[theme].desktop} width={covers[theme].width} height={covers[theme].height} alt="" decoding="async" />
               </picture>
               <div class="cover-scrim"></div>
             </div>
