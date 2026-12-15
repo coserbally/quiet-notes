@@ -1,10 +1,10 @@
 ---
 import { mediaOrigin } from '../lib/media.mjs';
-import desktop from '../assets/galaxy.mp4?url';
-import mobile from '../assets/galaxy-sm.mp4?url';
-import portrait from '../assets/galaxy-portrait.mp4?url';
-import portraitLite from '../assets/galaxy-portrait-lite.mp4?url';
-import medium from '../assets/galaxy-medium.mp4?url';
+import desktop from '../assets/intro-sound/galaxy.mp4?url';
+import mobile from '../assets/intro-sound/galaxy-sm.mp4?url';
+import portrait from '../assets/intro-sound/galaxy-portrait.mp4?url';
+import portraitLite from '../assets/intro-sound/galaxy-portrait-lite.mp4?url';
+import medium from '../assets/intro-sound/galaxy-medium.mp4?url';
 import portraitPoster from '../assets/galaxy-portrait.jpg';
 import poster from '../assets/galaxy-poster.jpg';
 ---
@@ -12,6 +12,7 @@ import poster from '../assets/galaxy-poster.jpg';
 <div id="welcome" class="welcome" hidden style={`--welcome-poster: url("${poster.src}")`}>
   <video muted playsinline webkit-playsinline preload="none" aria-hidden="true"></video>
   <button type="button" class="play" hidden>▶ 播放开场 / Play intro</button>
+  <button type="button" class="intro-sound">开启声音 / Sound on</button>
   <button type="button" class="intro-skip">跳过 / Skip</button>
 </div>
 <style>
@@ -30,7 +31,9 @@ import poster from '../assets/galaxy-poster.jpg';
     background: var(--welcome-poster) center / contain no-repeat;
   }
   .welcome button {position:absolute; z-index:2; color:white; background:#111a; border:1px solid #fff6; border-radius:24px; padding:12px 18px; cursor:pointer}
-  .intro-skip {right:16px; top:calc(16px + env(safe-area-inset-top))}
+  .intro-sound, .intro-skip {top:calc(16px + env(safe-area-inset-top)); font-size:14px}
+  .intro-sound {left:calc(16px + env(safe-area-inset-left))}
+  .intro-skip {right:calc(16px + env(safe-area-inset-right))}
   .play {left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap}
   .welcome [hidden] {display:none}
 </style>
@@ -40,6 +43,13 @@ import poster from '../assets/galaxy-poster.jpg';
     let video = overlay.querySelector('video');
     const template = video.cloneNode(false);
     const play = overlay.querySelector('.play');
+    const sound = overlay.querySelector('.intro-sound');
+    let mutedByUser = false;
+    function setMuted(muted) {
+      video.defaultMuted = muted;
+      video.muted = muted;
+      sound.textContent = muted ? '开启声音 / Sound on' : '静音 / Mute';
+    }
     let active;
     let cleanup;
     window.addEventListener('ethanverse:replay-intro', () => run(true));
@@ -74,7 +84,9 @@ import poster from '../assets/galaxy-poster.jpg';
       const clips = phone ? [portraitLite, portrait] : [mobile, medium, desktop];
       const connection = navigator.connection;
       // Browsers can report a low default downlink even on a fast connection.
-      const constrained = connection?.saveData || /2g/.test(connection?.effectiveType || '');
+      const slowLink = /2g/.test(connection?.effectiveType || '') ||
+        (connection?.downlink > 0 && connection.downlink < 0.7);
+      const constrained = connection?.saveData || slowLink;
       const lowMemory = navigator.deviceMemory && navigator.deviceMemory <= 2;
       const ceiling = constrained ? 0 : phone ? 1
         : lowMemory ? 0 : !wide || connection?.effectiveType === '3g' ? 1 : 2;
@@ -156,16 +168,19 @@ import poster from '../assets/galaxy-poster.jpg';
         play.hidden = true;
         watch();
         video.autoplay = false;
-        video.muted = true;
-        video.defaultMuted = true;
         video.playsInline = true;
         if (!video.src || video.error) {
           position = 0;
           video.src = source();
         }
         try {
-          video.play()?.catch(() => {
-            if (id === generation) promptPlay();
+          video.play()?.catch(error => {
+            if (id !== generation || controller.signal.aborted) return;
+            // Keep the same buffer when the browser only permits silent autoplay.
+            if (error.name === 'NotAllowedError' && !video.muted) {
+              setMuted(true);
+              attempt();
+            } else promptPlay();
           });
         } catch { promptPlay(); }
       }
@@ -204,18 +219,18 @@ import poster from '../assets/galaxy-poster.jpg';
             return;
           }
           attempt();
-        }, measured ? 250 : 800);
+        }, slowLink ? 2800 : measured ? 250 : 800);
       }
       for (const event of ['progress','loadeddata','canplay','canplaythrough'])
         video.addEventListener(event, ready, options);
       function start() {
         if (document.hidden || started || controller.signal.aborted) return;
         started = true;
-        video.muted = true;
+        setMuted(mutedByUser);
         video.poster = phone ? portraitPoster : poster;
         overlay.style.setProperty('--welcome-poster', 'url("' + video.poster + '")');
         overlay.hidden = false;
-        if (replay) return prepare();
+        if (replay) return attempt();
         manual = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
         if (manual) return promptPlay();
         prepare();
@@ -224,7 +239,14 @@ import poster from '../assets/galaxy-poster.jpg';
         if (started && !manual && !position && !buffering && video.paused) attempt();
       }, options);
       overlay.addEventListener('click', e => {
+        if (e.target === sound) {
+          mutedByUser = !video.muted;
+          setMuted(mutedByUser);
+          if (!video.muted && video.paused) attempt();
+          return;
+        }
         if (e.target !== play) return finish();
+        setMuted(mutedByUser);
         if (video.src && !video.paused && !video.error) video.pause();
         attempt();
       }, options);
