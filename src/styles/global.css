@@ -2796,30 +2796,43 @@ html[data-theme='dark'] #theme .theme-moon {
 .home-cover .footer-instagram svg { width: 19px; height: 19px; }
 .home-cover .footer-instagram:hover { transform: translateY(-2px); color: white; }
 
-/* Shared overflow menu for the landing page and section covers. */
+/* Shared header menu */
+.toolbar #theme { width: 44px; min-height: 44px; margin-left: -12px; }
 .home-account {
   position: relative;
-  z-index: 2;
+  z-index: 10;
 }
 .home-account summary {
   display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #fff3;
+  background: #30271fd9;
+  color: #fff9ee;
   cursor: pointer;
   list-style: none;
 }
 .home-account summary::-webkit-details-marker { display: none; }
-.home-account summary svg { stroke-width: 3; }
+.home-account summary svg { width: 22px; height: 22px; stroke-width: 1.7; }
+.home-account[open] summary, .home-account summary:hover { background: #30271f; }
 .account-actions {
   position: absolute;
   right: 0;
   top: calc(100% + 8px);
-  min-width: 154px;
+  min-width: 182px;
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
   padding: 5px;
   white-space: nowrap;
-  background: #0d1c2df5;
+  background: #30271ff5;
   border: 1px solid #ffffff38;
   border-radius: 14px;
   box-shadow: 0 8px 26px #06152a26;
 }
+.account-actions button { border: 0; background: none; }
 .account-actions :is(a, button) {
   display: flex;
   align-items: center;
