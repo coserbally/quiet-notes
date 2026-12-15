@@ -11,7 +11,6 @@ import poster from '../assets/galaxy-poster.jpg';
 
 <div id="welcome" class="welcome" hidden style={`--welcome-poster: url("${poster.src}")`}>
   <video playsinline webkit-playsinline preload="none" aria-hidden="true"></video>
-  <button type="button" class="play" hidden>▶ 播放开场 / Play intro</button>
   <button type="button" class="intro-sound">静音 / Mute</button>
   <button type="button" class="intro-skip">跳过 / Skip</button>
 </div>
@@ -34,7 +33,6 @@ import poster from '../assets/galaxy-poster.jpg';
   .intro-sound, .intro-skip {top:calc(16px + env(safe-area-inset-top)); font-size:14px}
   .intro-sound {left:calc(16px + env(safe-area-inset-left))}
   .intro-skip {right:calc(16px + env(safe-area-inset-right))}
-  .play {left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap}
   .welcome [hidden] {display:none}
 </style>
 <script define:vars={{ desktop, medium, mobile, portrait, portraitLite, mediaOrigin, poster: poster.src, portraitPoster: portraitPoster.src }}>
@@ -42,11 +40,9 @@ import poster from '../assets/galaxy-poster.jpg';
     const overlay = document.getElementById('welcome');
     let video = overlay.querySelector('video');
     const template = video.cloneNode(false);
-    const play = overlay.querySelector('.play');
     const sound = overlay.querySelector('.intro-sound');
     let mutedByUser = false;
     function setMuted(muted) {
-      play.textContent = muted ? '▶ 静音播放 / Play muted' : '▶ 点击有声播放 / Play with sound';
       video.defaultMuted = muted;
       video.muted = muted;
       sound.textContent = muted ? '开启声音 / Sound on' : '静音 / Mute';
@@ -72,7 +68,6 @@ import poster from '../assets/galaxy-poster.jpg';
         video = fresh;
       }
       overlay.classList.remove('welcome-leaving', 'buffering');
-      play.hidden = true;
       const controller = new AbortController();
       active = controller;
       const options = { signal: controller.signal };
@@ -140,6 +135,12 @@ import poster from '../assets/galaxy-poster.jpg';
       let generation = 0;
       let position = 0;
       let manual = false;
+      let awaitingGesture = false;
+      function clearPrompt() {
+        if (!awaitingGesture) return;
+        awaitingGesture = false;
+        setMuted(mutedByUser);
+      }
       function promptPlay() {
         if (controller.signal.aborted) return;
         clearTimeout(timer);
@@ -148,7 +149,8 @@ import poster from '../assets/galaxy-poster.jpg';
         overlay.classList.remove('buffering');
         timer = undefined;
         generation++;
-        play.hidden = false;
+        awaitingGesture = true;
+        sound.textContent = mutedByUser ? '静音播放 / Play muted' : '有声播放 / Play with sound';
       }
       function watch() {
         clearTimeout(timer);
@@ -157,7 +159,7 @@ import poster from '../assets/galaxy-poster.jpg';
       function progress() {
         if (video.currentTime <= position || video.paused) return;
         position = video.currentTime;
-        play.hidden = true;
+        clearPrompt();
         watch();
       }
       function attempt() {
@@ -165,8 +167,8 @@ import poster from '../assets/galaxy-poster.jpg';
         clearTimeout(startup);
         buffering = false;
         overlay.classList.remove('buffering');
+        clearPrompt();
         const id = ++generation;
-        play.hidden = true;
         watch();
         video.autoplay = false;
         video.playsInline = true;
@@ -236,16 +238,16 @@ import poster from '../assets/galaxy-poster.jpg';
         if (started && !manual && !position && !buffering && video.paused) attempt();
       }, options);
       overlay.addEventListener('click', e => {
+        if (e.target.closest('.intro-skip')) return finish();
+        if (awaitingGesture) return attempt();
         if (e.target === sound) {
           mutedByUser = !video.muted;
           setMuted(mutedByUser);
           if (!video.muted && video.paused) attempt();
           return;
         }
-        if (e.target !== play) return finish();
-        setMuted(mutedByUser);
-        if (video.src && !video.paused && !video.error) video.pause();
-        attempt();
+        if (video.paused && !video.ended) return attempt();
+        finish();
       }, options);
       window.addEventListener('keydown', e => { if (e.key === 'Escape') finish(); }, options);
       for (const event of ['wheel', 'touchmove', 'pagehide'])
@@ -262,7 +264,7 @@ import poster from '../assets/galaxy-poster.jpg';
         video.addEventListener(event, () => {
           if (event === 'waiting' && position > 0 && !video.seeking) waits++;
           if (buffering) return;
-          if (!video.ended && !video.seeking && play.hidden && !timer) watch();
+          if (!video.ended && !video.seeking && !awaitingGesture && !timer) watch();
           if (event === 'pause' && video.paused && !video.ended) promptPlay();
         }, options);
       if (replay) start();
