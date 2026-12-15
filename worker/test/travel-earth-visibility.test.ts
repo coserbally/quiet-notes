@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   centralAngleDegrees,
+  globeDiscRadiusPx,
   horizonAngleDegrees,
   markerVisibility,
 } from '../../src/lib/travel-earth-visibility.ts';
@@ -60,4 +61,23 @@ test('central angle is a true great-circle angle', () => {
   // Tokyo seen from the initial center sits well inside the disc.
   const tokyo = centralAngleDegrees(139.69, 35.69, 112, 26);
   assert.ok(tokyo > 25 && tokyo < 30, `tokyo angle ${tokyo}`);
+});
+
+test('globe disc radius matches the projected silhouette', () => {
+  // Same cameras as the horizon test: the sunlight/atmosphere disc
+  // must end exactly where marker occlusion begins.
+  const desktop = globeDiscRadiusPx({ zoom: 1.55, height: 900, centerLat: 26 });
+  assert.ok(Math.abs(desktop - 224.91) < 0.05, `desktop disc ${desktop}`);
+  const phone = globeDiscRadiusPx({ zoom: 1.05, height: 844, centerLat: 26 });
+  assert.ok(Math.abs(phone - 164.86) < 0.05, `phone disc ${phone}`);
+  // Zooming in grows the disc past the viewport (shading fades out
+  // long before region zoom); invalid cameras yield no disc.
+  assert.ok(globeDiscRadiusPx({ zoom: 4.5, height: 900, centerLat: 26 }) > 900);
+  assert.equal(globeDiscRadiusPx({ zoom: 1.55, height: 0, centerLat: 26 }), 0);
+  let previous = 0;
+  for (const zoom of [0.9, 1.55, 2.6, 4.5, 8]) {
+    const radius = globeDiscRadiusPx({ zoom, height: 900, centerLat: 26 });
+    assert.ok(radius > previous, `zoom ${zoom}: ${radius}`);
+    previous = radius;
+  }
 });

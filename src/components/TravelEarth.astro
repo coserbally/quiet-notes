@@ -86,6 +86,7 @@ const { entries } = Astro.props;
     <script>
       import type { TravelEarthEntry } from '../lib/travel-earth';
       import type { TravelEarthHandle } from '../scripts/travel-earth';
+      import type { CosmosScene } from '../scripts/travel-earth-cosmos';
 
       const section = document.querySelector<HTMLElement>(
         '[data-travel-earth]',
@@ -95,6 +96,7 @@ const { entries } = Astro.props;
           section.dataset.entries || '[]',
         ) as TravelEarthEntry[];
         let handle: TravelEarthHandle | undefined;
+        let cosmos: CosmosScene | undefined;
         let loading: Promise<void> | undefined;
         let wanted = false;
 
@@ -115,11 +117,27 @@ const { entries } = Astro.props;
             handle.resize();
             return;
           }
-          loading ??= import('../scripts/travel-earth')
-            .then(({ initTravelEarth }) => {
-              if (wanted && !handle) {
-                handle = initTravelEarth(section, entries);
+          // Deep space loads in parallel with the globe chunk: it
+          // has no MapLibre dependency, so stars are up before the
+          // first satellite tile. Guests only, like everything here.
+          const stage = section.querySelector<HTMLElement>(
+            '.travel-earth-stage',
+          );
+          const cosmosReady = import('../scripts/travel-earth-cosmos')
+            .then((cosmosModule) => {
+              if (wanted && stage && !cosmos) {
+                cosmos = cosmosModule.initCosmosScene(stage);
               }
+              return cosmos;
+            })
+            .catch(() => undefined);
+          loading ??= Promise.all([
+            import('../scripts/travel-earth'),
+            cosmosReady,
+          ])
+            .then(([{ initTravelEarth }, scene]) => {
+              if (!wanted || handle) return;
+              handle = initTravelEarth(section, entries, scene);
             })
             .catch(() => {
               section.classList.add('earth-unavailable');
@@ -143,6 +161,9 @@ const { entries } = Astro.props;
           section.hidden = true;
           handle?.destroy();
           handle = undefined;
+          cosmos?.destroy();
+          cosmos = undefined;
+          section.classList.remove('earth-ready');
         };
 
         // Initial state mirrors the inline anti-flash script: no token
