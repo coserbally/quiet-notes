@@ -1,6 +1,6 @@
 ---
 import interior from '../assets/room/interior.webp';
-import mobile from '../assets/room/mobile.webp';
+import windowView from '../assets/room/window.webp';
 import entries from '../data/room.json';
 import { media } from '../lib/media.mjs';
 import { url } from '../lib/blog';
@@ -23,7 +23,7 @@ const items = entries.map(item => ({
 <link rel="icon" href={url('favicon.png')}/>
 </head>
 <body>
-<main data-desktop={interior.src} data-mobile={mobile.src} data-home={url()} data-items={JSON.stringify(items)}>
+<main data-desktop={windowView.src} data-mobile={interior.src} data-home={url()} data-items={JSON.stringify(items)}>
 <div id="pan"><div id="camera">
 <svg xmlns="http://www.w3.org/2000/svg" id="scene"></svg>
 </div></div>
