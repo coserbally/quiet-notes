@@ -161,12 +161,7 @@ export async function start(
     const link = root.querySelector<HTMLAnchorElement>(
       '[data-i18n="' + w.key + '"]',
     )!;
-    link.setAttribute(
-      'aria-label',
-      document.documentElement.lang.startsWith('en')
-        ? ['Life', 'Thoughts', 'My Room', 'Journey'][i]
-        : link.textContent!.trim(),
-    );
+    link.setAttribute('aria-label', link.textContent!.trim());
     return {
       w,
       group,

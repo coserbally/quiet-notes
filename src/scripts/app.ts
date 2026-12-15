@@ -79,7 +79,14 @@ function destinationLabel(code: string) {
 }
 const zh: Record<string, string> = {
   brandName: 'Ethanverse',
+  earthTitle: '把故事留在地球上',
+  earthDesktop: '拖动旋转 · 滚轮放大 · 点照片看游记',
+  earthMobile: '拖动旋转 · 双指放大 · 点照片看游记',
+  earthLoading: '正在加载地球影像…',
+  earthError: '地球暂时没能加载出来，下面的游记列表照样可以看。',
+  earthSlow: '地球影像加载有点慢，稍等一下，或者先看下面的游记。',
   travelHint: '左右滑动，按日期浏览游记',
+  navigation: '导航栏',
   searchMenu: '搜索',
   switchLanguage: 'English',
   aboutOwner: '关于号主',
@@ -231,7 +238,14 @@ const zh: Record<string, string> = {
 };
 const en: Record<string, string> = {
   brandName: 'Ethanverse',
+  earthTitle: 'Stories Around the World',
+  earthDesktop: 'Drag to rotate · Scroll to zoom · Click a photo to read',
+  earthMobile: 'Drag to rotate · Pinch to zoom · Tap a photo to read',
+  earthLoading: 'Loading the globe…',
+  earthError: 'The globe is unavailable. Browse the travel stories below.',
+  earthSlow: 'The globe is still loading. You can browse the stories below.',
   travelHint: 'Swipe left or right to browse travel stories by date',
+  navigation: 'Navigation',
   searchMenu: 'Search',
   switchLanguage: '简体中文',
   aboutOwner: 'About the author',
@@ -389,6 +403,17 @@ const en: Record<string, string> = {
     'Drag ⋮⋮ beside a photo to move it; drag the bottom-right dot to resize it.',
 };
 let language = preferredLanguage();
+// Editorial translations for published headlines, excerpts and place names.
+// New entries continue through the site's translation service.
+const englishCopy = new Map([
+  ['东京', 'Tokyo'], ['亚庇', 'Kota Kinabalu'], ['日本', 'Japan'],
+  ['新加坡', 'Singapore'], ['马来西亚', 'Malaysia'], ['山东省', 'Shandong'], ['山东', 'Shandong'],
+  ['高考完的暑假的游玩', 'Summer Travels After the College Entrance Exam'],
+  ['独立站的第一篇随记', 'My First Note on This Site'],
+  ['研学老师-体验一百种兼职（1/100）', 'Field Trip Instructor — Trying 100 Part-Time Jobs (1/100)'],
+  ['我觉得人生就是应该勇敢去闯，像飞鸟一样逐水草而居。', 'I think we should venture out boldly, like birds making a home wherever they find water and grass.'],
+  ['那时候的我不会想到这回是我2026年一段最特殊的经历。', 'I had no idea then that this would be one of my most memorable experiences of 2026.'],
+]);
 const originalContent = new Map<Text, string>();
 const translatedContent = new Map<Text, string>();
 let translationRun = 0;
@@ -401,7 +426,7 @@ async function translateContent() {
   const nodes: Text[] = [];
   document
     .querySelectorAll(
-      '.post-row h2 a, .post-row p, .reading h1, .reading .prose, .moment-text, .place-label, .edition:not([data-copy]) .copy, .travel-slide-info strong, .travel-slide-info > span, .place-card h2, #about .plain-text, .intro-text',
+      '.post-row h2 a, .post-row p, .reading h1, .reading .prose, .moment-text, .place-label, .edition:not([data-copy]) .copy, .travel-slide-info strong, .travel-slide-info > span, .place-card h2, .travel-earth-chips a, #about .plain-text, .intro-text',
     )
     .forEach((root) => {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -418,7 +443,11 @@ async function translateContent() {
           continue;
         }
         originalContent.set(node as Text, value);
-        nodes.push(node as Text);
+        const english = englishCopy.get(value.trim());
+        if (english) {
+          translatedContent.set(node as Text, english);
+          node.textContent = english;
+        } else nodes.push(node as Text);
       }
     });
   const apiUrl = document.body.dataset.api;
@@ -451,6 +480,10 @@ const t = (key: string) =>
 const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
   document.querySelector<T>(s)!;
 const originalPageTitle = document.title;
+document.addEventListener('earth-status', () => {
+  const status = document.querySelector<HTMLElement>('[data-earth-status]');
+  if (status?.dataset.i18n) status.textContent = t(status.dataset.i18n);
+});
 function translate() {
   void translateContent();
   document.title = originalPageTitle;
@@ -462,6 +495,10 @@ function translate() {
   document
     .querySelectorAll<HTMLInputElement>('[data-placeholder]')
     .forEach((el) => (el.placeholder = t(el.dataset.placeholder!)));
+  const count = document.querySelector<HTMLElement>('[data-earth-count]');
+  if (count) count.textContent = language === 'en'
+    ? `Places visited: ${count.dataset.earthCount}`
+    : `只点亮去过的地方 · 已点亮 ${count.dataset.earthCount} 处`;
   $('#language').dataset.active = language;
   $('#language').setAttribute(
     'aria-label',

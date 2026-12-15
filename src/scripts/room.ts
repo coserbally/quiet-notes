@@ -1,3 +1,4 @@
+import { preferredLanguage, followLanguage } from './language';
 import { television } from './television';
 const main = document.querySelector('main')!,
   pan = document.querySelector<HTMLElement>('#pan')!,
@@ -5,21 +6,9 @@ const main = document.querySelector('main')!,
 const scene = document.querySelector<SVGSVGElement>('#scene')!,
   tip = document.querySelector('output')!,
   reader = document.querySelector('dialog')!;
-const en = (localStorage.getItem('language') || navigator.language).startsWith(
-  'en',
-);
+let en = preferredLanguage() === 'en';
 const say = (cn: string, english: string) => (en ? english : cn);
-if (en) {
-  document.documentElement.lang = 'en';
-  document.title = 'My Room · Ethanverse';
-  document
-    .querySelector('meta[name=description]')!
-    .setAttribute(
-      'content',
-      'Explore my books, records, films, letters and keepsakes.',
-    );
-}
-const labels = {
+const makeLabels = () => ({
   books: say('书架', 'Bookshelf'),
   music: say('唱片机', 'Turntable'),
   film: say('复古电视', 'Television'),
@@ -27,7 +16,8 @@ const labels = {
   cabinet: say('陈列柜', 'Keepsakes'),
   lamp: say('台灯', 'Desk lamp'),
   home: say('返回首页', 'Return home'),
-};
+});
+let labels = makeLabels();
 type Kind = keyof typeof labels;
 type Item = {
   kind: Kind;
@@ -134,9 +124,6 @@ function props(kind: Kind) {
 const menu = document.querySelector<HTMLDetailsElement>('#room-menu')!;
 const trigger = menu.querySelector('summary')!;
 const switchView = menu.querySelector('button')!;
-trigger.ariaLabel = say('菜单', 'Menu');
-menu.querySelector('a span')!.textContent = say('返回桌面', 'Back to home');
-menu.querySelector('[data-universe] span')!.textContent = say('导航栏', 'Navigation');
 let chosenView: boolean | undefined;
 
 const tv = television(scene, say);
@@ -160,9 +147,7 @@ switchView.onclick = () => {
 };
 function setup() {
   frontView = chosenView ?? !mode.matches;
-  switchView.querySelector('span')!.textContent = frontView
-    ? say('切换到 2.5D 视角', 'Switch to 2.5D view')
-    : say('切换到正视图', 'Switch to front view');
+  updateViewLabel();
   tip.hidden = true;
   scene.style.translate = '';
   scene.style.removeProperty('--near');
@@ -374,15 +359,37 @@ function move(step: number) {
     display();
   }
 }
-for (const [selector, title, action] of [
-  ['.close', say('关闭', 'Close'), () => reader.close()],
-  ['#prev', say('上一件', 'Previous'), () => move(-1)],
-  ['#next', say('下一件', 'Next'), () => move(1)],
-] as const) {
-  const button = reader.querySelector<HTMLButtonElement>(selector)!;
-  button.ariaLabel = title;
-  button.onclick = action;
+function updateViewLabel() {
+  switchView.querySelector('span')!.textContent = frontView
+    ? say('切换到 2.5D 视角', 'Switch to 2.5D view')
+    : say('切换到正视图', 'Switch to front view');
 }
+const originalTitle = document.title;
+const description = document.querySelector<HTMLMetaElement>('meta[name=description]')!;
+const originalDescription = description.content;
+function localize(language: 'zh' | 'en') {
+  en = language === 'en';
+  document.documentElement.lang = en ? 'en' : 'zh-CN';
+  document.title = say(originalTitle, 'My Room · Ethanverse');
+  description.content = say(originalDescription, 'Explore my books, records, films, letters and keepsakes.');
+  labels = makeLabels();
+  tip.hidden = true;
+  for (const kind of kinds) scene.querySelector('#' + kind)?.setAttribute('aria-label', labels[kind]);
+  updateViewLabel();
+  trigger.ariaLabel = say('菜单', 'Menu');
+  menu.querySelector('a span')!.textContent = say('返回桌面', 'Back to home');
+  menu.querySelector('[data-universe] span')!.textContent = say('导航栏', 'Navigation');
+  for (const [selector, title, action] of [
+    ['.close', say('关闭', 'Close'), () => reader.close()],
+    ['#prev', say('上一件', 'Previous'), () => move(-1)],
+    ['#next', say('下一件', 'Next'), () => move(1)],
+  ] as const) {
+    const button = reader.querySelector<HTMLButtonElement>(selector)!;
+    button.ariaLabel = title;
+    button.onclick = action;
+  }
+}
+followLanguage(localize);
 reader.onclick = (e) => {
   const b = reader.getBoundingClientRect();
   if (
@@ -453,4 +460,5 @@ window.onpagehide = () => {
 };
 window.onpageshow = visibility;
 setup();
+localize(preferredLanguage());
 visibility();

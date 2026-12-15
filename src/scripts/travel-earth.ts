@@ -172,7 +172,8 @@ export function initTravelEarth(
     root.classList.add('earth-unavailable');
     if (status) {
       status.hidden = false;
-      status.textContent = '地球暂时没能加载出来，下面的游记列表照样可以看。';
+      status.dataset.i18n = 'earthError';
+      document.dispatchEvent(new Event('earth-status'));
     }
     return { destroy: () => {}, resize: () => {} };
   }
@@ -195,7 +196,9 @@ export function initTravelEarth(
 
   // Floating photo / lit-flag markers. Only visited destinations get one.
   const seenAt = new Map<string, number>();
-  for (const entry of entries) {
+  const chips = root.querySelectorAll<HTMLAnchorElement>('.travel-earth-chips a');
+  const captions: MutationObserver[] = [];
+  for (const [index, entry] of entries.entries()) {
     const key = `${entry.lng},${entry.lat}`;
     const duplicate = seenAt.get(key) ?? 0;
     seenAt.set(key, duplicate + 1);
@@ -205,11 +208,6 @@ export function initTravelEarth(
       ? 'earth-marker earth-marker-photo'
       : 'earth-marker earth-marker-flag';
     link.href = entry.href;
-    link.setAttribute(
-      'aria-label',
-      `${entry.label} · ${entry.title}，打开游记`,
-    );
-    link.title = `${entry.label} · ${entry.title}`;
     // Dragging the globe starting on a marker must not open the post.
     let downX = 0;
     let downY = 0;
@@ -262,7 +260,16 @@ export function initTravelEarth(
 
     const caption = document.createElement('span');
     caption.className = 'earth-marker-caption';
-    caption.textContent = entry.title;
+    const chip = chips[index];
+    const syncCaption = () => {
+      caption.textContent = chip.querySelector('[data-earth-title]')!.textContent;
+      link.title = chip.textContent!.trim();
+      link.ariaLabel = link.title;
+    };
+    syncCaption();
+    const watcher = new MutationObserver(syncCaption);
+    watcher.observe(chip, { characterData: true, subtree: true });
+    captions.push(watcher);
     link.append(caption);
 
     // Fan out posts that share one destination so they stay tappable.
@@ -315,7 +322,8 @@ export function initTravelEarth(
   map.on('error', () => {
     if (!loaded && status) {
       status.hidden = false;
-      status.textContent = '地球影像加载有点慢，稍等一下，或者先看下面的游记。';
+      status.dataset.i18n = 'earthSlow';
+      document.dispatchEvent(new Event('earth-status'));
     }
   });
 
@@ -329,6 +337,7 @@ export function initTravelEarth(
     destroy: () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
+      captions.forEach(watcher => watcher.disconnect());
       removeEventListener('orientationchange', onOrientation);
       map.remove();
     },
