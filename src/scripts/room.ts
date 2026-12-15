@@ -130,8 +130,39 @@ function props(kind: Kind) {
     return '';
   }).join('');
 }
+const menu = document.querySelector<HTMLDetailsElement>('#room-menu')!;
+const trigger = menu.querySelector('summary')!;
+const switchView = menu.querySelector('button')!;
+trigger.ariaLabel = say('菜单', 'Menu');
+menu.querySelector('a span')!.textContent = say('返回桌面', 'Back to home');
+let chosenView: boolean | undefined;
+
+function closeMenu() {
+  menu.open = false;
+  trigger.focus({ preventScroll: true });
+}
+menu.ontoggle = () => {
+  if (menu.open) tip.hidden = true;
+};
+document.addEventListener('pointerdown', (e) => {
+  if (!menu.contains(e.target as Node)) menu.open = false;
+});
+document.addEventListener('focusin', (e) => {
+  if (!menu.contains(e.target as Node)) menu.open = false;
+});
+switchView.onclick = () => {
+  closeMenu();
+  chosenView = !frontView;
+  setup();
+};
 function setup() {
-  frontView = !mode.matches;
+  frontView = chosenView ?? !mode.matches;
+  switchView.querySelector('span')!.textContent = frontView
+    ? say('切换到 2.5D 视角', 'Switch to 2.5D view')
+    : say('切换到正视图', 'Switch to front view');
+  tip.hidden = true;
+  scene.style.translate = '';
+  scene.style.removeProperty('--near');
   shapes = frontView ? front : isometric;
   width = frontView ? 1672 : 900;
   height = frontView ? 941 : 900;
@@ -167,7 +198,7 @@ function setup() {
   for (const k of kinds) {
     const node = scene.querySelector<SVGGElement>('#' + k)!;
     function show() {
-      if (active) return;
+      if (active || menu.open) return;
       const box = scene.getBoundingClientRect();
       tip.textContent = labels[k];
       tip.hidden = false;
@@ -339,6 +370,11 @@ reader.onclose = () => {
   reader.querySelector('article')!.replaceChildren();
 };
 document.addEventListener('keydown', (e) => {
+  if (menu.open && e.key === 'Escape') {
+    e.preventDefault();
+    closeMenu();
+    return;
+  }
   if (reader.open) {
     if (e.key === 'ArrowLeft') move(-1);
     if (e.key === 'ArrowRight') move(1);
@@ -347,6 +383,7 @@ document.addEventListener('keydown', (e) => {
 main.onpointermove = (e) => {
   if (
     active ||
+    menu.open ||
     !frontView ||
     matchMedia('(prefers-reduced-motion: reduce)').matches
   )
@@ -356,7 +393,9 @@ main.onpointermove = (e) => {
   scene.style.translate = `${-10 * x}px ${-7 * y}px`;
   scene.style.setProperty('--near', `${-2 * x}px ${-2 * y}px`);
 };
-mode.onchange = setup;
+mode.onchange = () => {
+  if (chosenView === undefined) setup();
+};
 window.onresize = () => {
   tip.hidden = true;
   zoom();
