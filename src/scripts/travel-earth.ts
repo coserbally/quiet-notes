@@ -6,6 +6,7 @@ import {
   horizonAngleDegrees,
   markerVisibility,
 } from '../lib/travel-earth-visibility';
+import type { CosmosScene } from './travel-earth-cosmos';
 
 export interface TravelEarthHandle {
   destroy: () => void;
@@ -26,6 +27,7 @@ export interface TravelEarthHandle {
 export function initTravelEarth(
   root: HTMLElement,
   entries: TravelEarthEntry[],
+  cosmos?: CosmosScene,
 ): TravelEarthHandle {
   const container = root.querySelector<HTMLElement>('[data-earth-map]');
   const status = root.querySelector<HTMLElement>('[data-earth-status]');
@@ -41,13 +43,17 @@ export function initTravelEarth(
       style: {
         version: 8,
         projection: { type: 'globe' },
+        // Transparent sky: the deep-space canvas behind the map is
+        // the background. Only a whisper of horizon/fog color stays
+        // so the limb melts into the starfield instead of ending in
+        // a hard cutout edge.
         sky: {
-          'sky-color': '#0a1a26',
-          'horizon-color': '#9fc4d4',
-          'fog-color': '#d7e6ea',
-          'sky-horizon-blend': 0.6,
-          'horizon-fog-blend': 0.6,
-          'fog-ground-blend': 0.4,
+          'sky-color': 'rgba(2, 5, 10, 0)',
+          'horizon-color': 'rgba(110, 165, 215, 0.32)',
+          'fog-color': 'rgba(14, 30, 46, 0.45)',
+          'sky-horizon-blend': 0.55,
+          'horizon-fog-blend': 0.5,
+          'fog-ground-blend': 0.25,
           'atmosphere-blend': [
             'interpolate',
             ['linear'],
@@ -92,11 +98,8 @@ export function initTravelEarth(
         },
         layers: [
           {
-            id: 'space',
-            type: 'background',
-            paint: { 'background-color': '#07131c' },
-          },
-          {
+            // No opaque background layer: space itself (the cosmos
+            // canvas behind this map) shows through around the disc.
             id: 'satellite',
             type: 'raster',
             source: 'satellite',
@@ -153,6 +156,10 @@ export function initTravelEarth(
     }
     return { destroy: () => {}, resize: () => {} };
   }
+
+  // Sunlight shading disc inside the canvas container, added before
+  // any marker element so markers always paint above the terminator.
+  if (cosmos) map.getCanvasContainer().append(cosmos.shade);
 
   map.addControl(
     new maplibregl.NavigationControl({
@@ -414,6 +421,18 @@ export function initTravelEarth(
     });
     const width = container.clientWidth;
     const height = container.clientHeight;
+    // One camera, one scene: star parallax and the sunlight disc
+    // follow the exact same center/zoom as the markers.
+    if (cosmos) {
+      const centerPoint = map.project(center);
+      cosmos.setCamera({
+        lng: center.lng,
+        lat: center.lat,
+        zoom,
+        cx: centerPoint.x,
+        cy: centerPoint.y,
+      });
+    }
     const points = markers.map((record, index) => {
       const { entry, element } = record;
       const angle = centralAngleDegrees(

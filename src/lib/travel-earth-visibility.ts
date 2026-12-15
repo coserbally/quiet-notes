@@ -43,11 +43,8 @@ export interface GlobeCameraGeometry {
  * subtracted: conservative (never shows a floating marker) at the cost
  * of hiding a sliver early on one side.
  */
-export function horizonAngleDegrees(camera: GlobeCameraGeometry): number {
-  const { zoom, height, centerLat, pitch = 0 } = camera;
-  if (!Number.isFinite(zoom) || !Number.isFinite(height) || height <= 0) {
-    return 0;
-  }
+function cameraGeometry(camera: GlobeCameraGeometry) {
+  const { zoom, height, centerLat } = camera;
   const worldSize = TILE_SIZE * 2 ** zoom;
   const planetScale = Math.cos(
     (Math.min(Math.abs(centerLat), MAX_MERCATOR_LATITUDE) * Math.PI) / 180,
@@ -56,6 +53,15 @@ export function horizonAngleDegrees(camera: GlobeCameraGeometry): number {
   const cameraToCenterPx = (0.5 / Math.tan(FOV_RADIANS / 2)) * height;
   // Camera distance above the surface point, in globe radii.
   const altitude = cameraToCenterPx / globeRadiusPx;
+  return { globeRadiusPx, cameraToCenterPx, altitude };
+}
+
+export function horizonAngleDegrees(camera: GlobeCameraGeometry): number {
+  const { zoom, height, pitch = 0 } = camera;
+  if (!Number.isFinite(zoom) || !Number.isFinite(height) || height <= 0) {
+    return 0;
+  }
+  const { altitude } = cameraGeometry(camera);
   const pitchRadians = (pitch * Math.PI) / 180;
   const distance = Math.sqrt(
     altitude * altitude + 1 + 2 * altitude * Math.cos(pitchRadians),
@@ -66,6 +72,25 @@ export function horizonAngleDegrees(camera: GlobeCameraGeometry): number {
     altitude * Math.cos(pitchRadians) + 1,
   );
   return Math.max(0, ((horizon - subCameraOffset) * 180) / Math.PI);
+}
+
+/**
+ * Projected radius of the globe disc in CSS pixels, for overlays that
+ * must hug the planet's silhouette (sunlight shading, atmosphere
+ * glow). The disc's angular radius satisfies tan(θ) = 1/√(D²−1)
+ * with D the camera distance in globe radii; multiplying by the
+ * camera-to-center pixel distance gives the on-screen radius. This
+ * is the same geometry the horizon angle comes from, so the overlay
+ * edge and the marker occlusion limb always agree.
+ */
+export function globeDiscRadiusPx(camera: GlobeCameraGeometry): number {
+  const { zoom, height } = camera;
+  if (!Number.isFinite(zoom) || !Number.isFinite(height) || height <= 0) {
+    return 0;
+  }
+  const { cameraToCenterPx, altitude } = cameraGeometry(camera);
+  const distance = 1 + altitude;
+  return cameraToCenterPx / Math.sqrt(distance * distance - 1);
 }
 
 /** Great-circle central angle between two lng/lat points, in degrees. */
