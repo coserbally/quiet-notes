@@ -96,14 +96,17 @@ export function initTravelEarth(
           'sky-horizon-blend': 0.55,
           'horizon-fog-blend': 0.5,
           'fog-ground-blend': 0.25,
+          // Kept below full strength: the CSS glow disc provides
+          // the symmetric atmosphere halo, and the surface must
+          // stay uniformly lit with no directional shading.
           'atmosphere-blend': [
             'interpolate',
             ['linear'],
             ['zoom'],
             0,
-            1,
+            0.55,
             5,
-            1,
+            0.55,
             7,
             0,
           ],
@@ -238,24 +241,13 @@ export function initTravelEarth(
   }
   hooks?.onProgress?.(0.55);
 
-  // Sunlight shading disc inside the canvas container, added before
-  // any marker element so markers always paint above the terminator.
-  if (cosmos) map.getCanvasContainer().append(cosmos.shade);
+  // Atmosphere glow disc inside the canvas container, added before
+  // any marker element so markers always paint above it. The
+  // surface itself stays uniformly lit — no day/night shading.
+  if (cosmos) map.getCanvasContainer().append(cosmos.glow);
 
-  // Real day/night: geographic terminator + city lights, loaded
-  // asynchronously so it never blocks first paint. The overlay
-  // canvas sits above the tiles and below the markers; if the
-  // chunk fails the globe simply keeps its atmosphere glow.
-  let dayNight: { destroy: () => void; refresh: () => void } | undefined;
-  let dayNightWanted = true;
+  let active = true;
   const stageEl = root.querySelector<HTMLElement>('.travel-earth-stage');
-  import('./travel-earth-daynight')
-    .then(({ initDayNight }) => {
-      if (dayNightWanted && stageEl) {
-        dayNight = initDayNight(map, stageEl);
-      }
-    })
-    .catch(() => undefined);
 
   // Boundary light particles after a geo search: listens for the
   // 'earth-boundary-glow' event geo search dispatches, loads real
@@ -263,7 +255,7 @@ export function initTravelEarth(
   let boundaryGlow: { destroy: () => void } | undefined;
   import('./travel-earth-boundary')
     .then(({ initBoundaryGlow }) => {
-      if (dayNightWanted && stageEl) {
+      if (active && stageEl) {
         boundaryGlow = initBoundaryGlow(map, stageEl);
       }
     })
@@ -528,7 +520,7 @@ export function initTravelEarth(
     });
     const width = container.clientWidth;
     const height = container.clientHeight;
-    // One camera, one scene: star parallax and the sunlight disc
+    // One camera, one scene: star parallax and the atmosphere glow disc
     // follow the exact same center/zoom as the markers.
     if (cosmos) {
       const centerPoint = map.project(center);
@@ -614,20 +606,52 @@ export function initTravelEarth(
   map.on('dragend', resumeLater);
   map.on('zoomend', resumeLater);
 
-  // Miniature globe controller, bottom-left: dragging it rotates
-  // the big globe; every big-globe move spins it in sync.
+  // Miniature globe controller, bottom-left: a real-texture
+  // locator that hides at full-globe zoom and fades in once the
+  // visitor zooms into a region. Dragging it rotates the big
+  // globe; clicking it flies back out to the full globe.
+  const globalZoom = () =>
+    container.clientHeight < 500 ? 0.95 : narrow() ? 1.05 : 1.55;
   const mini = createMiniGlobe({
     visited: entries.map((entry) => ({ lng: entry.lng, lat: entry.lat })),
+    weakDevice,
     onDragStart: stopAutoRotate,
     onDragEnd: resumeLater,
     onDrag: (lng, lat) => map.jumpTo({ center: [lng, lat] }),
+    onReset: () => {
+      stopAutoRotate();
+      map.flyTo({
+        center: map.getCenter(),
+        zoom: globalZoom(),
+        duration: reducedMotion ? 0 : 1400,
+        essential: true,
+      });
+      resumeLater();
+    },
   });
   (root.querySelector('.travel-earth-stage') ?? root).append(mini.element);
   const syncMini = () => {
     const center = map.getCenter();
-    mini.update(center.lng, center.lat, map.getZoom());
+    const zoom = map.getZoom();
+    // Field-of-view outline: unproject the viewport perimeter so
+    // the little globe can draw where the big one is looking.
+    let footprint: { lng: number; lat: number }[] = [];
+    if (zoom > 2.3) {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      const perimeter: [number, number][] = [
+        [0, 0], [w / 2, 0], [w, 0], [w, h / 2],
+        [w, h], [w / 2, h], [0, h], [0, h / 2],
+      ];
+      footprint = perimeter.map(([x, y]) => {
+        const ll = map.unproject([x, y]);
+        return { lng: ll.lng, lat: ll.lat };
+      });
+    }
+    mini.update(center.lng, center.lat, zoom, footprint);
   };
   map.on('move', syncMini);
+  map.on('resize', syncMini);
   syncMini();
   const destroyGeoSearch = setupGeoSearch(map, stopAutoRotate);
 
@@ -701,6 +725,10 @@ export function initTravelEarth(
       for (let y = 1; y <= 2; y++) {
         for (let x = 0; x < 4; x++) {
           const img = new Image();
+          // CORS mode so the mini globe can reuse these exact
+          // cached tiles for its texture without a second download
+          // (and without tainting its canvas).
+          img.crossOrigin = 'anonymous';
           img.src = `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/2/${y}/${x}.jpg`;
         }
       }
@@ -767,8 +795,7 @@ export function initTravelEarth(
       observer.disconnect();
       captions.forEach(watcher => watcher.disconnect());
       removeEventListener('orientationchange', onOrientation);
-      dayNightWanted = false;
-      dayNight?.destroy();
+      active = false;
       boundaryGlow?.destroy();
       mini.destroy();
       destroyGeoSearch();
