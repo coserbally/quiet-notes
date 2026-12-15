@@ -8,7 +8,42 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
   <section class="home-hero">
     <h1 class="home-logo-heading"><button class="home-logo-button" type="button" aria-label="单击播放标志动画，双击播放开场动画" aria-controls="welcome"><span class="home-logo" set:html={logoSvg} /></button></h1>
     {site.intro && <p class="intro-text">{site.intro}</p>}
+    <div class="home-discovery">
+      <button class="home-explore" type="button" hidden aria-expanded="false" aria-controls="primary-nav">
+        Explore More
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
   </section>
+  <script is:inline>
+    (() => {
+      // The original header links remain available when scripts are disabled.
+      const menu = document.querySelector('.home-discovery');
+      const toggle = menu.querySelector('button');
+      const nav = document.getElementById('primary-nav');
+      menu.append(nav);
+      toggle.hidden = false;
+      expand(false);
+      function expand(open) {
+        nav.toggleAttribute('inert', !open);
+        toggle.setAttribute('aria-expanded', String(open));
+      }
+      toggle.addEventListener('click', () => expand(nav.hasAttribute('inert')));
+      menu.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !nav.hasAttribute('inert')) {
+          expand(false);
+          toggle.focus();
+        }
+      });
+      const dismiss = event => {
+        if (!nav.hasAttribute('inert') && !menu.contains(event.target)) expand(false);
+      };
+      document.addEventListener('click', dismiss);
+      document.addEventListener('focusin', dismiss);
+    })();
+  </script>
 </Layout>
 
 <script>
