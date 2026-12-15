@@ -816,91 +816,305 @@ main {
   line-height: 1.5;
   background: rgb(247 247 244 / .82);
 }
+/* Markers rest as small points of light; photos are discovered. */
 .earth-marker {
+  --pop-x: -50%;
+  --pop-y: 7px;
+  --pop-scale: .94;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  text-decoration: none;
+  width: calc(14px * var(--earth-marker-scale, 1));
+  height: calc(14px * var(--earth-marker-scale, 1));
   -webkit-tap-highlight-color: transparent;
-  transition: opacity var(--motion-fast);
+  /* No opacity/visibility transition here: limb fading is computed
+     per camera frame from the spherical angle, and a CSS transition
+     would keep a marker rendering over space after it crosses the
+     horizon (visibility flips only at the end of its transition). */
 }
-/* MapLibre toggles this when the point is on the back of the globe. */
-.earth-marker.maplibregl-marker-covered {
-  opacity: 0;
+/* Back of the globe (MapLibre covered) or past the horizon (our
+   spherical occlusion): gone in the same frame, never floating. */
+.earth-marker.maplibregl-marker-covered,
+.earth-marker.is-backside {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden;
   pointer-events: none;
 }
-.earth-marker-photo {
-  width: 58px;
-  padding: 4px 4px 14px;
-  background: #fffdf7;
-  border-radius: 4px;
-  box-shadow: 0 10px 26px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 217 138 / .65), 0 0 22px rgb(255 205 105 / .55);
-  transform: rotate(-3deg);
-  transition: transform var(--motion-fast) var(--ease-brand);
-}
-.earth-marker-photo:hover, .earth-marker-photo:focus-visible {
-  transform: rotate(0deg) scale(1.14);
-  z-index: 5;
-}
-.earth-marker-photo > img:first-child {
-  display: block;
-  width: 50px;
-  height: 50px;
-  object-fit: cover;
-  border-radius: 2px;
-}
-.earth-marker-flag-badge {
+.earth-marker.is-active { z-index: 6; }
+.earth-marker-dot {
   position: absolute;
-  right: -9px;
-  top: -8px;
-  width: 24px;
-  height: 17px;
-  object-fit: cover;
-  border-radius: 3px;
-  border: 1.5px solid #fffdf7;
-  box-shadow: 0 4px 12px rgb(0 0 0 / .4);
+  inset: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / .85);
+  background: radial-gradient(circle at 38% 34%, #fffaf0, #f3dfae 72%, #e6c887);
+  box-shadow:
+    0 0 0 3px rgb(255 244 214 / .13),
+    0 0 12px rgb(255 226 160 / .42),
+    0 2px 8px rgb(0 0 0 / .35);
+  cursor: pointer;
+  transform: scale(var(--earth-marker-limb, 1));
+  transition:
+    transform .3s var(--ease-brand),
+    box-shadow .3s ease,
+    opacity .3s ease;
 }
-.earth-marker-flag { filter: drop-shadow(0 0 14px rgb(255 205 105 / .75)); }
-.earth-marker-flag-img {
-  display: block;
-  width: 46px;
-  height: 32px;
-  object-fit: cover;
-  border-radius: 5px;
-  border: 1.5px solid rgb(255 253 247 / .9);
-  box-shadow: 0 8px 20px rgb(0 0 0 / .45);
-  transition: transform var(--motion-fast) var(--ease-brand);
+/* Generous touch target around a deliberately tiny dot. */
+.earth-marker-dot::before {
+  content: '';
+  position: absolute;
+  inset: -13px;
+  border-radius: 50%;
 }
-.earth-marker-flag:hover .earth-marker-flag-img,
-.earth-marker-flag:focus-visible .earth-marker-flag-img { transform: scale(1.16); }
-.earth-marker-glyph {
+.earth-marker-dot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / .95);
+  transform: translate(-50%, -50%);
+  transition: opacity .25s ease;
+}
+.earth-marker-dot-flag {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  opacity: .94;
+}
+.earth-marker-dot:has(.earth-marker-dot-flag)::after { opacity: 0; }
+.earth-marker-dot-glyph {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff3cf, #e8b64c);
-  color: #5c430f;
-  font: 600 20px 'Songti SC', STSong, serif;
-  border: 1.5px solid rgb(255 253 247 / .9);
-  box-shadow: 0 8px 20px rgb(0 0 0 / .45), 0 0 22px rgb(255 205 105 / .6);
+  color: #6b5216;
+  font: 600 8.5px 'Songti SC', STSong, serif;
+  line-height: 1;
 }
-.earth-marker-caption {
-  max-width: 112px;
-  padding: 1px 9px;
-  border-radius: 999px;
-  background: rgb(7 19 28 / .68);
-  color: #f2f7f8;
-  font-size: 11.5px;
-  line-height: 1.7;
-  letter-spacing: .5px;
+.earth-marker-dot:has(.earth-marker-dot-glyph)::after { opacity: 0; }
+.earth-marker.is-preview .earth-marker-dot,
+.earth-marker-dot:hover,
+.earth-marker-dot:focus-visible {
+  transform: scale(calc(var(--earth-marker-limb, 1) * 1.3));
+  box-shadow:
+    0 0 0 4px rgb(255 244 214 / .18),
+    0 0 18px rgb(255 226 160 / .55),
+    0 3px 10px rgb(0 0 0 / .4);
+}
+.earth-marker.is-selected .earth-marker-dot {
+  transform: scale(calc(var(--earth-marker-limb, 1) * 1.18));
+  box-shadow:
+    0 0 0 5px rgb(255 244 214 / .16),
+    0 0 20px rgb(255 226 160 / .5),
+    0 3px 10px rgb(0 0 0 / .4);
+}
+.earth-marker-dot:focus-visible {
+  outline: 2px solid rgb(255 244 214 / .9);
+  outline-offset: 3px;
+}
+/* Crowded neighbours thin out instead of overlapping. */
+.earth-marker.is-crowded .earth-marker-dot {
+  transform: scale(calc(var(--earth-marker-limb, 1) * .66));
+  opacity: .8;
+}
+.earth-marker.is-crowded .earth-marker-dot-flag,
+.earth-marker.is-crowded .earth-marker-dot-glyph { opacity: 0; }
+.earth-marker.is-merged .earth-marker-dot {
+  transform: scale(calc(var(--earth-marker-limb, 1) * .45));
+  opacity: .55;
+}
+/* Hover preview / selected card: one glass popover, two sizes. */
+.earth-marker-popover {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 13px);
+  width: 168px;
+  padding: 8px 8px 10px;
+  border-radius: 16px;
+  border: 1px solid rgb(255 255 255 / .14);
+  background: rgb(10 24 34 / .78);
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  box-shadow: 0 18px 44px rgb(0 0 0 / .34);
+  color: #f4f8f9;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(var(--pop-x), var(--pop-y)) scale(var(--pop-scale));
+  transform-origin: 50% 100%;
+  transition:
+    opacity .32s ease,
+    transform .38s var(--ease-brand),
+    visibility .32s,
+    width .38s var(--ease-brand);
+}
+.earth-marker-popover::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 11px;
+  background: linear-gradient(rgb(255 244 214 / .55), transparent);
+}
+.earth-marker.pop-left { --pop-x: -16%; }
+.earth-marker.pop-right { --pop-x: -84%; }
+.earth-marker.pop-left .earth-marker-popover::after { left: 16%; }
+.earth-marker.pop-right .earth-marker-popover::after { left: 84%; }
+.earth-marker.pop-below .earth-marker-popover {
+  bottom: auto;
+  top: calc(100% + 13px);
+  --pop-y: -7px;
+  transform-origin: 50% 0;
+}
+.earth-marker.pop-below .earth-marker-popover::after {
+  top: auto;
+  bottom: 100%;
+  background: linear-gradient(transparent, rgb(255 244 214 / .55));
+}
+.earth-marker.is-active .earth-marker-popover {
+  --pop-y: 0px;
+  --pop-scale: 1;
+  opacity: 1;
+  visibility: visible;
+}
+.earth-marker.is-selected .earth-marker-popover {
+  width: 216px;
+  pointer-events: auto;
+}
+.earth-marker-media {
+  height: 86px;
+  border-radius: 11px;
+  overflow: hidden;
+  transition: height .38s var(--ease-brand);
+}
+.earth-marker.is-selected .earth-marker-media { height: 118px; }
+.earth-marker-media > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.earth-marker-emblem {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background:
+    radial-gradient(90% 120% at 50% 0%, rgb(159 196 212 / .28), transparent),
+    linear-gradient(160deg, #17384a, #0b2233);
+}
+.earth-marker-emblem-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid rgb(255 244 214 / .4);
+  color: #f3dfae;
+  font: 600 24px 'Songti SC', STSong, serif;
+}
+.earth-marker-emblem-flag {
+  width: 58px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / .25);
+  box-shadow: 0 6px 18px rgb(0 0 0 / .35);
+}
+.earth-marker-label {
+  margin: 9px 4px 0;
+  font-size: 12.5px;
+  letter-spacing: 1.5px;
+  color: rgb(244 248 249 / .92);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  backdrop-filter: blur(4px);
+}
+.earth-marker-title,
+.earth-marker-open {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition:
+    max-height .38s var(--ease-brand),
+    opacity .3s ease,
+    margin .38s var(--ease-brand);
+}
+.earth-marker-title {
+  margin: 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.earth-marker-open {
+  display: inline-block;
+  margin: 0 4px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 244 214 / .38);
+  color: #f7ead0;
+  font-size: 12.5px;
+  line-height: 2.1;
+  text-decoration: none;
+  transition:
+    max-height .38s var(--ease-brand),
+    opacity .3s ease,
+    margin .38s var(--ease-brand),
+    background .25s ease;
+}
+.earth-marker-open:hover { background: rgb(255 244 214 / .14); }
+.earth-marker.is-selected .earth-marker-title {
+  max-height: 48px;
+  opacity: 1;
+  margin-top: 3px;
+}
+.earth-marker.is-selected .earth-marker-open {
+  max-height: 32px;
+  opacity: 1;
+  margin-top: 9px;
+}
+.earth-marker-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / .18);
+  background: rgb(7 19 28 / .45);
+  color: #f4f8f9;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .3s ease, background .25s ease;
+}
+.earth-marker-close:hover { background: rgb(7 19 28 / .7); }
+.earth-marker.is-selected .earth-marker-close {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .earth-marker,
+  .earth-marker-dot,
+  .earth-marker-popover,
+  .earth-marker-media,
+  .earth-marker-title,
+  .earth-marker-open,
+  .earth-marker-close {
+    transition-duration: .01ms;
+  }
 }
 .travel-earth-chips {
   display: flex;
@@ -937,11 +1151,10 @@ main {
     min-height: 470px;
     border-radius: 18px;
   }
-  .earth-marker-photo { width: 50px; }
-  .earth-marker-photo > img:first-child { width: 42px; height: 42px; }
-  .earth-marker-flag-img { width: 40px; height: 28px; }
-  .earth-marker-glyph { width: 40px; height: 40px; font-size: 18px; }
-  .earth-marker-caption { max-width: 92px; font-size: 11px; }
+  .earth-marker-popover { width: 152px; }
+  .earth-marker.is-selected .earth-marker-popover { width: min(216px, 72vw); }
+  .earth-marker-media { height: 76px; }
+  .earth-marker.is-selected .earth-marker-media { height: 104px; }
 }
 @media (max-height: 540px) and (orientation: landscape) {
   .travel-earth { padding-top: 14px; padding-bottom: 18px; }
