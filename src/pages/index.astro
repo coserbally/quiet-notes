@@ -28,14 +28,34 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
       const menu = document.querySelector('.home-discovery');
       const toggle = menu.querySelector('button');
       const nav = document.getElementById('primary-nav');
+      nav.querySelector('[data-i18n="home"]')?.remove();
       menu.append(nav);
       toggle.hidden = false;
+      let preview = false;
+      let closeTimer;
       expand(false);
-      function expand(open) {
+      function expand(open, hovering = false) {
+        clearTimeout(closeTimer);
+        preview = hovering;
         nav.toggleAttribute('inert', !open);
         toggle.setAttribute('aria-expanded', String(open));
       }
-      toggle.addEventListener('click', () => expand(nav.hasAttribute('inert')));
+      // Allow crossing the gap between the button and the floating links.
+      for (const target of [toggle, nav]) {
+        target.addEventListener('pointerenter', event => {
+          if (event.pointerType !== 'mouse') return;
+          clearTimeout(closeTimer);
+          if (target === toggle && nav.hasAttribute('inert')) expand(true, true);
+        });
+        target.addEventListener('pointerleave', () => {
+          if (!preview) return;
+          closeTimer = setTimeout(() => {
+            if (!nav.contains(document.activeElement)) expand(false);
+          }, 220);
+        });
+      }
+      // A first click pins a hover preview instead of immediately closing it.
+      toggle.addEventListener('click', () => expand(preview || nav.hasAttribute('inert')));
       menu.addEventListener('keydown', event => {
         if (event.key === 'Escape' && !nav.hasAttribute('inert')) {
           expand(false);
