@@ -30,6 +30,11 @@ const { entries } = Astro.props;
         </p>
       </div>
       <div class="travel-earth-stage">
+        {/* Zero-byte CSS planet shown instantly while the MapLibre
+            chunk and satellite tiles load; fades out on first tile. */}
+        <div class="travel-earth-placeholder" aria-hidden="true">
+          <span class="travel-earth-sphere" />
+        </div>
         <div class="travel-earth-map" data-earth-map />
         <p class="travel-earth-status" data-earth-status data-i18n="earthLoading" role="status">
           正在加载地球影像…
@@ -52,16 +57,29 @@ const { entries } = Astro.props;
       // (no token) see it immediately; app.ts dispatches
       // 'ethanverse:owner-change' for login/logout/invalid sessions.
       (() => {
-        try {
-          if (!sessionStorage.getItem('writingSession')) {
-            document
-              .querySelector('[data-travel-earth]')
-              ?.removeAttribute('hidden');
+        const show = () => {
+          const section = document.querySelector('[data-travel-earth]');
+          if (!section) return;
+          document.documentElement.classList.add('guest-earth');
+          section.removeAttribute('hidden');
+          // Guests only: warm up tile/flag connections while the
+          // globe chunk downloads. The owner never pays for these.
+          const warm = (href, cors) => {
+            const link = document.createElement('link');
+            link.rel = 'preconnect';
+            link.href = href;
+            if (cors) link.crossOrigin = 'anonymous';
+            document.head.append(link);
+          };
+          warm('https://tiles.maps.eox.at', true);
+          if ((section.dataset.entries || '').includes('flagcdn.com')) {
+            warm('https://flagcdn.com', false);
           }
+        };
+        try {
+          if (!sessionStorage.getItem('writingSession')) show();
         } catch {
-          document
-            .querySelector('[data-travel-earth]')
-            ?.removeAttribute('hidden');
+          show();
         }
       })();
     </script>
@@ -80,9 +98,19 @@ const { entries } = Astro.props;
         let loading: Promise<void> | undefined;
         let wanted = false;
 
+        let warmed = false;
         const show = () => {
           wanted = true;
+          document.documentElement.classList.add('guest-earth');
           section.hidden = false;
+          if (!warmed) {
+            warmed = true;
+            const link = document.createElement('link');
+            link.rel = 'preconnect';
+            link.href = 'https://tiles.maps.eox.at';
+            link.crossOrigin = 'anonymous';
+            document.head.append(link);
+          }
           if (handle) {
             handle.resize();
             return;
@@ -111,6 +139,7 @@ const { entries } = Astro.props;
 
         const hide = () => {
           wanted = false;
+          document.documentElement.classList.remove('guest-earth');
           section.hidden = true;
           handle?.destroy();
           handle = undefined;
