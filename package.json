@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "predev": "node scripts/build-thumbnails.mjs",
+    "predev": "node scripts/intro.mjs && node scripts/build-thumbnails.mjs",
     "dev": "astro dev --host 127.0.0.1",
     "intro": "node scripts/intro.mjs",
     "prebuild": "node scripts/intro.mjs && node scripts/build-thumbnails.mjs",

@@ -8,3 +8,6 @@ public/thumbs/
 .wrangler/
 worker/.wrangler/
 worker/.dev.vars
+
+src/assets/galaxy-medium.mp4*
+src/assets/galaxy-portrait-lite.mp4*
