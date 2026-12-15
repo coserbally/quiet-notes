@@ -30,14 +30,22 @@ const worlds = [
   </main>
   <script>
     const root = document.querySelector<HTMLElement>('#universe')!;
-    let language = navigator.language;
-    try { language = localStorage.getItem('language') || language; } catch {}
-    if (!language.startsWith('zh')) {
-      document.documentElement.lang = 'en';
-      document.title = 'Navigation · Ethanverse';
-      root.querySelector('nav')!.ariaLabel = 'Navigation';
-      root.querySelectorAll<HTMLElement>('[data-en]').forEach(el => el.textContent = el.dataset.en!);
+    import { preferredLanguage, followLanguage } from '../scripts/language';
+    const labels = [...root.querySelectorAll<HTMLElement>('[data-en]')].map(el => ({
+      el, zh: el.textContent, en: el.dataset.en!,
+    }));
+    function localize(language: 'zh' | 'en') {
+      const english = language === 'en';
+      document.documentElement.lang = english ? 'en' : 'zh-CN';
+      document.title = english ? 'Navigation · Ethanverse' : '导航栏 · Ethanverse';
+      root.querySelector('nav')!.ariaLabel = english ? 'Navigation' : '主导航';
+      for (const label of labels) {
+        label.el.textContent = label[language];
+        if (label.el.hasAttribute('aria-label')) label.el.ariaLabel = label[language];
+      }
     }
+    localize(preferredLanguage());
+    followLanguage(localize);
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') location.assign(root.querySelector<HTMLAnchorElement>('.universe-home')!.href);
     });

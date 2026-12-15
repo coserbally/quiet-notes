@@ -114,6 +114,8 @@ const stories = articles.map(({ id, data, body }) => {
       ribbon.scrollLeft = position;
       animation = requestAnimationFrame(frame);
     }
+    // A translation can change the text without changing the ribbon width.
+    new MutationObserver(populate).observe(edition, { characterData: true, subtree: true });
     new ResizeObserver(populate).observe(edition);
     motion.addEventListener('change', populate);
     function frame(now: number) {

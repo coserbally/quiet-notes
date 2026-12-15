@@ -1,3 +1,4 @@
+import { followLanguage, preferredLanguage } from './language';
 import { coverRatio, cropStyle } from '../lib/essay-cover';
 import { setupFeed } from './feed';
 import { activeRecord, timelinePositions } from '../lib/timeline';
@@ -78,6 +79,7 @@ function destinationLabel(code: string) {
 }
 const zh: Record<string, string> = {
   brandName: 'Ethanverse',
+  travelHint: '左右滑动，按日期浏览游记',
   searchMenu: '搜索',
   switchLanguage: 'English',
   aboutOwner: '关于号主',
@@ -229,6 +231,7 @@ const zh: Record<string, string> = {
 };
 const en: Record<string, string> = {
   brandName: 'Ethanverse',
+  travelHint: 'Swipe left or right to browse travel stories by date',
   searchMenu: 'Search',
   switchLanguage: '简体中文',
   aboutOwner: 'About the author',
@@ -385,7 +388,7 @@ const en: Record<string, string> = {
   journalPhotoTip:
     'Drag ⋮⋮ beside a photo to move it; drag the bottom-right dot to resize it.',
 };
-let language = document.documentElement.dataset.lang === 'en' ? 'en' : 'zh';
+let language = preferredLanguage();
 const originalContent = new Map<Text, string>();
 const translatedContent = new Map<Text, string>();
 let translationRun = 0;
@@ -398,7 +401,7 @@ async function translateContent() {
   const nodes: Text[] = [];
   document
     .querySelectorAll(
-      '.post-row h2 a, .post-row p, .reading h1, .reading .prose, .moment-text, .place-label',
+      '.post-row h2 a, .post-row p, .reading h1, .reading .prose, .moment-text, .place-label, .edition:not([data-copy]) .copy, .travel-slide-info strong, .travel-slide-info > span, .place-card h2, #about .plain-text, .intro-text',
     )
     .forEach((root) => {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -464,9 +467,6 @@ function translate() {
     'aria-label',
     language === 'en' ? 'Switch to Chinese' : '切换到英语',
   );
-  try {
-    localStorage.setItem('language', language);
-  } catch {}
   document.querySelectorAll<HTMLTimeElement>('time[datetime]').forEach((el) => {
     const value = new Date(el.dateTime);
     if (!Number.isNaN(value.valueOf()))
@@ -488,8 +488,14 @@ function translate() {
 }
 $('#language').onclick = () => {
   language = language === 'en' ? 'zh' : 'en';
+  try { localStorage.setItem('language', language); } catch {}
   translate();
 };
+followLanguage((next) => {
+  if (next === language) return;
+  language = next;
+  translate();
+});
 function updateThemeLabel() {
   const dark = document.documentElement.dataset.theme === 'dark';
   const label =
