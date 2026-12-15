@@ -20,7 +20,7 @@ test('stale SHA is rejected before a write',async()=>{const env=makeEnv();const 
 
 test('a completed build is not reported live until its deployment marker matches',async()=>{const env=makeEnv();const bearer='e'.repeat(64);const job='f'.repeat(64);await env.STORAGE.put(`session:${bearer}`,JSON.stringify({token:'fake-token',expires:Date.now()+100000}));await env.STORAGE.put(`job:${job}`,JSON.stringify({sha:'a'.repeat(40),url:env.SITE_URL,created:Date.now()}));const original=globalThis.fetch;let live=false;globalThis.fetch=async(input:any)=>{const u=String(input);if(u.includes('/actions/runs'))return Response.json({workflow_runs:[{name:'Deploy blog to GitHub Pages',conclusion:'success'}]});if(u.includes('build.json'))return Response.json({commit:live?'a'.repeat(40):'local'});throw new Error('Unexpected request')};try{const req=()=>new Request(`https://test.example/jobs/${job}`,{headers:{Authorization:`Bearer ${bearer}`}});let r=await worker.fetch(req(),env);assert.equal((await r.json() as any).status,'pending');live=true;r=await worker.fetch(req(),env);assert.equal((await r.json() as any).status,'success')}finally{globalThis.fetch=original}});
 
-test('articles can publish with a title and an empty body',async()=>{const env=makeEnv();const bearer='c'.repeat(64);await env.STORAGE.put(`session:${bearer}`,JSON.stringify({token:'fake-token',expires:Date.now()+100000}));const original=globalThis.fetch;const requests:{url:string;body:any}[]=[];globalThis.fetch=async(input:any,init:any)=>{const url=String(input);const body=init?.body?JSON.parse(init.body):null;requests.push({url,body});if(url.includes('/contents/src/content/posts/'))return new Response('',{status:404});if(url.endsWith('/git/ref/heads/main'))return Response.json({object:{sha:'1'.repeat(40)}});if(url.endsWith('/git/commits/'+'1'.repeat(40)))return Response.json({tree:{sha:'2'.repeat(40)}});if(url.endsWith('/git/trees'))return Response.json({sha:'3'.repeat(40)});if(url.endsWith('/git/commits'))return Response.json({sha:'4'.repeat(40)});if(url.endsWith('/git/refs/heads/main'))return Response.json({object:{sha:'4'.repeat(40)}});throw new Error(`Unexpected ${url}`)};try{const r=await worker.fetch(new Request('https://test.example/content',{method:'POST',headers:{Authorization:`Bearer ${bearer}`},body:JSON.stringify({kind:'posts',id:'test-only',expectedSha:'',record:{date:'2026-12-09T00:47:00+08:00',title:'Photo journal',body:'',images:[]},uploads:[]})}),env);assert.equal(r.status,200);const tree=requests.find(x=>x.url.endsWith('/git/trees'))!.body;assert.equal(tree.tree.length,1);assert(tree.tree[0].content.includes('2026-12-09T00:47:00+08:00'));assert(tree.tree[0].content.includes('draft: false'));assert.equal(requests.filter(x=>x.url.endsWith('/git/commits')).length,1);assert([...env.STORAGE.values.keys()].some(k=>k.startsWith('job:')))}finally{globalThis.fetch=original}});
+test('articles can publish with a title and an empty body',async()=>{const env=makeEnv();const bearer='c'.repeat(64);await env.STORAGE.put(`session:${bearer}`,JSON.stringify({token:'fake-token',expires:Date.now()+100000}));const original=globalThis.fetch;const requests:{url:string;body:any}[]=[];globalThis.fetch=async(input:any,init:any)=>{const url=String(input);const body=init?.body?JSON.parse(init.body):null;requests.push({url,body});if(url.includes('/contents/src/content/posts/'))return new Response('',{status:404});if(url.endsWith('/git/ref/heads/main'))return Response.json({object:{sha:'1'.repeat(40)}});if(url.endsWith('/git/commits/'+'1'.repeat(40)))return Response.json({tree:{sha:'2'.repeat(40)}});if(url.endsWith('/git/trees'))return Response.json({sha:'3'.repeat(40)});if(url.endsWith('/git/commits'))return Response.json({sha:'4'.repeat(40)});if(url.endsWith('/git/refs/heads/main'))return Response.json({object:{sha:'4'.repeat(40)}});throw new Error(`Unexpected ${url}`)};try{const r=await worker.fetch(new Request('https://test.example/content',{method:'POST',headers:{Authorization:`Bearer ${bearer}`},body:JSON.stringify({kind:'posts',id:'test-only',expectedSha:'',record:{date:'2026-12-09T00:47:00+08:00',category:'research',title:'Photo journal',body:'',images:[]},uploads:[]})}),env);assert.equal(r.status,200);const tree=requests.find(x=>x.url.endsWith('/git/trees'))!.body;assert.equal(tree.tree.length,1);assert(tree.tree[0].content.includes('2026-12-09T00:47:00+08:00'));assert(tree.tree[0].content.includes('draft: false'));assert.equal(requests.filter(x=>x.url.endsWith('/git/commits')).length,1);assert([...env.STORAGE.values.keys()].some(k=>k.startsWith('job:')))}finally{globalThis.fetch=original}});
 
 test('travel cover upload is committed separately and its opacity is saved',async()=>{
   const env=makeEnv(),bearer='8'.repeat(64);
@@ -96,5 +96,51 @@ test('public to private removes the public file and keeps an authenticated copy'
     assert.equal(r.status,200);assert.equal(tree.tree.length,1);assert.equal(tree.tree[0].sha,null);assert.equal(tree.tree[0].path,'src/content/moments/published-example.md');
     assert([...env.STORAGE.values.keys()].some(k=>k==='private:moments:published-example'));
     assert(![...env.STORAGE.values.keys()].some(k=>k.startsWith('draft:')));
+  }finally{globalThis.fetch=original;}
+});
+
+test('an essay without a cover can be drafted but cannot go public', async () => {
+  const env = makeEnv(), bearer = '3'.repeat(64);
+  await env.STORAGE.put('session:'+bearer,JSON.stringify({token:'fake',expires:Date.now()+60000}));
+  const post = (path:string, cover='') => worker.fetch(new Request('https://test.example/'+path,{
+    method:'POST',headers:{Authorization:'Bearer '+bearer},
+    body:JSON.stringify({kind:'posts',record:{category:'life',date:new Date().toISOString(),title:'Essay',cover,images:[]}})
+  }),env);
+  assert.equal((await post('drafts')).status,200);
+  assert.equal((await post('content')).status,400);
+  assert.equal((await post('content','/uploads/movie.mp4')).status,400);
+  const original=globalThis.fetch;
+  globalThis.fetch=async()=>new Response('',{status:404});
+  try {
+    assert.equal((await post('content','/uploads/missing.webp')).status,400);
+  }finally{globalThis.fetch=original;}
+});
+
+test('gallery cover keeps crop parameters outside essay body and images',async()=>{
+  const env=makeEnv(), bearer='2'.repeat(64);
+  await env.STORAGE.put('session:'+bearer,JSON.stringify({token:'fake',expires:Date.now()+60000}));
+  const original=globalThis.fetch;
+  let content='';
+  globalThis.fetch=async(input:any,init:any)=>{
+    const u=String(input);
+    if(u.includes('/contents/public/uploads/'))return Response.json({type:'file'});
+    if(u.includes('/contents/src/'))return new Response('',{status:404});
+    if(u.endsWith('/git/ref/heads/main'))return Response.json({object:{sha:'1'.repeat(40)}});
+    if(u.endsWith('/git/commits/'+'1'.repeat(40)))return Response.json({tree:{sha:'2'.repeat(40)}});
+    if(u.endsWith('/git/trees')){
+      const files=JSON.parse(init.body).tree;
+      assert.equal(files.length,1);
+      content=files[0].content;
+      return Response.json({sha:'3'.repeat(40)});
+    }
+    if(u.endsWith('/git/commits')||u.endsWith('/git/refs/heads/main'))return Response.json({sha:'4'.repeat(40)});
+    throw Error('Unexpected URL '+u);
+  };
+  try{
+    const payload={kind:'posts',record:{category:'life',date:new Date().toISOString(),title:'Essay',body:'Original text',images:[],cover:'/uploads/book.webp',coverShape:'wide',coverX:74,coverY:29,coverZoom:145}};
+    const result=await worker.fetch(new Request('https://test.example/content',{method:'POST',headers:{Authorization:'Bearer '+bearer},body:JSON.stringify(payload)}),env);
+    assert.equal(result.status,200);
+    for(const line of ['cover: "/uploads/book.webp"','coverShape: "wide"','coverX: 74','coverY: 29','coverZoom: 145','images: []'])assert.ok(content.includes(line));
+    assert.equal(content.split('---\n\n')[1],'Original text\n');
   }finally{globalThis.fetch=original;}
 });

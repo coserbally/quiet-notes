@@ -1,0 +1,391 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { media } from '../lib/media.mjs';
+import { url } from '../lib/blog';
+import { coverRatio, cropStyle } from '../lib/essay-cover';
+interface Props {
+  articles: CollectionEntry<'posts'>[];
+}
+const { articles } = Astro.props;
+// Pull quotes from the first issue. Discard a quote if its author edits it out.
+const passages = [
+  '我觉得人生就是应该勇敢去闯，像飞鸟一样逐水草而居。',
+  '那时候的我不会想到这回是我2026年一段最特殊的经历。',
+];
+const stories = articles.map(({ id, data, body }) => {
+  const cover = media(data.cover, import.meta.env.BASE_URL);
+  if (!data.cover || !cover.width || !cover.height)
+    throw new Error(`Missing magazine cover for ${id}: ${data.cover}`);
+  const ratio = coverRatio(data.coverShape, cover.width, cover.height);
+  const summary = (data.description || body || '')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // Choose a complete passage when the generated description ends mid-sentence.
+  const quote = passages.find((line) => body?.includes(line));
+  const excerpt =
+    quote ||
+    summary.match(/^(.{28,112}[。！？])/u)?.[1] ||
+    summary.slice(0, 112);
+  const layout =
+    ratio > 1.22 ? 'landscape' : ratio < 0.9 ? 'portrait' : 'square';
+  return { id, data, cover, ratio, layout, excerpt, quote };
+});
+---
+
+<div class="issue">
+  <div class="ribbon" tabindex="0" aria-label="横向浏览文章">
+    <div class="edition">
+      {stories.map(
+        ({ id, data, cover, ratio, layout, excerpt, quote }, index) => (
+          <a
+            href={url(`posts/${id}/`)}
+            class:list={[
+              'story',
+              layout,
+              { long: data.title.length > 14, brief: excerpt.length < 54 },
+            ]}
+            style={`--ratio:${ratio}`}
+          >
+            <picture>
+              {cover.avif && (
+                <source
+                  type="image/avif"
+                  srcset={cover.avif}
+                  sizes="(max-width: 760px) 85vw, 48vw"
+                />
+              )}
+              <img
+                src={cover.at(960)}
+                srcset={cover.webp}
+                sizes="(max-width: 760px) 85vw, 48vw"
+                width={cover.width}
+                height={cover.height}
+                alt=""
+                decoding="async"
+                loading={index < 2 ? 'eager' : 'lazy'}
+                style={cropStyle(data.coverX, data.coverY, data.coverZoom)}
+              />
+            </picture>
+            <div class="copy">
+              <h2>{data.title}</h2>
+              {excerpt && <p class:list={{ passage: !!quote }}>{excerpt}</p>}
+            </div>
+          </a>
+        ),
+      )}
+    </div>
+  </div>
+  <button
+    class="text-button owner-only"
+    data-compose="posts"
+    data-category="life"
+    hidden
+    data-i18n="writeArticle"
+  >
+    写一篇文章
+  </button>
+</div>
+
+<script>
+  const viewport = document.querySelector<HTMLElement>('.issue .ribbon');
+  if (viewport) {
+    const ribbon = viewport;
+    const edition = ribbon.querySelector<HTMLElement>('.edition')!;
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    let length = 0,
+      position = 0,
+      last = 0,
+      hold = 0,
+      hover = false,
+      touching = false;
+    function populate() {
+      const fraction = length ? (ribbon.scrollLeft % length) / length : 0;
+      ribbon.querySelectorAll('[data-copy]').forEach((el) => el.remove());
+      length = edition.getBoundingClientRect().width;
+      if (!length || motion.matches || edition.children.length < 2) {
+        ribbon.scrollLeft = 0;
+        return;
+      }
+      const count = Math.ceil(ribbon.clientWidth / length);
+      for (let i = 0; i <= count; i++) {
+        const copy = edition.cloneNode(true) as HTMLElement;
+        copy.dataset.copy = '';
+        copy.setAttribute('aria-hidden', 'true');
+        copy.querySelectorAll('a').forEach((a) => (a.tabIndex = -1));
+        if (i === 0) ribbon.prepend(copy);
+        else ribbon.append(copy);
+      }
+      position = length * (1 + fraction);
+      ribbon.scrollLeft = position;
+    }
+    new ResizeObserver(populate).observe(edition);
+    motion.addEventListener('change', populate);
+    function frame(now: number) {
+      requestAnimationFrame(frame);
+      const dt = Math.min(60, now - last);
+      last = now;
+      if (
+        !length ||
+        motion.matches ||
+        edition.children.length < 2 ||
+        document.hidden ||
+        touching
+      )
+        return;
+      const reading =
+        hover ||
+        ribbon.matches(':focus-visible, :has(:focus-visible)') ||
+        document.querySelector('dialog[open],.home-account[open]');
+      if (Math.abs(position - ribbon.scrollLeft) > 1)
+        position = ribbon.scrollLeft;
+      if (!reading && now > hold) position += dt * 0.022;
+      if (position >= length * 2) position -= length;
+      if (position < length - 1) position += length;
+      if (Math.abs(position - ribbon.scrollLeft) > 0.5)
+        ribbon.scrollLeft = position;
+    }
+    requestAnimationFrame(frame);
+    ribbon.addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'mouse')
+        hover = (e.target as Element).closest('.story') !== null;
+    });
+    ribbon.addEventListener('pointerleave', () => (hover = false));
+    ribbon.addEventListener('pointerdown', () => (touching = true));
+    const release = () => {
+      touching = false;
+      hold = performance.now() + 2400;
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    ribbon.addEventListener(
+      'wheel',
+      (e) => {
+        if (
+          e.ctrlKey ||
+          ribbon.scrollWidth <= ribbon.clientWidth ||
+          Math.abs(e.deltaX) > Math.abs(e.deltaY)
+        )
+          return;
+        e.preventDefault();
+        ribbon.scrollLeft += e.deltaY;
+        release();
+      },
+      { passive: false },
+    );
+  }
+</script>
+
+<style>
+  :global(body[data-section='life']) {
+    background:
+      radial-gradient(ellipse at 12% 20%, #fffdf5, transparent 60%),
+      linear-gradient(120deg, #f9f4e8, #f6eee1);
+    color: #382a23;
+    min-height: 100svh;
+  }
+  :global(body[data-section='life'] > .shell) {
+    padding: 0;
+    max-width: none;
+  }
+  :global(body[data-section='life'] > .shell > main) {
+    max-width: none;
+  }
+  :global(body[data-section='life'] .toolbar) {
+    padding: 16px 4vw;
+    color: #705846;
+  }
+  :global(body[data-section='life'] .toolbar .icon-button),
+  :global(body[data-section='life'] .toolbar .language) {
+    color: inherit;
+  }
+  :global(body[data-section='life'] .account-actions .login) {
+    color: white;
+  }
+  .issue {
+    position: relative;
+    padding: 1.5vh 0 4vh;
+  }
+  .issue::before,
+  .issue::after {
+    content: '';
+    position: absolute;
+    left: 4vw;
+    right: 4vw;
+    height: 1px;
+    background: #96683f44;
+  }
+  .issue::before {
+    top: 0;
+  }
+  .issue::after {
+    bottom: 3vh;
+  }
+  .passage::before,
+  .passage::after {
+    color: #a24f31;
+    font:
+      1.45em/1 Georgia,
+      serif;
+    vertical-align: -0.14em;
+  }
+  .passage::before {
+    content: '“';
+    margin-right: 0.12em;
+  }
+  .passage::after {
+    content: '”';
+  }
+  .square .copy {
+    text-align: center;
+  }
+  .square h2::after {
+    content: '';
+    display: block;
+    width: 34px;
+    height: 2px;
+    background: #ad6949;
+    margin: 0.58em auto 0.42em;
+  }
+  .landscape .copy {
+    width: 100%;
+  }
+  .portrait .copy {
+    align-self: flex-start;
+  }
+  .story h2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+
+  .issue > button {
+    display: block;
+    margin: 12px auto;
+  }
+  .ribbon {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    overflow-anchor: none;
+  }
+  .edition {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-height: calc(100svh - 132px);
+  }
+  .story {
+    width: 52vw;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 4vw;
+    position: relative;
+    gap: clamp(20px, 3vh, 40px);
+    color: #392c23;
+    font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+    text-decoration: none;
+  }
+  .story::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 5%;
+    height: 90%;
+    width: 1px;
+    background: #b59a752e;
+  }
+  picture {
+    display: block;
+    aspect-ratio: var(--ratio);
+    overflow: hidden;
+    width: min(100%, calc(48svh * var(--ratio)));
+    margin-inline: auto;
+  }
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .square,
+  .portrait {
+    width: 48vw;
+  }
+  .square picture,
+  .portrait picture {
+    order: 2;
+    mix-blend-mode: multiply;
+  }
+  .square picture {
+    width: min(80%, 42svh);
+  }
+  .copy {
+    max-width: 38em;
+    margin-inline: auto;
+  }
+  h2 {
+    font:
+      600 clamp(28px, 3.1vw, 60px)/1.32 'Songti SC',
+      'STSong',
+      'Noto Serif CJK SC',
+      serif;
+    letter-spacing: 0.045em;
+    margin: 0;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    transition: color 0.35s;
+  }
+  .long h2 {
+    font-size: clamp(22px, 2.1vw, 42px);
+    letter-spacing: 0.01em;
+  }
+  p {
+    margin: 1.3em 0 0;
+    color: #70594a;
+    letter-spacing: 0.045em;
+    line-height: 2;
+    font-size: clamp(15px, 1.18vw, 21px);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+  .brief p {
+    margin-top: 0.8em;
+    line-height: 1.8;
+  }
+  .story:is(:hover, :focus-visible) h2 {
+    color: #9d482c;
+  }
+  .story:focus-visible {
+    outline-offset: -4px;
+  }
+  @media (max-width: 760px) {
+    .story {
+      width: 100vw;
+      padding-inline: 7vw;
+    }
+    .edition {
+      min-height: calc(100svh - 140px);
+    }
+    .square picture {
+      width: min(90%, 37svh);
+    }
+    h2 {
+      font-size: clamp(27px, 7.3vw, 40px);
+    }
+    .long h2 {
+      font-size: clamp(23px, 5.8vw, 32px);
+    }
+    p {
+      font-size: 15px;
+      line-height: 1.85;
+    }
+  }
+</style>

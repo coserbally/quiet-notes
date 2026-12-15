@@ -1,3 +1,4 @@
+import { coverRatio, cropStyle } from '../lib/essay-cover';
 import { setupFeed } from './feed';
 import { activeRecord, timelinePositions } from '../lib/timeline';
 import destinations from '../data/travel-destinations.json';
@@ -14,6 +15,10 @@ type Entry = {
   destination?: string;
   cover?: string;
   coverOpacity?: number;
+  coverShape?: string;
+  coverX?: number;
+  coverY?: number;
+  coverZoom?: number;
   tags?: string[];
   images: string[];
   video?: string;
@@ -1001,6 +1006,7 @@ function resetPhotos() {
   photos = [];
   if (travelCover?.url.startsWith('blob:')) URL.revokeObjectURL(travelCover.url);
   travelCover = null;
+  clearEssayCover();
   if (video?.url.startsWith('blob:')) URL.revokeObjectURL(video.url);
   video = null;
 }
@@ -1029,7 +1035,11 @@ function compose(
     entry?.destination || '',
   );
   field('destination').value = entry?.destination || '';
-  travelCover = entry?.cover ? { path: entry.cover, url: publicUrl(entry.cover) } : null;
+  const existing = entry?.cover ? { path: entry.cover, url: publicUrl(entry.cover) } : null;
+  if (entry?.category === 'life') essayCover = existing;
+  else travelCover = existing;
+  for (const key of ['coverShape','coverX','coverY','coverZoom'] as const)
+    if (entry?.[key] != null) field(key).value = String(entry[key]);
   field('coverOpacity').value = String(entry?.coverOpacity ?? 26);
   for (const k of [
     'body',
@@ -1146,6 +1156,102 @@ function selectTravelCountry(code: string) {
   dirty = true;
   renderTravelCountries();
 }
+const essayPanel = $<HTMLDetailsElement>('#essay-cover');
+const previewCover = $<HTMLImageElement>('#essay-preview');
+const library = $('#essay-images');
+const isEssay = () => field('kind').value === 'posts' && field('category').value === 'life';
+let essayCover: Photo | null = null;
+let coverPending = false;
+let coverRevision = 0;
+function hideLibrary(){
+  library.hidden=true;
+  $('#essay-library').setAttribute('aria-expanded','false');
+}
+function clearEssayCover(){
+  coverRevision++;
+  coverPending=false;
+  if (essayCover?.url.startsWith('blob:')) URL.revokeObjectURL(essayCover.url);
+  essayCover=null;
+  previewCover.removeAttribute('src');
+  essayPanel.open=false;
+  hideLibrary();
+}
+function restoreCover(upload: Photo){
+  const restored = {...upload,url:`data:${upload.mime};base64,${upload.data}`};
+  if(isEssay()){
+    essayCover=restored;
+    showEssayCover();
+  }else{
+    travelCover=restored;
+    renderTravelCover();
+  }
+}
+function frameCover(){
+  const ratio=coverRatio(field('coverShape').value,previewCover.naturalWidth,previewCover.naturalHeight);
+  previewCover.parentElement!.style.aspectRatio=String(ratio);
+  previewCover.style.cssText=cropStyle(Number(field('coverX').value),Number(field('coverY').value),Number(field('coverZoom').value));
+}
+function showEssayCover(){
+  $('#essay-state').textContent=coverPending?'处理中…':essayCover?'已选择 · 调整或替换':'发布前必选';
+  $('#essay-crop').hidden=!essayCover;
+  $('#essay-remove').hidden=!essayCover;
+  if(essayCover && previewCover.getAttribute('src')!==essayCover.url)previewCover.src=essayCover.url;
+  frameCover();
+}
+function chooseEssayCover(next:Photo|null){
+  clearEssayCover();
+  essayPanel.open=true;
+  essayCover=next;
+  field('coverX').value=field('coverY').value='50';
+  field('coverZoom').value='100';
+  field('coverShape').value='auto';
+  dirty=true;
+  showEssayCover();
+}
+previewCover.onload=frameCover;
+$('#essay-crop').addEventListener('input',frameCover);
+$('#essay-remove').onclick=()=>chooseEssayCover(null);
+$<HTMLInputElement>('#essay-file').onchange=async event=>{
+  const input=event.currentTarget as HTMLInputElement;
+  const file=input.files?.[0];
+  if(!file)return;
+  input.value='';
+  const revision=++coverRevision;
+  coverPending=true;
+  showEssayCover();
+  try{
+    const next=await photoFromFile(file);
+    if(revision!==coverRevision){URL.revokeObjectURL(next.url);return;}
+    chooseEssayCover(next);
+  }catch(error){
+    if(revision===coverRevision){coverPending=false;showEssayCover();errorFeedback(error);}
+  }
+};
+$('#essay-library').onclick=async()=>{
+  if(!library.hidden){hideLibrary();return;}
+  library.hidden=false;
+  $('#essay-library').setAttribute('aria-expanded','true');
+  if(library.childElementCount)return;
+  library.textContent='正在加载…';
+  try{
+    const response=await fetch(publicUrl('cover-library.json'));
+    if(!response.ok)throw new Error('无法加载图库');
+    const entries:{path:string;thumb:string;preview:string}[]=await response.json();
+    library.replaceChildren();
+    for(const {path,thumb,preview} of entries){
+      const button=document.createElement('button');
+      button.type='button';
+      const image=new Image();
+      image.alt='选择图库照片 '+(library.childElementCount+1);
+      image.loading='lazy';
+      image.src=thumb;
+      button.append(image);
+      button.onclick=()=>chooseEssayCover({path,url:preview});
+      library.append(button);
+    }
+    if(!entries.length)library.textContent='图库暂无照片，请上传封面。';
+  }catch(error){hideLibrary();errorFeedback(error);}
+};
 function renderTravelCover() {
   const preview = $('#travel-cover-preview');
   preview.replaceChildren();
@@ -1220,9 +1326,12 @@ function configureJournal(reset = false) {
       el.hidden = true;
     });
   $<HTMLInputElement>('[name="destination-search"]').required = false;
+  essayPanel.hidden = !isEssay();
+  if (isEssay()) showEssayCover();
   composer.classList.toggle('journal-mode', journal);
   composer.classList.toggle('travel-wizard-mode', travel);
   $('#travel-wizard').hidden = !travel;
+  $<HTMLInputElement>('#travel-wizard-date').disabled = !travel;
   if (travel) {
     if (reset) travelStep = 1;
     renderTravelCountries();
@@ -1688,6 +1797,7 @@ $<HTMLInputElement>('#photo-input').onchange = async (e) => {
   input.value = '';
 };
 function readRecord() {
+  const cover = isEssay() ? essayCover : travelCover;
   const selected = photos
     .map((_, index) => index)
     .filter((index) => !visualEditor || journalUsedPhotos.has(index));
@@ -1711,7 +1821,13 @@ function readRecord() {
       category: field('category').value,
       place: field('place').value.trim(),
       destination: destinationCode(field('destination').value),
-      cover: travelCover?.path || '',
+      cover: cover?.path || '',
+      ...(isEssay() ? {
+        coverShape:field('coverShape').value,
+        coverX:Number(field('coverX').value),
+        coverY:Number(field('coverY').value),
+        coverZoom:Number(field('coverZoom').value),
+      } : {}),
       coverOpacity: Number(field('coverOpacity').value),
       date: new Date(field('date').value).toISOString(),
       travelDate: field('travelDate').value.trim(),
@@ -1726,8 +1842,8 @@ function readRecord() {
     videoUpload: video?.data
       ? { data: video.data, mime: video.mime }
       : undefined,
-    coverUpload: travelCover?.data
-      ? { data: travelCover.data, mime: travelCover.mime }
+    coverUpload: cover?.data
+      ? { data: cover.data, mime: cover.mime }
       : undefined,
     uploads: selected
       .map((oldIndex, index) => {
@@ -1860,6 +1976,11 @@ form.onsubmit = async (e) => {
   e.preventDefault();
   try {
     validate();
+    if (isEssay() && field('visibility').value === 'public' && (!essayCover || coverPending)) {
+      essayPanel.open = true;
+      essayPanel.scrollIntoView({ block: 'center' });
+      throw new Error(coverPending ? '封面正在处理，请稍候。' : '请先选择展示封面，或保存为草稿。');
+    }
     const payload = readRecord();
     feedback(t('publishing'), t('publishWait'), [], true);
     const isPrivate = field('visibility').value === 'private';
@@ -1884,6 +2005,7 @@ form.onsubmit = async (e) => {
 };
 $('#save-draft').onclick = async () => {
   try {
+    if (isEssay() && coverPending) throw new Error('封面正在处理，请稍候。');
     const payload = readRecord();
     if (JSON.stringify(payload).length > 19 * 1024 * 1024)
       throw new Error(t('mediaLimit'));
@@ -2123,10 +2245,7 @@ async function managedList(type: 'drafts' | 'content' | 'trash') {
                 ? publicUrl(p.path)
                 : `data:${p.mime};base64,${p.data}`,
             }));
-            if (draft.coverUpload) {
-              travelCover = { ...draft.coverUpload, url: `data:${draft.coverUpload.mime};base64,${draft.coverUpload.data}` };
-              renderTravelCover();
-            }
+            if (draft.coverUpload) restoreCover(draft.coverUpload);
             renderPhotos();
             refreshVisualEditor();
             if (draft.videoUpload)
@@ -2267,10 +2386,7 @@ async function editPrivate(kind: Entry['kind'], id: string) {
   try {
     const item = await privateData(kind, id);
     compose(kind, { ...item.record, images: [], id, kind });
-    if (item.coverUpload) {
-      travelCover = { ...item.coverUpload, url: `data:${item.coverUpload.mime};base64,${item.coverUpload.data}` };
-      renderTravelCover();
-    }
+    if (item.coverUpload) restoreCover(item.coverUpload);
     field('visibility').value = 'private';
     field('visibility').disabled = true;
     field('privateVersion').value = item.version;
