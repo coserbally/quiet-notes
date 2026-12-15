@@ -724,6 +724,199 @@ main {
 .travel-carousel-controls button:hover { border-color: var(--green); color: var(--green); }
 .travel-carousel-controls span { color: var(--muted); font-size: 13px; min-width: 45px; }
 .travel-carousel-hint { color: var(--muted); font-size: 12px; margin-top: 14px; }
+/* Guest-only earth diary (hidden for the signed-in owner). */
+.travel-earth {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding: clamp(22px, 4vw, 48px) clamp(16px, 6vw, 100px) 28px;
+}
+.travel-earth-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 18px;
+}
+.travel-earth-head h2 {
+  font-size: clamp(26px, 3.4vw, 40px);
+  letter-spacing: 2px;
+  margin: 6px 0 4px;
+}
+.travel-earth-sub { color: var(--muted); font-size: 14px; }
+.travel-earth-hint { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.travel-earth-hint .hint-mobile { display: none; }
+.travel-earth-stage {
+  position: relative;
+  height: min(76vh, 720px);
+  min-height: 520px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: radial-gradient(120% 120% at 50% 0%, #12303f 0%, #07131c 62%);
+  box-shadow: 0 24px 60px rgb(7 19 28 / .28);
+  isolation: isolate;
+}
+.travel-earth-map { position: absolute; inset: 0; }
+.travel-earth-map .maplibregl-canvas { outline: none; }
+.travel-earth-status {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  color: #d7e6ea;
+  font-size: 14px;
+  letter-spacing: 1px;
+  text-align: center;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgb(7 19 28 / .55);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+.travel-earth.earth-ready .travel-earth-status { display: none; }
+.travel-earth .maplibregl-ctrl-group {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgb(7 19 28 / .35);
+}
+.travel-earth .maplibregl-ctrl-attrib {
+  font-size: 10px;
+  line-height: 1.5;
+  background: rgb(247 247 244 / .82);
+}
+.earth-marker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity var(--motion-fast);
+}
+/* MapLibre toggles this when the point is on the back of the globe. */
+.earth-marker.maplibregl-marker-covered {
+  opacity: 0;
+  pointer-events: none;
+}
+.earth-marker-photo {
+  width: 58px;
+  padding: 4px 4px 14px;
+  background: #fffdf7;
+  border-radius: 4px;
+  box-shadow: 0 10px 26px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 217 138 / .65), 0 0 22px rgb(255 205 105 / .55);
+  transform: rotate(-3deg);
+  transition: transform var(--motion-fast) var(--ease-brand);
+}
+.earth-marker-photo:hover, .earth-marker-photo:focus-visible {
+  transform: rotate(0deg) scale(1.14);
+  z-index: 5;
+}
+.earth-marker-photo > img:first-child {
+  display: block;
+  width: 50px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+.earth-marker-flag-badge {
+  position: absolute;
+  right: -9px;
+  top: -8px;
+  width: 24px;
+  height: 17px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1.5px solid #fffdf7;
+  box-shadow: 0 4px 12px rgb(0 0 0 / .4);
+}
+.earth-marker-flag { filter: drop-shadow(0 0 14px rgb(255 205 105 / .75)); }
+.earth-marker-flag-img {
+  display: block;
+  width: 46px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1.5px solid rgb(255 253 247 / .9);
+  box-shadow: 0 8px 20px rgb(0 0 0 / .45);
+  transition: transform var(--motion-fast) var(--ease-brand);
+}
+.earth-marker-flag:hover .earth-marker-flag-img,
+.earth-marker-flag:focus-visible .earth-marker-flag-img { transform: scale(1.16); }
+.earth-marker-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3cf, #e8b64c);
+  color: #5c430f;
+  font: 600 20px 'Songti SC', STSong, serif;
+  border: 1.5px solid rgb(255 253 247 / .9);
+  box-shadow: 0 8px 20px rgb(0 0 0 / .45), 0 0 22px rgb(255 205 105 / .6);
+}
+.earth-marker-caption {
+  max-width: 112px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: rgb(7 19 28 / .68);
+  color: #f2f7f8;
+  font-size: 11.5px;
+  line-height: 1.7;
+  letter-spacing: .5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  backdrop-filter: blur(4px);
+}
+.travel-earth-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.travel-earth-chips a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 13.5px;
+  transition: border-color var(--motion-fast), color var(--motion-fast);
+}
+.travel-earth-chips a:hover { border-color: var(--green); color: var(--green); }
+.travel-earth-chips img {
+  width: 24px;
+  height: 17px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+@media (max-width: 760px) {
+  .travel-earth { padding: 20px 14px 24px; }
+  .travel-earth-head { align-items: flex-start; margin-bottom: 14px; }
+  .travel-earth-hint { white-space: normal; text-align: right; }
+  .travel-earth-hint .hint-desktop { display: none; }
+  .travel-earth-hint .hint-mobile { display: inline; }
+  .travel-earth-stage {
+    height: 68svh;
+    min-height: 470px;
+    border-radius: 18px;
+  }
+  .earth-marker-photo { width: 50px; }
+  .earth-marker-photo > img:first-child { width: 42px; height: 42px; }
+  .earth-marker-flag-img { width: 40px; height: 28px; }
+  .earth-marker-glyph { width: 40px; height: 40px; font-size: 18px; }
+  .earth-marker-caption { max-width: 92px; font-size: 11px; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .travel-earth { padding-top: 14px; padding-bottom: 18px; }
+  .travel-earth-head { margin-bottom: 10px; }
+  .travel-earth-head h2 { font-size: 24px; }
+  .travel-earth-stage { height: calc(100svh - 118px); min-height: 300px; }
+}
 @media (max-width: 760px) {
   .travel-carousel {
     width: calc(100% + 44px);

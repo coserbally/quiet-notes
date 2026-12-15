@@ -1,0 +1,137 @@
+---
+import type { TravelEarthEntry } from '../lib/travel-earth';
+
+interface Props {
+  entries: TravelEarthEntry[];
+}
+const { entries } = Astro.props;
+---
+
+{entries.length > 0 && (
+  <>
+    <section
+      class="travel-earth"
+      data-travel-earth
+      data-entries={JSON.stringify(entries)}
+      aria-label="地球日记：去过的地方"
+      hidden
+    >
+      <div class="travel-earth-head">
+        <div>
+          <p class="eyebrow">EARTH DIARY</p>
+          <h2>把故事留在地球上</h2>
+          <p class="travel-earth-sub">
+            只点亮去过的地方 · 已点亮 {entries.length} 处
+          </p>
+        </div>
+        <p class="travel-earth-hint">
+          <span class="hint-desktop">拖动旋转 · 滚轮放大 · 点照片看游记</span>
+          <span class="hint-mobile">拖动旋转 · 双指放大 · 点照片看游记</span>
+        </p>
+      </div>
+      <div class="travel-earth-stage">
+        <div class="travel-earth-map" data-earth-map />
+        <p class="travel-earth-status" data-earth-status role="status">
+          正在加载地球影像…
+        </p>
+      </div>
+      <nav class="travel-earth-chips" aria-label="已点亮的地方">
+        {entries.map((entry) => (
+          <a href={entry.href}>
+            {entry.flag && <img src={entry.flag} alt="" loading="lazy" />}
+            <span>
+              {entry.label} · {entry.title}
+            </span>
+          </a>
+        ))}
+      </nav>
+    </section>
+    <script is:inline>
+      // Anti-flash: a stored GitHub session means this might be the
+      // owner, so keep the globe hidden until auth resolves. Guests
+      // (no token) see it immediately; app.ts dispatches
+      // 'ethanverse:owner-change' for login/logout/invalid sessions.
+      (() => {
+        try {
+          if (!sessionStorage.getItem('writingSession')) {
+            document
+              .querySelector('[data-travel-earth]')
+              ?.removeAttribute('hidden');
+          }
+        } catch {
+          document
+            .querySelector('[data-travel-earth]')
+            ?.removeAttribute('hidden');
+        }
+      })();
+    </script>
+    <script>
+      import type { TravelEarthEntry } from '../lib/travel-earth';
+      import type { TravelEarthHandle } from '../scripts/travel-earth';
+
+      const section = document.querySelector<HTMLElement>(
+        '[data-travel-earth]',
+      );
+      if (section) {
+        const entries = JSON.parse(
+          section.dataset.entries || '[]',
+        ) as TravelEarthEntry[];
+        let handle: TravelEarthHandle | undefined;
+        let loading: Promise<void> | undefined;
+        let wanted = false;
+
+        const show = () => {
+          wanted = true;
+          section.hidden = false;
+          if (handle) {
+            handle.resize();
+            return;
+          }
+          loading ??= import('../scripts/travel-earth')
+            .then(({ initTravelEarth }) => {
+              if (wanted && !handle) {
+                handle = initTravelEarth(section, entries);
+              }
+            })
+            .catch(() => {
+              section.classList.add('earth-unavailable');
+              const status = section.querySelector<HTMLElement>(
+                '[data-earth-status]',
+              );
+              if (status) {
+                status.hidden = false;
+                status.textContent =
+                  '地球暂时没能加载出来，下面的游记列表照样可以看。';
+              }
+            })
+            .finally(() => {
+              loading = undefined;
+            });
+        };
+
+        const hide = () => {
+          wanted = false;
+          section.hidden = true;
+          handle?.destroy();
+          handle = undefined;
+        };
+
+        // Initial state mirrors the inline anti-flash script: no token
+        // means guest; a token means wait for auth to resolve.
+        let hasToken = false;
+        try {
+          hasToken = Boolean(sessionStorage.getItem('writingSession'));
+        } catch {}
+        if (!hasToken) show();
+
+        addEventListener('ethanverse:owner-change', (event) => {
+          const authorized = Boolean(
+            (event as CustomEvent<{ authorized?: boolean }>).detail?.authorized,
+          );
+          if (authorized) hide();
+          else show();
+        });
+      }
+    </script>
+  </>
+)}

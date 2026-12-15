@@ -687,6 +687,15 @@ function setOwner(value: boolean) {
   const label = $('#auth span');
   label.dataset.i18n = value ? 'manage' : 'login';
   label.textContent = t(value ? 'manage' : 'login');
+  // Let guest-only surfaces (e.g. the travel globe) follow auth state
+  // without reaching into the editor: owner sees the original page,
+  // guests see the globe, logout brings it back.
+  document.documentElement.dataset.owner = value ? 'true' : 'false';
+  dispatchEvent(
+    new CustomEvent('ethanverse:owner-change', {
+      detail: { authorized: value },
+    }),
+  );
 }
 async function login() {
   if (authorized) {
@@ -764,7 +773,12 @@ async function initAuth() {
       refreshPrivateFeed().catch(errorFeedback);
     } catch {
       sessionStorage.removeItem('writingSession');
+      setOwner(false);
     }
+  } else if (!authorized) {
+    // No session to verify (guest, or auth unconfigured): resolve to the
+    // guest state so guest-only surfaces can appear.
+    setOwner(false);
   }
   if (!authorized && document.body.dataset.section === 'research') {
     location.replace(publicUrl('room/'));
