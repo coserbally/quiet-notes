@@ -139,7 +139,7 @@ export async function start(
     camera = new T.PerspectiveCamera(40, 1, 1, 30000);
   const surroundings = environment(
     scene,
-    root.querySelector('button')!,
+    root.querySelector<HTMLAnchorElement>('.universe-home')!,
     camera,
   );
   const sphere = new T.SphereGeometry(1, 64, 40);

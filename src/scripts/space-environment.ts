@@ -2,7 +2,7 @@ import * as T from 'three';
 
 export function environment(
   scene: T.Scene,
-  home: HTMLButtonElement,
+  home: HTMLAnchorElement,
   camera: T.PerspectiveCamera,
 ) {
   const ambient = { value: 1 };
@@ -48,7 +48,7 @@ export function environment(
   const debris = new T.InstancedMesh(asteroid(3), material, 54);
   debris.frustumCulled = false;
   debris.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  // A separate, more detailed rock stays aligned with the native return button.
+  // A separate, more detailed rock stays aligned with the home link.
   const marker = new T.InstancedMesh(asteroid(16), material.clone(), 1);
   marker.frustumCulled = false;
   marker.instanceMatrix.setUsage(T.DynamicDrawUsage);

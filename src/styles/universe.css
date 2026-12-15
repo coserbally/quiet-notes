@@ -34,7 +34,10 @@ body { margin: 0; background: #03060e; }
   pointer-events: none;
   z-index: 100002;
 }
-#universe button {
+#universe .universe-home {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
   position: absolute;
   top: max(14px, env(safe-area-inset-top));
   left: max(clamp(12px, 2vw, 36px), env(safe-area-inset-left));
@@ -51,7 +54,7 @@ body { margin: 0; background: #03060e; }
   cursor: pointer;
   white-space: nowrap;
 }
-#universe.flying button > span {
+#universe.flying .universe-home > span {
   position: absolute;
   left: 108%;
   top: 50%;
@@ -60,7 +63,7 @@ body { margin: 0; background: #03060e; }
   pointer-events: none;
   transition: opacity .3s, transform .3s;
 }
-#universe.flying button:is(:hover,:focus-visible) > span {
+#universe.flying .universe-home:is(:hover,:focus-visible) > span {
   opacity: 1;
   transform: translate(0,-50%);
 }
@@ -98,7 +101,7 @@ body { margin: 0; background: #03060e; }
 #universe.flying nav {
   display: contents;
 }
-#universe.flying a {
+#universe.flying nav a {
   position: absolute;
   left: 0;
   top: 0;
@@ -112,7 +115,7 @@ body { margin: 0; background: #03060e; }
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-#universe.flying a::after {
+#universe.flying nav a::after {
   content: attr(aria-label);
   letter-spacing: 0.14em;
   position: absolute;
@@ -128,7 +131,7 @@ body { margin: 0; background: #03060e; }
   pointer-events: none;
   text-shadow: 0 2px 10px #000;
 }
-#universe.flying a.near::after {
+#universe.flying nav a.near::after {
   opacity: 1;
   transform: translate(-50%, 0);
   transition-delay: 0.25s;
@@ -138,8 +141,8 @@ body { margin: 0; background: #03060e; }
     transition: none;
   }
 }
-#universe.departing a.near::after,
-#universe.departing button {
+#universe.departing nav a.near::after,
+#universe.departing .universe-home {
   opacity: 0;
   transition: opacity 0.3s;
 }
