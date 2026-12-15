@@ -81,7 +81,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
   <head>
     <meta charset="utf-8" />
     {mediaOrigin && <link rel="preconnect" href={new URL(mediaOrigin).origin} />}
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
     <title>{site.name}</title>
@@ -314,6 +314,18 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
                 <Icon name="menu" />
               </summary>
               <div class="account-actions">
+                {section === 'travel' && (
+                  <div class="geo-search">
+                    <input
+                      id="geo-search-input"
+                      type="search"
+                      placeholder="探索世界 / Explore the World"
+                      aria-label="探索世界 / Explore the World"
+                      autocomplete="off"
+                    />
+                    <ul id="geo-search-results" hidden></ul>
+                  </div>
+                )}
                 <button data-open="search" aria-haspopup="dialog">
                   <Icon name="search" />
                   <span data-i18n="searchMenu">搜索</span>
@@ -346,6 +358,20 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
                   <Icon name="github" />
                   <span data-i18n="login">GitHub 登录</span>
                 </button>
+                {section === 'travel' && (
+                  <p class="earth-attribution">
+                    Imagery:{' '}
+                    <a href="https://cloudless.eox.at" target="_blank" rel="noopener">
+                      EOxCloudless
+                    </a>{' '}
+                    by EOX IT Services GmbH (modified Copernicus Sentinel data
+                    2020); detail imagery Esri, Maxar, Earthstar Geographics ·
+                    Terrain:{' '}
+                    <a href="https://mapterhorn.com" target="_blank" rel="noopener">
+                      Mapterhorn
+                    </a>
+                  </p>
+                )}
               </div>
             </details>
           </div>
