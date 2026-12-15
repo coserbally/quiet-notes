@@ -1,6 +1,11 @@
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { TravelEarthEntry } from '../lib/travel-earth';
+import {
+  centralAngleDegrees,
+  horizonAngleDegrees,
+  markerVisibility,
+} from '../lib/travel-earth-visibility';
 
 export interface TravelEarthHandle {
   destroy: () => void;
@@ -102,27 +107,9 @@ export function initTravelEarth(
             },
           },
           {
-            id: 'visited-halo',
-            type: 'circle',
-            source: 'visited',
-            paint: {
-              'circle-radius': [
-                'interpolate',
-                ['linear'],
-                ['zoom'],
-                1,
-                16,
-                4,
-                26,
-                8,
-                34,
-              ],
-              'circle-color': '#ffd98a',
-              'circle-opacity': 0.32,
-              'circle-blur': 0.85,
-            },
-          },
-          {
+            // A faint pinpoint under each DOM marker: just enough to
+            // anchor it to the surface, never a halo competing with
+            // the globe itself.
             id: 'visited-core',
             type: 'circle',
             source: 'visited',
@@ -132,13 +119,14 @@ export function initTravelEarth(
                 ['linear'],
                 ['zoom'],
                 1,
-                3.5,
+                2.2,
                 6,
-                5.5,
+                3.4,
               ],
-              'circle-color': '#fff3cf',
-              'circle-stroke-color': '#e8b64c',
-              'circle-stroke-width': 1.6,
+              'circle-color': '#fff6dd',
+              'circle-opacity': 0.5,
+              'circle-stroke-color': 'rgba(255, 255, 255, 0.55)',
+              'circle-stroke-width': 0.8,
             },
           },
         ],
@@ -183,95 +171,304 @@ export function initTravelEarth(
   map.doubleClickZoom.enable();
   map.keyboard.enable();
 
-  // Floating photo / lit-flag markers. Only visited destinations get one.
-  const seenAt = new Map<string, number>();
-  const chips = root.querySelectorAll<HTMLAnchorElement>('.travel-earth-chips a');
+  // Markers are quiet points of light on the surface: a 12–16px
+  // glowing dot with a circular flag (or province glyph) at rest.
+  // Photos and names only surface on hover / focus / tap, so the
+  // globe stays the visual subject and memories are discovered.
+  interface MarkerRecord {
+    entry: TravelEarthEntry;
+    element: HTMLElement;
+    dot: HTMLButtonElement;
+  }
+  const markers: MarkerRecord[] = [];
+  const chips = root.querySelectorAll<HTMLAnchorElement>(
+    '.travel-earth-chips a',
+  );
   const captions: MutationObserver[] = [];
+  let previewIndex: number | null = null;
+  let selectedIndex: number | null = null;
+  let selectedAt = 0;
+
+  const refreshMarkerStates = () => {
+    markers.forEach((record, index) => {
+      const preview = index === previewIndex && index !== selectedIndex;
+      const selected = index === selectedIndex;
+      record.element.classList.toggle('is-preview', preview);
+      record.element.classList.toggle('is-selected', selected);
+      record.element.classList.toggle('is-active', preview || selected);
+      record.dot.setAttribute('aria-expanded', String(preview || selected));
+    });
+    root.classList.toggle(
+      'has-earth-marker-active',
+      previewIndex !== null || selectedIndex !== null,
+    );
+  };
+
+  const setPreview = (index: number | null) => {
+    if (previewIndex === index) return;
+    previewIndex = index;
+    refreshMarkerStates();
+  };
+
+  const clearSelection = () => {
+    if (selectedIndex === null) return;
+    selectedIndex = null;
+    refreshMarkerStates();
+  };
+
+  const selectMarker = (index: number) => {
+    const { entry } = markers[index];
+    selectedIndex = index;
+    previewIndex = null;
+    selectedAt = performance.now();
+    refreshMarkerStates();
+    stopAutoRotate();
+    // Glide to the place and lean in a little, keeping the marker
+    // (and its card above it) comfortably inside the frame.
+    map.flyTo({
+      center: [entry.lng, entry.lat],
+      zoom: Math.max(map.getZoom(), narrow() ? 4.1 : 4.5),
+      offset: [0, narrow() ? 54 : 64],
+      duration: reducedMotion ? 0 : 1500,
+      curve: 1.35,
+      essential: true,
+    });
+  };
+
+  const english = () => document.documentElement.lang.startsWith('en');
+
   for (const [index, entry] of entries.entries()) {
-    const key = `${entry.lng},${entry.lat}`;
-    const duplicate = seenAt.get(key) ?? 0;
-    seenAt.set(key, duplicate + 1);
+    const element = document.createElement('div');
+    element.className = 'earth-marker';
 
-    const link = document.createElement('a');
-    link.className = entry.photo
-      ? 'earth-marker earth-marker-photo'
-      : 'earth-marker earth-marker-flag';
-    link.href = entry.href;
-    // Dragging the globe starting on a marker must not open the post.
-    let downX = 0;
-    let downY = 0;
-    link.addEventListener('pointerdown', (event) => {
-      downX = event.clientX;
-      downY = event.clientY;
-    });
-    link.addEventListener('click', (event) => {
-      if (Math.hypot(event.clientX - downX, event.clientY - downY) > 8) {
-        event.preventDefault();
-      }
-    });
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'earth-marker-dot';
+    dot.setAttribute('aria-haspopup', 'dialog');
+    dot.setAttribute('aria-expanded', 'false');
+    if (entry.glyph) {
+      const glyph = document.createElement('span');
+      glyph.className = 'earth-marker-dot-glyph';
+      glyph.textContent = entry.glyph;
+      dot.append(glyph);
+    } else if (entry.flag) {
+      const flag = document.createElement('img');
+      flag.className = 'earth-marker-dot-flag';
+      flag.src = entry.flag;
+      flag.alt = '';
+      flag.loading = 'lazy';
+      flag.decoding = 'async';
+      dot.append(flag);
+    }
+    element.append(dot);
 
+    // One popover serves both states: hover shows photo + place,
+    // selection grows it into a small card with the story entry.
+    const popover = document.createElement('div');
+    popover.className = 'earth-marker-popover';
+    popover.setAttribute('role', 'dialog');
+
+    const media = document.createElement('div');
+    media.className = 'earth-marker-media';
     if (entry.photo) {
       const img = document.createElement('img');
       img.src = entry.photo;
       img.alt = '';
       img.loading = 'lazy';
       img.decoding = 'async';
-      link.append(img);
+      media.append(img);
+    } else {
+      const emblem = document.createElement('div');
+      emblem.className = 'earth-marker-emblem';
+      if (entry.glyph) {
+        const glyph = document.createElement('span');
+        glyph.className = 'earth-marker-emblem-glyph';
+        glyph.textContent = entry.glyph;
+        emblem.append(glyph);
+      }
       if (entry.flag) {
         const flag = document.createElement('img');
-        flag.className = 'earth-marker-flag-badge';
+        flag.className = 'earth-marker-emblem-flag';
         flag.src = entry.flag;
         flag.alt = '';
         flag.loading = 'lazy';
-        link.append(flag);
+        flag.decoding = 'async';
+        emblem.append(flag);
       }
-    } else if (entry.glyph) {
-      const badge = document.createElement('span');
-      badge.className = 'earth-marker-glyph';
-      badge.textContent = entry.glyph;
-      link.append(badge);
-      if (entry.flag) {
-        const flag = document.createElement('img');
-        flag.className = 'earth-marker-flag-badge';
-        flag.src = entry.flag;
-        flag.alt = '';
-        flag.loading = 'lazy';
-        link.append(flag);
-      }
-    } else if (entry.flag) {
-      const flag = document.createElement('img');
-      flag.className = 'earth-marker-flag-img';
-      flag.src = entry.flag;
-      flag.alt = '';
-      flag.loading = 'lazy';
-      link.append(flag);
+      media.append(emblem);
     }
+    popover.append(media);
 
-    const caption = document.createElement('span');
-    caption.className = 'earth-marker-caption';
+    const label = document.createElement('p');
+    label.className = 'earth-marker-label';
+    const title = document.createElement('h3');
+    title.className = 'earth-marker-title';
+    const open = document.createElement('a');
+    open.className = 'earth-marker-open';
+    open.href = entry.href;
+    open.dataset.i18n = 'earthOpenStory';
+    open.textContent = english() ? 'Read the story →' : '打开游记 →';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'earth-marker-close';
+    close.dataset.i18n = 'earthClose';
+    close.textContent = '×';
+    close.setAttribute('aria-label', english() ? 'Close' : '关闭');
+    popover.append(label, title, open, close);
+    element.append(popover);
+
+    // Keep place / title in step with the (translated) chips list.
     const chip = chips[index];
     const syncCaption = () => {
-      caption.textContent = chip.querySelector('[data-earth-title]')!.textContent;
-      link.title = chip.textContent!.trim();
-      link.ariaLabel = link.title;
+      const chipLabel = chip.querySelector('span > span')?.textContent;
+      label.textContent = chipLabel?.trim() || entry.label;
+      title.textContent =
+        chip.querySelector('[data-earth-title]')?.textContent?.trim() ||
+        entry.title;
+      dot.title = chip.textContent!.trim();
+      dot.setAttribute('aria-label', dot.title);
+      popover.setAttribute('aria-label', dot.title);
     };
     syncCaption();
     const watcher = new MutationObserver(syncCaption);
     watcher.observe(chip, { characterData: true, subtree: true });
     captions.push(watcher);
-    link.append(caption);
 
-    // Fan out posts that share one destination so they stay tappable.
-    const angle = duplicate * 2.4;
-    const offset: [number, number] =
-      duplicate === 0
-        ? [0, -14]
-        : [Math.cos(angle) * 34, -14 + Math.sin(angle) * 22];
+    // Hover / keyboard focus reveals the memory; leaving tucks it away.
+    element.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'touch') return;
+      setPreview(index);
+    });
+    element.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'touch') return;
+      if (previewIndex === index) setPreview(null);
+    });
+    element.addEventListener('focusin', () => setPreview(index));
+    element.addEventListener('focusout', (event) => {
+      if (!element.contains(event.relatedTarget as Node | null)) {
+        if (previewIndex === index) setPreview(null);
+      }
+    });
 
-    new maplibregl.Marker({ element: link, anchor: 'bottom', offset })
+    // Dragging the globe starting on a marker must not select it.
+    let downX = 0;
+    let downY = 0;
+    dot.addEventListener('pointerdown', (event) => {
+      downX = event.clientX;
+      downY = event.clientY;
+    });
+    dot.addEventListener('click', (event) => {
+      if (Math.hypot(event.clientX - downX, event.clientY - downY) > 8) return;
+      selectMarker(index);
+    });
+    close.addEventListener('click', () => {
+      clearSelection();
+      dot.focus();
+    });
+
+    // No screen-space offset, ever: the dot's center is the projected
+    // lng/lat itself, so it cannot drift off the surface (posts that
+    // share a destination thin out via the crowded state instead).
+    markers.push({ entry, element, dot });
+    new maplibregl.Marker({
+      element,
+      anchor: 'center',
+      offset: [0, 0],
+      // MapLibre's own covered check defaults to 0.2 opacity; a marker
+      // behind the planet must be gone, not ghosting over space.
+      opacity: '1',
+      opacityWhenCovered: '0',
+    })
       .setLngLat([entry.lng, entry.lat])
       .addTo(map);
   }
+
+  // Tapping empty space or pressing Escape tucks the card away.
+  map.on('click', () => {
+    if (performance.now() - selectedAt < 300) return;
+    clearSelection();
+  });
+  const onKeydown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') clearSelection();
+  };
+  addEventListener('keydown', onKeydown);
+
+  // Spatial upkeep on every camera move, synchronously in the move
+  // handler (registered after the markers' own, so transforms are
+  // already updated): each marker's great-circle angle from the map
+  // center is compared against the camera's true horizon angle.
+  // Inside the disc it is present, across a band just inside the
+  // limb it fades, and at/past the horizon it is display:none in the
+  // same frame — a back-side marker never renders over the space
+  // background, not even for one frame or one CSS transition.
+  const updateMarkerLayout = () => {
+    const zoom = map.getZoom();
+    const scale = Math.min(1.14, Math.max(0.86, 0.86 + (zoom - 0.9) * 0.09));
+    root.style.setProperty('--earth-marker-scale', scale.toFixed(3));
+    const center = map.getCenter();
+    const horizon = horizonAngleDegrees({
+      zoom,
+      height: container.clientHeight,
+      centerLat: center.lat,
+      pitch: map.getPitch(),
+    });
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    const points = markers.map((record, index) => {
+      const { entry, element } = record;
+      const angle = centralAngleDegrees(
+        entry.lng,
+        entry.lat,
+        center.lng,
+        center.lat,
+      );
+      const { occluded, fade } = markerVisibility(angle, horizon);
+      element.classList.toggle('is-backside', occluded);
+      element.style.display = occluded ? 'none' : '';
+      element.style.visibility = occluded ? 'hidden' : '';
+      element.style.pointerEvents = occluded ? 'none' : '';
+      element.style.opacity = fade.toFixed(3);
+      element.style.setProperty(
+        '--earth-marker-limb',
+        (0.82 + 0.18 * fade).toFixed(3),
+      );
+      if (occluded) {
+        // An expanded card obeys the same occlusion: tuck it away
+        // rather than leaving it floating where its place used to be.
+        if (previewIndex === index) previewIndex = null;
+        if (selectedIndex === index) selectedIndex = null;
+      }
+      const point = map.project([entry.lng, entry.lat]);
+      element.classList.toggle('pop-left', point.x < 140);
+      element.classList.toggle('pop-right', point.x > width - 140);
+      element.classList.toggle(
+        'pop-below',
+        point.y < Math.min(280, height * 0.45),
+      );
+      return { x: point.x, y: point.y, fade };
+    });
+    refreshMarkerStates();
+    markers.forEach((record, index) => {
+      let crowded = false;
+      let merged = false;
+      points.forEach((point, other) => {
+        if (other === index || point.fade <= 0) return;
+        const distance = Math.hypot(
+          point.x - points[index].x,
+          point.y - points[index].y,
+        );
+        if (distance < 36) crowded = true;
+        if (distance < 20 && other < index) merged = true;
+      });
+      const active = record.element.classList.contains('is-active');
+      record.element.classList.toggle('is-crowded', crowded && !active);
+      record.element.classList.toggle('is-merged', merged && !active);
+    });
+  };
+  map.on('move', updateMarkerLayout);
+  map.on('moveend', updateMarkerLayout);
+  map.on('resize', updateMarkerLayout);
+  updateMarkerLayout();
 
   // Gentle idle rotation until the visitor grabs the globe.
   let raf = 0;
@@ -293,7 +490,7 @@ export function initTravelEarth(
 
   const rotate = () => {
     raf = requestAnimationFrame(rotate);
-    if (reducedMotion || interacting) return;
+    if (reducedMotion || interacting || selectedIndex !== null) return;
     if (performance.now() - lastInteraction < 9000) return;
     if (map.getZoom() > 2.6) return;
     const center = map.getCenter();
@@ -334,7 +531,7 @@ export function initTravelEarth(
           'hillshade-accent-color': '#315c68',
         },
       },
-      'visited-halo',
+      'visited-core',
     );
     map.setTerrain({ source: 'terrain', exaggeration: 1.15 });
   };
@@ -387,6 +584,7 @@ export function initTravelEarth(
       clearTimeout(terrainTimer);
       if (terrainIdle) cancelIdleCallback(terrainIdle);
       cancelAnimationFrame(raf);
+      removeEventListener('keydown', onKeydown);
       observer.disconnect();
       captions.forEach(watcher => watcher.disconnect());
       removeEventListener('orientationchange', onOrientation);
