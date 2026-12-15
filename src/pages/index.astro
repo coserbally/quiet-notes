@@ -35,22 +35,6 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
       nav.querySelector('[data-i18n="home"]')?.remove();
       document.getElementById('universe').append(nav);
       toggle.hidden = false;
-      const account = document.querySelector('.home-account');
-      const auth = document.getElementById('auth');
-      account.append(auth);
-      account.hidden = false;
-      auth.addEventListener('click', () => { account.open = false; });
-      account.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && account.open) {
-          account.open = false;
-          account.querySelector('summary').focus();
-        }
-      });
-      const dismiss = event => {
-        if (account.open && !account.contains(event.target)) account.open = false;
-      };
-      document.addEventListener('click', dismiss);
-      document.addEventListener('focusin', dismiss);
     })();
   </script>
 </Layout>

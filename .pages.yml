@@ -61,6 +61,9 @@ content:
         label: 标题
         type: string
         required: true
+      - name: cover
+        label: 展示封面（人生随笔发布必选）
+        type: image
       - name: description
         label: 摘要
         type: text

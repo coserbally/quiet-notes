@@ -1,5 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import EssayMagazine from '../../components/EssayMagazine.astro';
 import PostList from '../../components/PostList.astro';
 import { categories, posts } from '../../lib/blog';
 export function getStaticPaths() {
@@ -11,31 +12,32 @@ export function getStaticPaths() {
     }));
 }
 const { category, title } = Astro.props;
+const articles = (await posts()).filter((p) => p.data.category === category);
 ---
 
 <Layout title={title} section={category as 'life' | 'research'}>
-  <section class="page-heading">
-    <div>
-      <h1 class="sr-only" data-i18n={category}>
-        {title}
-      </h1>
-      <p data-i18n={`${category}Intro`}>
-        {category === 'life'
-          ? '把生活读慢一点，把自己看清一点。'
-          : '记录问题、方法和每一次尝试。'}
-      </p>
-    </div>
-    <button
-      class="button owner-only"
-      data-compose="posts"
-      data-category={category}
-      hidden
-      data-i18n="writeArticle"
-    >
-      写一篇文章
-    </button>
-  </section>
-  <PostList
-    posts={(await posts()).filter((p) => p.data.category === category)}
-  />
+  {category === 'life' ? (
+    <EssayMagazine articles={articles} />
+  ) : (
+    <>
+      <section class="page-heading">
+        <div>
+          <h1 class="sr-only" data-i18n={category}>
+            {title}
+          </h1>
+          <p data-i18n="researchIntro">记录问题、方法和每一次尝试。</p>
+        </div>
+        <button
+          class="button owner-only"
+          data-compose="posts"
+          data-category={category}
+          hidden
+          data-i18n="writeArticle"
+        >
+          写一篇文章
+        </button>
+      </section>
+      <PostList posts={articles} />
+    </>
+  )}
 </Layout>

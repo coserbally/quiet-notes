@@ -1953,24 +1953,6 @@ body:not(.home-cover) > .shell > footer {
 .section-cover .language span {
   color: #ffffff80;
 }
-.section-cover .tool-divider {
-  background: #ffffff55;
-}
-.section-cover nav {
-  border-color: #ffffff35;
-}
-.section-cover nav a {
-  color: #ffffffe0;
-}
-.section-cover nav a[aria-current='page'] {
-  color: #fff;
-}
-.section-cover nav a[aria-current='page']::after {
-  background: #fff;
-}
-.section-cover nav a[data-nav-pending] {
-  color: #fff;
-}
 .section-cover .page-heading {
   min-height: 245px;
   border-bottom: 0;
@@ -2817,7 +2799,7 @@ html[data-theme='dark'] #theme .theme-moon {
 .home-cover .footer-instagram svg { width: 19px; height: 19px; }
 .home-cover .footer-instagram:hover { transform: translateY(-2px); color: white; }
 
-/* The home account menu uses the existing sign-in / management action. */
+/* Shared overflow menu for the landing page and section covers. */
 .home-account {
   position: relative;
   z-index: 2;
@@ -2829,18 +2811,36 @@ html[data-theme='dark'] #theme .theme-moon {
 }
 .home-account summary::-webkit-details-marker { display: none; }
 .home-account summary svg { stroke-width: 3; }
-.home-account .login {
+.account-actions {
   position: absolute;
   right: 0;
   top: calc(100% + 8px);
-  padding: 0 18px;
-  min-height: 44px;
+  min-width: 154px;
+  padding: 5px;
   white-space: nowrap;
-  background: #0d1c2ded;
+  background: #0d1c2df5;
   border: 1px solid #ffffff38;
   border-radius: 14px;
+  box-shadow: 0 8px 26px #06152a26;
 }
-.home-account .login:hover { background: #182c41; }
+.account-actions :is(a, button) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  gap: 10px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: white;
+}
+.account-actions svg { display: block; width: 17px; height: 17px; }
+.account-actions :is(a, button):is(:hover, :focus-visible) { background: #ffffff16; }
+@media (max-width: 760px) {
+  .section-cover .tools-right { gap: 0; margin-right: -10px; }
+  .section-cover .home-account summary { min-width: 44px; min-height: 44px; }
+}
 
 /* Keep the logo anchored when the home navigation opens. */
 .home-discovery {
@@ -3093,3 +3093,21 @@ html[data-theme='dark'] #theme .theme-moon {
   opacity: 0;
   transition: opacity 0.3s;
 }
+
+.journal-mode #compose-form > #essay-cover {
+  order: 2;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+#essay-cover summary { cursor: pointer; }
+#essay-state { color: var(--muted); margin-inline-start: 8px; }
+.essay-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-block: 12px; }
+.essay-actions label { cursor: pointer; }
+#essay-images:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill,minmax(72px,1fr)); gap: 6px; max-height: 240px; overflow-y: auto; padding: 4px; }
+#essay-images button { background: none; border: 0; padding: 0; aspect-ratio: 1; }
+#essay-images img, #essay-preview { display: block; width: 100%; height: 100%; object-fit: cover; }
+#essay-crop:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: center; }
+.essay-frame { width: min(100%,320px); overflow: hidden; margin: auto; }
+.essay-controls { display: grid; gap: 8px; font-size: 12px; }
+.essay-controls input { padding: 0; width: 100%; accent-color: var(--green); }

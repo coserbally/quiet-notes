@@ -34,6 +34,10 @@ const recordSchema = z.object({
   place: str(100).default(''),
   destination: str(20).default(''),
   cover: z.union([path, z.literal('')]).default(''),
+  coverShape: z.enum(['auto', 'wide', 'square', 'portrait']).default('auto'),
+  coverX: z.coerce.number().min(0).max(100).default(50),
+  coverY: z.coerce.number().min(0).max(100).default(50),
+  coverZoom: z.coerce.number().min(100).max(300).default(100),
   coverOpacity: z.coerce.number().min(0).max(60).default(26),
   travelDate: str(100).default(''),
   tags: z.array(str(60)).max(30).default([]),
@@ -774,6 +778,12 @@ async function routes(request: Request, env: Env): Promise<Response> {
       input.id ||
       `${new Date().toISOString().slice(0, 10)}-${crypto.randomUUID().slice(0, 12)}`;
     const target = key(kind, id);
+    if (kind === 'posts' && record.category === 'life' && !input.coverUpload) {
+      if (!/\.(webp|png|jpe?g|gif|avif)$/i.test(record.cover))
+        throw new HttpError(400, '请选择人生随笔的展示封面。');
+      const cover = await getFile(env, session.token, 'public' + record.cover);
+      if (!cover || cover.type !== 'file') throw new HttpError(400, '封面图片不存在，请重新选择。');
+    }
     const old = await getFile(env, session.token, target);
     await checkExpected(old, input.expectedSha);
     if (
@@ -866,6 +876,12 @@ async function routes(request: Request, env: Env): Promise<Response> {
             destination: record.destination,
             cover: record.cover,
             coverOpacity: record.coverOpacity,
+            ...(record.category === 'life' ? {
+              coverShape: record.coverShape,
+              coverX: record.coverX,
+              coverY: record.coverY,
+              coverZoom: record.coverZoom,
+            } : {}),
             travelDate: record.travelDate,
             images: record.images,
             video: record.video,

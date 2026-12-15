@@ -51,7 +51,7 @@ const sectionImages = {
   research: researchCover,
   travel: travelCover,
 };
-const sectionImage = section ? sectionImages[section] : null;
+const sectionImage = section && section !== 'life' ? sectionImages[section] : null;
 const sectionCover = sectionImage
   ? await getImage({
       src: sectionImage,
@@ -271,11 +271,15 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             >
               中 <span>/</span> EN
             </button>
-            {!home && <span class="tool-divider"></span>}
-            <button id="auth" class="login">
-              <Icon name="github" />
-              <span data-i18n="login">GitHub 登录</span>
-            </button>
+            {!home && !section && (
+              <>
+                <span class="tool-divider"></span>
+                <button id="auth" class="login">
+                  <Icon name="github" />
+                  <span data-i18n="login">GitHub 登录</span>
+                </button>
+              </>
+            )}
           </div>
           <div class="tools-right">
             <button
@@ -304,16 +308,28 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
                 <Icon name="theme" />
               </span>
             </button>
-            {home && (
-              <details class="home-account" hidden>
-                <summary class="icon-button" aria-label="账户菜单 / Account menu">
+            {(home || section) && (
+              <details class="home-account">
+                <summary class="icon-button" aria-label="更多 / More">
                   <Icon name="more" />
                 </summary>
+                <div class="account-actions">
+                  {section && (
+                    <a href={url()}>
+                      <Icon name="back" />
+                      <span data-i18n="backHome">返回首页</span>
+                    </a>
+                  )}
+                  <button id="auth" class="login">
+                    <Icon name="github" />
+                    <span data-i18n="login">GitHub 登录</span>
+                  </button>
+                </div>
               </details>
             )}
           </div>
         </div>
-        <nav id="primary-nav" aria-label="主导航">
+        {!section && <nav id="primary-nav" aria-label="主导航">
           {[
             ['', 'home', '首页'],
             ['moments/', 'moments', '随手记'],
@@ -329,7 +345,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
               {label}
             </a>
           ))}
-        </nav>
+        </nav>}
       </header>
       <main id="main">
         <slot />
@@ -735,6 +751,24 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             <input name="tags" />
           </label>
         </div>
+        <details id="essay-cover" hidden>
+          <summary>展示封面 <small id="essay-state">发布前必选</small></summary>
+          <div class="essay-actions">
+            <label class="button secondary">上传 / 替换<input id="essay-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden /></label>
+            <button type="button" id="essay-library" class="button secondary" aria-expanded="false" aria-controls="essay-images">从图库选择</button>
+            <button type="button" id="essay-remove" class="text-button">移除</button>
+          </div>
+          <div id="essay-images" hidden></div>
+          <div id="essay-crop" hidden>
+            <div class="essay-frame"><img id="essay-preview" alt="展示封面预览" /></div>
+            <div class="essay-controls">
+              <label>裁剪比例<select name="coverShape"><option value="auto">自动</option><option value="portrait">竖版 4:5</option><option value="square">方形 1:1</option><option value="wide">横版 3:2</option></select></label>
+              <label>缩放<input type="range" name="coverZoom" min="100" max="300" value="100" /></label>
+              <label>水平焦点<input type="range" name="coverX" min="0" max="100" value="50" /></label>
+              <label>垂直焦点<input type="range" name="coverY" min="0" max="100" value="50" /></label>
+            </div>
+          </div>
+        </details>
         <div class="journal-body-field">
           <span id="body-label" data-i18n="body">
             这一刻，想说什么？
@@ -1000,7 +1034,24 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <script id="blog-data" type="application/json" set:html={json} />
     <script is:inline>
       (() => {
+        const account = document.querySelector('.home-account');
+        if (account) {
+          const auth = document.getElementById('auth');
+          auth.addEventListener('click', () => { account.open = false; });
+          account.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && account.open) {
+              account.open = false;
+              account.querySelector('summary').focus();
+            }
+          });
+          const dismiss = event => {
+            if (account.open && !account.contains(event.target)) account.open = false;
+          };
+          document.addEventListener('click', dismiss);
+          document.addEventListener('focusin', dismiss);
+        }
         const nav = document.getElementById('primary-nav');
+        if (!nav) return;
         const links = nav.querySelectorAll('a:not([aria-current])');
         const queued = new Set();
         const warm = (link) => {

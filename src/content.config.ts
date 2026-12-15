@@ -19,6 +19,10 @@ const posts = defineCollection({
     destination: z.string().default(''),
     travelDate: z.string().default(''),
     cover: z.string().default(''),
+    coverShape: z.enum(['auto', 'wide', 'square', 'portrait']).default('auto'),
+    coverX: z.coerce.number().min(0).max(100).default(50),
+    coverY: z.coerce.number().min(0).max(100).default(50),
+    coverZoom: z.coerce.number().min(100).max(300).default(100),
     coverOpacity: z.coerce.number().min(0).max(60).default(26),
     images,
     video: z
