@@ -58,3 +58,30 @@ if (master || !existsSync(stamp) || readFileSync(stamp,'utf8').trim() !== finger
     writeFileSync(stamp,fingerprint()+'\n');
   } finally { rmSync(dir,{recursive:true,force:true}); }
 }
+
+// Derived renditions stay local to each build. Preserve the portrait composition.
+for (const [input, name, size, rate, fps] of [
+  [files[0], 'medium', '1280:720', 2200, 60],
+  [portrait, 'portrait-lite', '360:640', 220, 30],
+]) {
+  const output = 'src/assets/galaxy-' + name + '.mp4';
+  const key = createHash('sha256').update(readFileSync(input))
+    .update(JSON.stringify([size, rate, fps, 'v1'])).digest('hex');
+  if (existsSync(output) && existsSync(output + '.sha256') &&
+      readFileSync(output + '.sha256', 'utf8') === key) continue;
+  const dir = mkdtempSync(resolve(tmpdir(), 'intro-'));
+  try {
+    const file = resolve(dir, 'clip.mp4');
+    execFileSync('ffmpeg', ['-v','error','-i',input,'-map','0:v:0','-an',
+      '-vf','scale='+size+':flags=lanczos,setsar=1','-c:v','libx264',
+      '-pix_fmt','yuv420p','-profile:v',fps === 60 ? 'high' : 'baseline',
+      '-preset','fast','-crf','23','-maxrate',rate+'k','-bufsize',rate+'k',
+      '-g',String(fps*2),'-movflags','+faststart',file]);
+    const [stream] = probe(file).streams;
+    if (stream.avg_frame_rate !== fps+'/1' ||
+        Math.abs(Number(stream.duration)-Number(probe(input).format.duration)) > 0.05)
+      throw Error('Intro timing mismatch: '+name);
+    copyFileSync(file,output);
+    writeFileSync(output+'.sha256',key);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+}
