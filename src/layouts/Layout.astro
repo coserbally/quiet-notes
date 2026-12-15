@@ -387,19 +387,19 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       </main>
       {!section && (
         <footer>
-          {home ? <slot name="signature" /> : <span data-i18n="footer">生活不必赶路，文字自有远方。</span>}
+          {home && <slot name="signature" />}
           {home && <>
             <span class="owner-tagline classic-only" data-i18n="footer">以文字记录生活，以好奇心探索世界。</span>
             <a class="owner-brand classic-only brand-lockup footer-brand" href={url()}>Ethanverse</a>
           </>}
           <div class="footer-social-brand">
-            <a class="footer-instagram" href="https://www.instagram.com/nabizepry123/" target="_blank" rel="noopener noreferrer" aria-label="Instagram 个人主页">
+            {home && <a class="footer-instagram" href="https://www.instagram.com/nabizepry123/" target="_blank" rel="noopener noreferrer" aria-label="Instagram 个人主页">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5" />
                 <circle cx="12" cy="12" r="4" />
                 <circle cx="17.8" cy="6.5" r=".8" fill="currentColor" stroke="none" />
               </svg>
-            </a>
+            </a>}
             {!home && <a class="brand-lockup footer-brand" href={url('')} aria-label="Ethanverse 首页">
               <span>Ethanverse</span>
             </a>}
