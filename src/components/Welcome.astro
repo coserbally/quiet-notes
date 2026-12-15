@@ -10,9 +10,9 @@ import poster from '../assets/galaxy-poster.jpg';
 ---
 
 <div id="welcome" class="welcome" hidden style={`--welcome-poster: url("${poster.src}")`}>
-  <video muted playsinline webkit-playsinline preload="none" aria-hidden="true"></video>
+  <video playsinline webkit-playsinline preload="none" aria-hidden="true"></video>
   <button type="button" class="play" hidden>▶ 播放开场 / Play intro</button>
-  <button type="button" class="intro-sound">开启声音 / Sound on</button>
+  <button type="button" class="intro-sound">静音 / Mute</button>
   <button type="button" class="intro-skip">跳过 / Skip</button>
 </div>
 <style>
@@ -46,6 +46,7 @@ import poster from '../assets/galaxy-poster.jpg';
     const sound = overlay.querySelector('.intro-sound');
     let mutedByUser = false;
     function setMuted(muted) {
+      play.textContent = muted ? '▶ 静音播放 / Play muted' : '▶ 点击有声播放 / Play with sound';
       video.defaultMuted = muted;
       video.muted = muted;
       sound.textContent = muted ? '开启声音 / Sound on' : '静音 / Mute';
@@ -174,13 +175,9 @@ import poster from '../assets/galaxy-poster.jpg';
           video.src = source();
         }
         try {
-          video.play()?.catch(error => {
-            if (id !== generation || controller.signal.aborted) return;
-            // Keep the same buffer when the browser only permits silent autoplay.
-            if (error.name === 'NotAllowedError' && !video.muted) {
-              setMuted(true);
-              attempt();
-            } else promptPlay();
+          // Preserve the first frame and soundtrack until the browser permits playback.
+          video.play()?.catch(() => {
+            if (id === generation && !controller.signal.aborted) promptPlay();
           });
         } catch { promptPlay(); }
       }
