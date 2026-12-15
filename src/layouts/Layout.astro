@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import { getImage } from 'astro:assets';
 import landscape from '../assets/home-landscape.png';
+import starTrails from '../assets/home-star-trails.png';
 import momentsCover from '../assets/section-moments-clear.png';
 import lifeCover from '../assets/section-life.jpg';
 import researchCover from '../assets/section-research.jpg';
@@ -24,16 +25,23 @@ const {
   section,
   description = site.intro || 'Ethanverse — Stories, moments, and ideas by Ethan.',
 } = Astro.props;
-const cover = home
-  ? await getImage({ src: landscape, format: 'webp', width: 1672, quality: 87 })
-  : null;
-const mobileCover = home
-  ? await getImage({ src: landscape, format: 'webp', width: 560, height: 760, fit: 'cover', position: 'right', quality: 71 })
-  : null;
-// A wide phone uses the original framing instead of cropping the portrait image again.
-const phoneLandscape = home
-  ? await getImage({ src: landscape, format: 'webp', width: 840, quality: 69 })
-  : null;
+// Use the same cover pipeline for both scenes. The denser night sky needs a
+// smaller export to stay within the existing transfer budget.
+async function homeCover(src: ImageMetadata, night = false) {
+  const [desktop, portrait, wide] = await Promise.all([
+    getImage({ src, format: 'webp', width: night ? 1584 : 1672, quality: night ? 76 : 87 }),
+    getImage({
+      src, format: 'webp', width: night ? 424 : 560, height: night ? 576 : 760,
+      fit: 'cover', position: night ? 'center' : 'right', quality: night ? 69 : 71,
+    }),
+    getImage({ src, format: 'webp', width: night ? 692 : 840, quality: 69 }),
+  ]);
+  return { desktop: desktop.src, portrait: portrait.src, wide: wide.src };
+}
+const covers = home ? {
+  light: await homeCover(landscape),
+  dark: await homeCover(starTrails, true),
+} : null;
 const sectionImages = {
   moments: momentsCover,
   life: lifeCover,
@@ -57,11 +65,7 @@ const mobileSectionCover = sectionImage
       quality: 72,
     })
   : null;
-const backdropPlaceholder = home
-  ? coverPlaceholders.home
-  : section
-    ? coverPlaceholders[section]
-    : null;
+const backdropPlaceholder = section ? coverPlaceholders[section] : null;
 const path = Astro.url.pathname;
 const allPosts = await posts();
 const allMoments = await moments();
@@ -80,31 +84,6 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <title>{site.name}</title>
     <link rel="icon" href={url('thumbs/' + icon)} type="image/webp" sizes="64x64" />
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png?v=ethanverse-orbit-20261211')} />
-    {cover && mobileCover && phoneLandscape && (
-      <>
-        <link
-          rel="preload"
-          as="image"
-          href={mobileCover.src}
-          media="(max-width: 760px) and (orientation: portrait)"
-          fetchpriority="high"
-        />
-        <link
-          rel="preload"
-          as="image"
-          href={phoneLandscape.src}
-          media="(max-width: 760px) and (orientation: landscape)"
-          fetchpriority="high"
-        />
-        <link
-          rel="preload"
-          as="image"
-          href={cover.src}
-          media="(min-width: 761px)"
-          fetchpriority="high"
-        />
-      </>
-    )}
     {sectionCover && mobileSectionCover && (
       <>
         <link
@@ -124,13 +103,13 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       </>
     )}
     <script is:inline>
+      let savedTheme;
+      try { savedTheme = localStorage.getItem('theme'); } catch {}
+      document.documentElement.dataset.theme =
+        savedTheme === 'dark' || savedTheme === 'light'
+          ? savedTheme
+          : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       try {
-        const t = localStorage.getItem('theme');
-        document.documentElement.dataset.theme =
-          t ||
-          (matchMedia('(prefers-color-scheme:dark)').matches
-            ? 'dark'
-            : 'light');
         const l =
           localStorage.getItem('language') ||
           (navigator.language.startsWith('zh') ? 'zh' : 'en');
@@ -138,6 +117,18 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         document.documentElement.dataset.lang = l;
       } catch {}
     </script>
+    {covers && (
+      <script define:vars={{ covers }}>
+        const current = covers[document.documentElement.dataset.theme];
+        const preload = document.createElement('link');
+        preload.rel = 'preload';
+        preload.as = 'image';
+        preload.setAttribute('fetchpriority', 'high');
+        preload.href = !matchMedia('(max-width: 760px)').matches ? current.desktop
+          : matchMedia('(orientation: landscape)').matches ? current.wide : current.portrait;
+        document.head.append(preload);
+      </script>
+    )}
   </head>
   <body
     class:list={{ 'home-cover': home, 'section-cover': !!sectionCover }}
@@ -145,34 +136,30 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     data-api={import.meta.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz'}
     data-base={import.meta.env.BASE_URL}
   >
-    {cover && (
-      <div
-        class="home-backdrop"
-        aria-hidden="true"
-        style={`--cover-placeholder: url("${backdropPlaceholder}")`}
-      >
-        <picture>
-          {phoneLandscape && (
-            <source media="(max-width: 760px) and (orientation: landscape)" srcset={phoneLandscape.src} type="image/webp" />
-          )}
-          {mobileCover && (
-            <source
-              media="(max-width: 760px)"
-              srcset={mobileCover.src}
-              type="image/webp"
-            />
-          )}
-          <img
-            id="home-cover-image"
-            src={cover.src}
-            width={1672}
-            height={941}
-            alt=""
-            fetchpriority="high"
-            decoding="async"
-          />
-        </picture>
-        <div class="cover-scrim"></div>
+    {covers && (
+      <div id="home-scenes" aria-hidden="true">
+        {(['light', 'dark'] as const).map(theme => (
+          <template data-scene={theme}>
+            <div class="home-backdrop" data-scene={theme}
+              style={`--cover-placeholder: url("${theme === 'dark' ? coverPlaceholders.night : coverPlaceholders.home}")`}>
+              <picture>
+                <source media="(max-width: 760px) and (orientation: landscape)" srcset={covers[theme].wide} type="image/webp" />
+                <source media="(max-width: 760px)" srcset={covers[theme].portrait} type="image/webp" />
+                <img src={covers[theme].desktop} width="1672" height="941" alt="" decoding="async" />
+              </picture>
+              <div class="cover-scrim"></div>
+            </div>
+          </template>
+        ))}
+        <noscript>
+          <div class="home-backdrop">
+            <picture>
+              <source media="(max-width: 760px) and (orientation: landscape)" srcset={covers.light.wide} />
+              <source media="(max-width: 760px)" srcset={covers.light.portrait} />
+              <img src={covers.light.desktop} alt="" />
+            </picture>
+          </div>
+        </noscript>
       </div>
     )}
     {sectionCover && mobileSectionCover && sectionImage && (
@@ -200,21 +187,61 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     )}
     <script is:inline>
       (() => {
-        const backdrop = document.querySelector(
-          '.home-backdrop, .section-backdrop',
-        );
-        const image = backdrop?.querySelector('img');
-        if (!image) return;
-        const reveal = () => backdrop.classList.add('is-loaded');
-        const decode = () => {
-          if (image.decode)
-            image.decode().then(reveal, () => {
-              if (image.naturalWidth) reveal();
-            });
-          else reveal();
-        };
-        if (image.complete && image.naturalWidth) decode();
-        else image.addEventListener('load', decode, { once: true });
+        function reveal(backdrop, ready) {
+          const image = backdrop.querySelector('img');
+          const decode = async () => {
+            try { await image.decode?.(); } catch {}
+            if (!image.naturalWidth) return;
+            backdrop.classList.add('is-loaded');
+            ready?.();
+          };
+          if (image.complete && image.naturalWidth) decode();
+          else image.addEventListener('load', decode, { once: true });
+        }
+        const section = document.querySelector('.section-backdrop');
+        if (section) return reveal(section);
+        const scenes = document.getElementById('home-scenes');
+        if (!scenes) return;
+        const root = document.documentElement;
+        const initial = root.dataset.theme;
+        const alternate = initial === 'dark' ? 'light' : 'dark';
+        function load(theme, priority) {
+          const template = scenes.querySelector('template[data-scene="' + theme + '"]');
+          const layer = template.content.firstElementChild.cloneNode(true);
+          layer.querySelector('img').setAttribute('fetchpriority', priority);
+          scenes.append(layer);
+          return layer;
+        }
+        // Keep the first photo opaque underneath. Only fade the upper layer,
+        // so rapid reversals cannot expose a blank frame between photographs.
+        const base = load(initial, 'high');
+        let upper;
+        function sync() {
+          const requested = root.dataset.theme === alternate;
+          if (requested && !upper) prepare('high');
+          if (upper) upper.classList.toggle('is-visible',
+            requested && upper.classList.contains('is-loaded'));
+        }
+        function prepare(priority) {
+          if (upper) return;
+          upper = load(alternate, priority);
+          upper.querySelector('img').addEventListener('error', () => {
+            upper.remove();
+            upper = null;
+          }, { once: true });
+          reveal(upper, sync);
+        }
+        reveal(base);
+        new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+        window.addEventListener('load', () => {
+          if (navigator.connection?.saveData) return;
+          const warm = () => prepare('low');
+          // Leave the initial cover fade free of secondary image decoding.
+          setTimeout(() => {
+            if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 2500 });
+            else warm();
+          }, 750);
+        }, { once: true });
       })();
     </script>
     <noscript>
