@@ -751,9 +751,41 @@ main {
   min-height: 520px;
   border-radius: 22px;
   overflow: hidden;
-  background: radial-gradient(120% 120% at 50% 0%, #12303f 0%, #07131c 62%);
+  /* Near-black deep space; the cosmos canvas paints the stars. */
+  background: radial-gradient(120% 90% at 50% 44%, #060b14 0%, #010204 72%);
   box-shadow: 0 24px 60px rgb(7 19 28 / .28);
   isolation: isolate;
+}
+/* Layered starfield + Milky Way dust, behind the transparent map
+   canvas so stars can never cover the planet. */
+.travel-earth-cosmos {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+/* Sunlight terminator + atmosphere: a disc exactly the size of the
+   projected planet (positioned from camera geometry in JS), lit
+   from the upper right like the reference photograph. Sits above
+   the tiles, below the markers; fades in with the real globe and
+   out again before region zoom. */
+.travel-earth-shade {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .8s ease;
+  background:
+    radial-gradient(circle at 71% 24%, rgb(196 228 255 / .16), transparent 46%),
+    linear-gradient(218deg, transparent 40%, rgb(2 7 15 / .16) 57%, rgb(1 4 10 / .46) 80%, rgb(0 2 6 / .72) 100%),
+    radial-gradient(circle, transparent 60%, rgb(3 10 20 / .22) 86%, rgb(2 6 14 / .42) 100%);
+  box-shadow:
+    inset 0 0 calc(var(--cosmos-glow, 24px) * .8) rgb(125 196 248 / .22),
+    0 0 var(--cosmos-glow, 24px) rgb(96 165 250 / .28),
+    0 0 calc(var(--cosmos-glow, 24px) * 2.6) rgb(56 130 246 / .13);
+}
+.travel-earth.earth-ready .travel-earth-shade {
+  opacity: var(--cosmos-strength, 1);
 }
 .travel-earth-placeholder {
   position: absolute;
@@ -765,20 +797,23 @@ main {
   pointer-events: none;
 }
 .travel-earth-sphere {
-  width: min(58vmin, 500px);
+  width: min(56vmin, 500px);
   aspect-ratio: 1;
   border-radius: 50%;
+  /* Same sun as the real globe's shading disc: upper right, with
+     the night side falling away to the lower left. */
   background:
-    radial-gradient(circle at 32% 28%, rgb(255 255 255 / .35), transparent 42%),
-    radial-gradient(ellipse 46% 30% at 62% 38%, #7d9b6a 0 58%, transparent 72%),
-    radial-gradient(ellipse 34% 24% at 40% 62%, #8aa873 0 55%, transparent 70%),
-    radial-gradient(ellipse 26% 18% at 74% 66%, #6d8a5f 0 55%, transparent 70%),
-    radial-gradient(circle at 38% 34%, #3d7ea6, #1d4e6e 58%, #0d2c42 100%);
+    radial-gradient(circle at 70% 24%, rgb(230 244 255 / .4), transparent 44%),
+    radial-gradient(ellipse 46% 30% at 62% 38%, #74896a 0 58%, transparent 72%),
+    radial-gradient(ellipse 34% 24% at 40% 62%, #7d9670 0 55%, transparent 70%),
+    radial-gradient(ellipse 26% 18% at 74% 66%, #657f5e 0 55%, transparent 70%),
+    radial-gradient(circle at 62% 30%, #417fa3, #1d4e6e 56%, #0a2438 100%),
+    linear-gradient(218deg, transparent 42%, rgb(0 2 6 / .55) 88%);
   box-shadow:
-    inset -34px -22px 70px rgb(2 12 20 / .72),
-    inset 12px 10px 34px rgb(190 225 240 / .28),
-    0 0 64px rgb(110 180 215 / .38),
-    0 0 140px rgb(80 150 195 / .2);
+    inset 34px -26px 64px rgb(1 6 12 / .78),
+    inset -14px 12px 36px rgb(170 218 248 / .3),
+    0 0 42px rgb(96 165 250 / .3),
+    0 0 120px rgb(56 130 246 / .16);
 }
 .travel-earth.earth-ready .travel-earth-placeholder { opacity: 0; }
 .travel-earth-map {
@@ -1112,7 +1147,10 @@ main {
   .earth-marker-media,
   .earth-marker-title,
   .earth-marker-open,
-  .earth-marker-close {
+  .earth-marker-close,
+  .travel-earth-shade,
+  .travel-earth-placeholder,
+  .travel-earth-map {
     transition-duration: .01ms;
   }
 }
@@ -1169,7 +1207,7 @@ html.guest-earth,
 html.guest-earth body {
   height: 100dvh;
   overflow: hidden;
-  background: #07131c;
+  background: #010204;
 }
 html.guest-earth .section-backdrop,
 html.guest-earth .page-heading,
