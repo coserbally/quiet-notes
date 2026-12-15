@@ -29,6 +29,23 @@ const items = entries.map(item => ({
 </div></div>
 <output hidden></output>
 </main>
+<details id="room-menu">
+  <summary aria-label="菜单">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <path d="M3 6h18M3 12h18M3 18h18"/>
+    </svg>
+  </summary>
+  <div>
+    <a href={url()}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/></svg>
+      <span>返回桌面</span>
+    </a>
+    <button type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-5-5M21 16H3l5 5"/></svg>
+      <span>切换视角</span>
+    </button>
+  </div>
+</details>
 <dialog aria-labelledby="name">
 <button class="close">×</button>
 <article aria-live="polite"></article>

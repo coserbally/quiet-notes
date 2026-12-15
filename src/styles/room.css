@@ -382,3 +382,78 @@ main:not(.front-view) #camera {
 main:not(.front-view)[data-time='night'] {
   background: #0a0e14;
 }
+/* Let touch users explore the full-width desk and both side cabinets. */
+@media (pointer: coarse) and (orientation: portrait) {
+  main.front-view:not([data-focus]) #pan {
+    overflow-x: auto;
+  }
+  main.front-view #camera {
+    width: max(100vw, 118dvh);
+  }
+}
+#room-menu {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + clamp(14px, 2.5vw, 32px));
+  right: calc(env(safe-area-inset-right, 0px) + clamp(16px, 3vw, 42px));
+  color: #fff5e4;
+}
+#room-menu summary,
+#room-menu div {
+  background: rgba(37, 29, 24, 0.67);
+  border: 1px solid #ffedcc40;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 4px 24px #170c061f;
+}
+#room-menu summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  list-style: none;
+  cursor: pointer;
+}
+#room-menu summary::-webkit-details-marker {
+  display: none;
+}
+#room-menu div {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  padding: 6px;
+  border-radius: 16px;
+  min-width: 172px;
+  width: max-content;
+  animation: fade 0.22s;
+}
+#room-menu a,
+#room-menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 10px;
+  text-decoration: none;
+  font: inherit;
+  font-size: 15px;
+  white-space: nowrap;
+}
+#room-menu div svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#room-menu :is(a, button):hover,
+#room-menu [aria-label]:hover,
+#room-menu[open] summary {
+  background: #574637d9;
+}
+#room-menu :focus-visible {
+  outline: 2px solid #ffe9bf;
+}
