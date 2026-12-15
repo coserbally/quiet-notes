@@ -17,7 +17,7 @@ import {
  * The particles live on a pointer-transparent canvas inside the
  * map's canvas container, inserted before the first marker element
  * (and therefore below every marker, above the tiles, the cosmos
- * shade and the day/night veil). Every frame re-projects the
+ * atmosphere glow). Every frame re-projects the
  * sampled boundary points with map.project and applies the same
  * spherical horizon occlusion as the markers, so the glow stays
  * glued to the surface while the globe rotates or flies, fades at
@@ -473,7 +473,7 @@ export function initBoundaryGlow(
   canvas.style.display = 'block';
   canvas.style.pointerEvents = 'none';
 
-  // Below the markers, above tiles/shade/day-night: insert before
+  // Below the markers, above tiles and the atmosphere glow: insert before
   // the first marker element if markers already exist; markers
   // added later append after us either way.
   const canvasContainer = map.getCanvasContainer();

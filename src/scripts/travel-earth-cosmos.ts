@@ -3,15 +3,15 @@ import { globeDiscRadiusPx } from '../lib/travel-earth-visibility';
 /**
  * The deep-space scene around the guest globe: layered starfield,
  * a whisper of Milky Way dust, parallax tied to the globe camera,
- * and a sunlight shading disc that hugs the planet's silhouette.
+ * and a restrained atmosphere glow that hugs the planet's silhouette.
  *
  * Deliberately not a starfield photograph and not a particle
  * system: a few hundred seeded stars on one lightweight canvas
  * (three depth layers), one pre-rendered dust band, and a CSS
- * gradient disc for the terminator. The canvas sits *behind* the
+ * glow disc for the atmosphere. The canvas sits *behind* the
  * MapLibre canvas (which is transparent once the style's opaque
  * background layer is gone), so stars can never cover the planet;
- * the shading disc is inserted into the map's canvas container
+ * the glow disc is inserted into the map's canvas container
  * before the markers, so markers always render above it.
  *
  * This module has no MapLibre dependency, so the component can load
@@ -30,8 +30,8 @@ export interface CosmosCamera {
 }
 
 export interface CosmosScene {
-  /** Sunlight/atmosphere disc; the globe inserts it under markers. */
-  shade: HTMLElement;
+  /** Atmosphere glow disc; the globe inserts it under markers. */
+  glow: HTMLElement;
   setCamera: (camera: CosmosCamera) => void;
   destroy: () => void;
 }
@@ -75,16 +75,12 @@ export function initCosmosScene(stage: HTMLElement): CosmosScene {
   stage.prepend(canvas);
   const ctx = canvas.getContext('2d');
 
-  const shade = document.createElement('div');
-  shade.className = 'travel-earth-shade';
-  shade.setAttribute('aria-hidden', 'true');
-  // Atmosphere only: a soft limb vignette plus the CSS box-shadow
-  // glow. The terminator itself is geographic now (real solar
-  // position, travel-earth-daynight.ts), so no screen-space
-  // sunlight gradient may remain here — it would contradict the
-  // actual day/night distribution when the globe rotates.
-  shade.style.background =
-    'radial-gradient(circle, transparent 62%, rgba(3, 10, 20, 0.14) 86%, rgba(2, 6, 14, 0.30) 100%)';
+  const glow = document.createElement('div');
+  glow.className = 'travel-earth-glow';
+  glow.setAttribute('aria-hidden', 'true');
+  // Atmosphere only: the CSS box-shadow glow around the limb.
+  // No background gradient at all — the surface stays uniformly
+  // bright, with no day/night or sunlight shading anywhere.
 
   let width = 0;
   let height = 0;
@@ -97,7 +93,7 @@ export function initCosmosScene(stage: HTMLElement): CosmosScene {
   // the sky drifts with a hint of inertia instead of locking rigidly.
   const target = { lng: 112, lat: 26, zoom: 1.55 };
   const current = { ...target };
-  let shadeCamera: CosmosCamera | null = null;
+  let glowCamera: CosmosCamera | null = null;
 
   const buildStars = () => {
     const random = seededRandom(20261215);
@@ -235,7 +231,7 @@ export function initCosmosScene(stage: HTMLElement): CosmosScene {
     buildStars();
     buildDust();
     draw(performance.now());
-    layoutShade();
+    layoutGlow();
   };
 
   const wrap = (value: number, size: number) =>
@@ -301,31 +297,31 @@ export function initCosmosScene(stage: HTMLElement): CosmosScene {
     ctx.globalAlpha = 1;
   };
 
-  // Sunlight disc: sized and positioned from the same camera
-  // geometry as marker occlusion, so its edge is the planet's limb.
-  // Full strength at globe zoom, gone before region zoom so it
-  // never veils surface detail or markers.
-  const layoutShade = () => {
-    if (!shadeCamera || width === 0) return;
-    const { zoom, lat, cx, cy } = shadeCamera;
+  // Atmosphere glow disc: sized and positioned from the same
+  // camera geometry as marker occlusion, so its edge is the
+  // planet's limb. Full strength at globe zoom, gone before
+  // region zoom so it never veils surface detail or markers.
+  const layoutGlow = () => {
+    if (!glowCamera || width === 0) return;
+    const { zoom, lat, cx, cy } = glowCamera;
     const radius = globeDiscRadiusPx({ zoom, height, centerLat: lat });
     const strength = Math.min(1, Math.max(0, (4.1 - zoom) / 1.7));
     if (radius <= 0 || strength <= 0) {
-      shade.style.opacity = '0';
+      glow.style.opacity = '0';
       return;
     }
     const diameter = radius * 2;
-    shade.style.width = `${diameter}px`;
-    shade.style.height = `${diameter}px`;
-    shade.style.left = `${cx - radius}px`;
-    shade.style.top = `${cy - radius}px`;
-    shade.style.setProperty(
+    glow.style.width = `${diameter}px`;
+    glow.style.height = `${diameter}px`;
+    glow.style.left = `${cx - radius}px`;
+    glow.style.top = `${cy - radius}px`;
+    glow.style.setProperty(
       '--cosmos-glow',
       `${Math.min(46, Math.max(10, radius * 0.07))}px`,
     );
-    shade.style.opacity = '';
+    glow.style.opacity = '';
     // CSS combines this with the earth-ready fade.
-    shade.style.setProperty('--cosmos-strength', strength.toFixed(3));
+    glow.style.setProperty('--cosmos-strength', strength.toFixed(3));
   };
 
   const frame = (now: number) => {
@@ -351,7 +347,7 @@ export function initCosmosScene(stage: HTMLElement): CosmosScene {
   if (!reducedMotion) raf = requestAnimationFrame(frame);
 
   return {
-    shade,
+    glow,
     setCamera: (camera) => {
       // Keep longitude continuous across the antimeridian so the
       // parallax ease never spins the long way around.
@@ -361,8 +357,8 @@ export function initCosmosScene(stage: HTMLElement): CosmosScene {
       target.lng = lng;
       target.lat = camera.lat;
       target.zoom = camera.zoom;
-      shadeCamera = camera;
-      layoutShade();
+      glowCamera = camera;
+      layoutGlow();
       if (reducedMotion) {
         current.lng = target.lng;
         current.lat = target.lat;
@@ -375,7 +371,7 @@ export function initCosmosScene(stage: HTMLElement): CosmosScene {
       clearTimeout(resizeTimer);
       observer.disconnect();
       canvas.remove();
-      shade.remove();
+      glow.remove();
     },
   };
 }
