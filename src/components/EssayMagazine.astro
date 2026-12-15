@@ -34,7 +34,7 @@ const stories = articles.map(({ id, data, body }) => {
 });
 ---
 
-<div class="issue">
+<div class="issue guest-only">
   <div class="ribbon" tabindex="0" aria-label="横向浏览文章">
     <div class="edition">
       {stories.map(
@@ -77,15 +77,6 @@ const stories = articles.map(({ id, data, body }) => {
       )}
     </div>
   </div>
-  <button
-    class="text-button owner-only"
-    data-compose="posts"
-    data-category="life"
-    hidden
-    data-i18n="writeArticle"
-  >
-    写一篇文章
-  </button>
 </div>
 
 <script>
@@ -100,7 +91,9 @@ const stories = articles.map(({ id, data, body }) => {
       hold = 0,
       hover = false,
       touching = false;
+    let animation = 0;
     function populate() {
+      cancelAnimationFrame(animation);
       const fraction = length ? (ribbon.scrollLeft % length) / length : 0;
       ribbon.querySelectorAll('[data-copy]').forEach((el) => el.remove());
       length = edition.getBoundingClientRect().width;
@@ -119,11 +112,12 @@ const stories = articles.map(({ id, data, body }) => {
       }
       position = length * (1 + fraction);
       ribbon.scrollLeft = position;
+      animation = requestAnimationFrame(frame);
     }
     new ResizeObserver(populate).observe(edition);
     motion.addEventListener('change', populate);
     function frame(now: number) {
-      requestAnimationFrame(frame);
+      animation = requestAnimationFrame(frame);
       const dt = Math.min(60, now - last);
       last = now;
       if (
@@ -146,7 +140,6 @@ const stories = articles.map(({ id, data, body }) => {
       if (Math.abs(position - ribbon.scrollLeft) > 0.5)
         ribbon.scrollLeft = position;
     }
-    requestAnimationFrame(frame);
     ribbon.addEventListener('pointerover', (e) => {
       if (e.pointerType === 'mouse')
         hover = (e.target as Element).closest('.story') !== null;
@@ -178,29 +171,31 @@ const stories = articles.map(({ id, data, body }) => {
 </script>
 
 <style>
-  :global(body[data-section='life']) {
+  :global(html:not(.is-owner) body[data-section='life']) {
     background:
       radial-gradient(ellipse at 12% 20%, #fffdf5, transparent 60%),
       linear-gradient(120deg, #f9f4e8, #f6eee1);
     color: #382a23;
     min-height: 100svh;
   }
-  :global(body[data-section='life'] > .shell) {
+  :global(html:not(.is-owner) body[data-section='life'] > .shell) {
     padding: 0;
     max-width: none;
   }
-  :global(body[data-section='life'] > .shell > main) {
+  :global(html:not(.is-owner) body[data-section='life'] > .shell > main) {
     max-width: none;
   }
-  :global(body[data-section='life'] .toolbar) {
+  :global(html:not(.is-owner) body[data-section='life'] .toolbar) {
     padding: 16px 4vw;
     color: #705846;
   }
-  :global(body[data-section='life'] .toolbar .icon-button),
-  :global(body[data-section='life'] .toolbar .language) {
+  :global(html:not(.is-owner) body[data-section='life'] .toolbar .icon-button),
+  :global(html:not(.is-owner) body[data-section='life'] .toolbar .language) {
     color: inherit;
   }
-  :global(body[data-section='life'] .account-actions .login) {
+  :global(
+    html:not(.is-owner) body[data-section='life'] .account-actions .login
+  ) {
     color: white;
   }
   .issue {
@@ -261,10 +256,6 @@ const stories = articles.map(({ id, data, body }) => {
     overflow: hidden;
   }
 
-  .issue > button {
-    display: block;
-    margin: 12px auto;
-  }
   .ribbon {
     display: flex;
     overflow-x: auto;

@@ -102,6 +102,8 @@ const zh: Record<string, string> = {
   home: '首页',
   moments: '随手记',
   life: '人生随笔',
+  research: '科研笔记',
+  researchIntro: '记录问题、方法和每一次尝试。',
   room: '私人收藏',
   travel: '漫步世间',
   login: 'GitHub 登录',
@@ -250,6 +252,8 @@ const en: Record<string, string> = {
   home: 'Home',
   moments: 'Moments',
   life: 'Life & Essays',
+  research: 'Research Notes',
+  researchIntro: 'Questions, methods, and every attempt along the way.',
   room: 'My Room',
   travel: 'Places & Passages',
   login: 'Sign in with GitHub',
@@ -569,7 +573,7 @@ document.addEventListener('click', (event) => {
     compose(
       button.dataset.compose as Entry['kind'],
       undefined,
-      button.dataset.category,
+      button.dataset.category ?? (document.body.dataset.section === 'research' ? 'research' : undefined),
     );
     return;
   }
@@ -649,6 +653,18 @@ async function api(path: string, options: RequestInit = {}) {
 }
 function setOwner(value: boolean) {
   authorized = value;
+  document.documentElement.classList.toggle('is-owner', value);
+  const actions = document.querySelector('.home-account .account-actions');
+  if (actions) (value ? $('.tools-left') : actions).append($('#auth'));
+  if (document.body.dataset.section === 'life') {
+    document.body.classList.toggle('section-cover', value);
+    if (value) {
+      for (const el of document.querySelectorAll<HTMLElement>('[data-owner-src]')) {
+        el.setAttribute(el.tagName === 'SOURCE' ? 'srcset' : 'src', el.dataset.ownerSrc!);
+        delete el.dataset.ownerSrc;
+      }
+    }
+  }
   if (!value) {
     document.querySelector('#private-feed')?.replaceChildren();
     document.querySelector('#private-body')?.replaceChildren();
@@ -738,12 +754,17 @@ async function initAuth() {
   }
   if (apiRoot && token()) {
     try {
-      await api('/session');
+      const session = await api('/session');
+      if (session.owner !== true) throw new Error(t('loginFailed'));
       setOwner(true);
       refreshPrivateFeed().catch(errorFeedback);
     } catch {
       sessionStorage.removeItem('writingSession');
     }
+  }
+  if (!authorized && document.body.dataset.section === 'research') {
+    location.replace(publicUrl('room/'));
+    return;
   }
   if (apiRoot && token()) {
     const pending = sessionStorage.getItem('publishJob');
@@ -757,7 +778,8 @@ $('#logout').onclick = async () => {
   sessionStorage.removeItem('writingSession');
   setOwner(false);
   dialog('manage').close();
-  feedback(t('signedOut'), '');
+  if (document.body.dataset.section === 'research') location.replace(publicUrl('room/'));
+  else feedback(t('signedOut'), '');
 };
 let searchRun = 0;
 async function renderSearch() {
@@ -1190,7 +1212,7 @@ function frameCover(){
   previewCover.style.cssText=cropStyle(Number(field('coverX').value),Number(field('coverY').value),Number(field('coverZoom').value));
 }
 function showEssayCover(){
-  $('#essay-state').textContent=coverPending?'处理中…':essayCover?'已选择 · 调整或替换':'发布前必选';
+  $('#essay-state').textContent=coverPending?'处理中…':essayCover?'已选择 · 调整或替换':language === 'en' ? 'Default landscape' : '默认使用随笔风景图';
   $('#essay-crop').hidden=!essayCover;
   $('#essay-remove').hidden=!essayCover;
   if(essayCover && previewCover.getAttribute('src')!==essayCover.url)previewCover.src=essayCover.url;
@@ -1315,7 +1337,7 @@ field('coverOpacity').addEventListener('input', () => { dirty = true; renderTrav
 function configureJournal(reset = false) {
   const journal =
     field('kind').value === 'posts' &&
-    ['life', 'travel'].includes(field('category').value);
+    ['life', 'research', 'travel'].includes(field('category').value);
   const travel = field('kind').value === 'posts' && field('category').value === 'travel';
   const composer = dialog('composer');
   composer
@@ -1974,14 +1996,17 @@ form.onsubmit = async (e) => {
   e.preventDefault();
   try {
     validate();
-    if (isEssay() && field('visibility').value === 'public' && (!essayCover || coverPending)) {
+    if (isEssay() && field('visibility').value === 'public' && coverPending) {
       essayPanel.open = true;
       essayPanel.scrollIntoView({ block: 'center' });
-      throw new Error(coverPending ? '封面正在处理，请稍候。' : '请先选择展示封面，或保存为草稿。');
+      throw new Error('封面正在处理，请稍候。');
     }
     const payload = readRecord();
     feedback(t('publishing'), t('publishWait'), [], true);
     const isPrivate = field('visibility').value === 'private';
+    // Keep the guest magazine illustrated without adding a step to text publishing.
+    if (!isPrivate && isEssay() && !payload.record.cover && !payload.coverUpload)
+      payload.record.cover = '/uploads/default-life.jpg';
     const result = await api(isPrivate ? '/private' : '/content', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -2288,6 +2313,12 @@ window.addEventListener('beforeunload', (e) => {
 });
 translate();
 initAuth().catch(errorFeedback);
+// A restored history entry can outlive the GitHub session of this tab.
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  setOwner(false);
+  initAuth().catch(errorFeedback);
+});
 
 $('#insert-gallery').onclick = () => {
   try {

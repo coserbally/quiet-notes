@@ -1,13 +1,12 @@
 ---
-import { render, getCollection } from 'astro:content';
+import { render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import Video from '../../components/Video.astro';
 import Gallery from '../../components/Gallery.astro';
 import { media } from '../../lib/media.mjs';
 import { posts, date, url } from '../../lib/blog';
 export async function getStaticPaths() {
-  const archived = await getCollection('archive', ({data})=>!data.draft);
-  return [...await posts(), ...archived].map((post) => ({
+  return (await posts()).map((post) => ({
     params: { id: post.id },
     props: { post },
   }));
@@ -43,7 +42,7 @@ const { Content } = await render(post);
       layout={post.data.layout}
     />
     <Video src={post.data.video} />
-    {post.collection === 'posts' && <div class="article-owner-actions owner-only" hidden aria-label="文章管理">
+    <div class="article-owner-actions owner-only" hidden aria-label="文章管理">
       <button
         type="button"
         class="text-button"
@@ -71,7 +70,7 @@ const { Content } = await render(post);
       >
         删除
       </button>
-    </div>}
+    </div>
     <div class="article-end" aria-hidden="true">
       ✳
     </div>

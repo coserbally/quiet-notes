@@ -4,6 +4,7 @@ import { getImage } from 'astro:assets';
 import landscape from '../assets/home-landscape.png';
 import starTrails from '../assets/home-star-trails.png';
 import momentsCover from '../assets/section-moments-clear.png';
+import researchCover from '../assets/section-research.jpg';
 import lifeCover from '../assets/section-life.jpg';
 import travelCover from '../assets/section-travel.jpg';
 import coverPlaceholders from '../data/cover-placeholders.json';
@@ -15,7 +16,7 @@ import { url, posts, moments } from '../lib/blog';
 import site from '../data/site.json';
 interface Props {
   home?: boolean;
-  section?: 'moments' | 'life' | 'travel';
+  section?: 'moments' | 'life' | 'research' | 'travel';
   title?: string;
   description?: string;
 }
@@ -47,9 +48,10 @@ const covers = home ? {
 const sectionImages = {
   moments: momentsCover,
   life: lifeCover,
+  research: researchCover,
   travel: travelCover,
 };
-const sectionImage = section && section !== 'life' ? sectionImages[section] : null;
+const sectionImage = section ? sectionImages[section] : null;
 const sectionCover = sectionImage
   ? await getImage({
       src: sectionImage,
@@ -83,9 +85,10 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
     <title>{site.name}</title>
+    {section === 'research' && <meta name="robots" content="noindex" />}
     <link rel="icon" href={url('thumbs/' + icon)} type="image/webp" sizes="64x64" />
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png?v=ethanverse-orbit-20261211')} />
-    {sectionCover && mobileSectionCover && (
+    {section !== 'life' && sectionCover && mobileSectionCover && (
       <>
         <link
           rel="preload"
@@ -132,7 +135,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     )}
   </head>
   <body
-    class:list={{ 'home-cover': home, 'section-cover': !!sectionCover }}
+    class:list={{ 'home-cover': home, 'section-cover': !!sectionCover && section !== 'life' }}
     data-section={section}
     data-api={import.meta.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz'}
     data-base={import.meta.env.BASE_URL}
@@ -165,18 +168,20 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     )}
     {sectionCover && mobileSectionCover && sectionImage && (
       <div
-        class="section-backdrop"
+        class:list={['section-backdrop', {'classic-only': section==='life'}]}
         aria-hidden="true"
         style={`--cover-placeholder: url("${backdropPlaceholder}")`}
       >
         <picture>
           <source
             media="(max-width: 760px)"
-            srcset={mobileSectionCover.src}
+            srcset={section==='life' ? undefined : mobileSectionCover.src}
+            data-owner-src={section==='life' ? mobileSectionCover.src : undefined}
             type="image/webp"
           />
           <img
-            src={sectionCover.src}
+            src={section==='life' ? undefined : sectionCover.src}
+            data-owner-src={section==='life' ? sectionCover.src : undefined}
             width={sectionImage.width}
             height={sectionImage.height}
             alt=""
@@ -269,6 +274,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             >
               中 <span>/</span> EN
             </button>
+            {(home || section) && <span class="tool-divider classic-only"></span>}
             {!home && !section && (
               <>
                 <span class="tool-divider"></span>
@@ -307,7 +313,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
               </span>
             </button>
             {(home || section) && (
-              <details class="home-account">
+              <details class="home-account guest-only">
                 <summary class="icon-button" aria-label="更多 / More">
                   <Icon name="more" />
                 </summary>
@@ -327,15 +333,17 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             )}
           </div>
         </div>
-        {!home && !section && <nav id="primary-nav" aria-label="主导航">
+        <nav class:list={{"classic-only":home || !!section}} id="primary-nav" aria-label="主导航">
           {[
             ['', 'home', '首页'],
             ['moments/', 'moments', '随手记'],
             ['category/life/', 'life', '人生随笔'],
+            ['category/research/', 'research', '科研笔记'],
             ['room/', 'room', '私人收藏'],
             ['travel/', 'travel', '漫步世间'],
           ].map(([href, key, label]) => (
             <a
+              class:list={{'classic-only':key==='research', 'guest-only':key==='room'}}
               href={url(href)}
               aria-current={path === url(href) ? 'page' : undefined}
               data-i18n={key}
@@ -343,7 +351,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
               {label}
             </a>
           ))}
-        </nav>}
+        </nav>
       </header>
       <main id="main">
         <slot />
@@ -351,6 +359,10 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       {!section && (
         <footer>
           {home ? <slot name="signature" /> : <span data-i18n="footer">生活不必赶路，文字自有远方。</span>}
+          {home && <>
+            <span class="owner-tagline classic-only" data-i18n="footer">以文字记录生活，以好奇心探索世界。</span>
+            <a class="owner-brand classic-only brand-lockup footer-brand" href={url()}>Ethanverse</a>
+          </>}
           <div class="footer-social-brand">
             <a class="footer-instagram" href="https://www.instagram.com/nabizepry123/" target="_blank" rel="noopener noreferrer" aria-label="Instagram 个人主页">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -736,6 +748,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
               <option value="life" data-i18n="life">
                 人生随笔
               </option>
+              <option value="research" data-i18n="research">科研笔记</option>
               <option value="travel" data-i18n="travel">
                 漫步世间
               </option>
@@ -747,8 +760,8 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             <input name="tags" />
           </label>
         </div>
-        <details id="essay-cover" hidden>
-          <summary>展示封面 <small id="essay-state">发布前必选</small></summary>
+        <details id="essay-cover" class="journal-setting" hidden>
+          <summary>展示封面 <small id="essay-state">默认使用随笔风景图</small></summary>
           <div class="essay-actions">
             <label class="button secondary">上传 / 替换<input id="essay-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden /></label>
             <button type="button" id="essay-library" class="button secondary" aria-expanded="false" aria-controls="essay-images">从图库选择</button>

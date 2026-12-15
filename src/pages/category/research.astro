@@ -1,12 +1,40 @@
 ---
-import { url } from '../../lib/blog';
-const destination = url('room/');
+import Layout from '../../layouts/Layout.astro';
+import PostList from '../../components/PostList.astro';
+import { posts, url } from '../../lib/blog';
+const articles = (await posts()).filter((p) => p.data.category === 'research');
 ---
-<!doctype html>
-<html><head>
-  <meta charset="utf-8"/>
-  <meta name="robots" content="noindex"/>
-  <link rel="canonical" href={destination}/>
-  <meta http-equiv="refresh" content={`0; url=${destination}`}/>
-  <script is:inline define:vars={{ destination }}>location.replace(destination)</script>
-</head><body><a href={destination}>→</a></body></html>
+
+<Layout title="科研笔记" section="research">
+  <div class="guest-only empty">
+    <a class="button" href={url()} data-i18n="backHome">
+      回到首页
+    </a>
+  </div>
+  <div class="classic-only">
+    <section class="page-heading">
+      <div>
+        <h1 class="sr-only" data-i18n="research">
+          科研笔记
+        </h1>
+        <p data-i18n="researchIntro">记录问题、方法和每一次尝试。</p>
+      </div>
+      <button
+        class="button owner-only"
+        data-compose="posts"
+        data-category="research"
+        hidden
+        data-i18n="writeArticle"
+      >
+        写一篇文章
+      </button>
+    </section>
+    <PostList posts={articles} />
+  </div>
+</Layout>
+
+<style>
+  :global(.section-cover[data-section='research'] .section-backdrop img) {
+    object-position: 50% 47%;
+  }
+</style>
