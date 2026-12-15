@@ -10,7 +10,7 @@ const article = z.object({
   title: z.string(),
   description: z.string().default(''),
   date: z.coerce.date(),
-  category: z.enum(['life', 'travel']),
+  category: z.enum(['life', 'research', 'travel']),
   tags: z.preprocess((v) => v ?? [], z.array(z.string())),
   draft: z.boolean().default(false),
   place: z.string().default(''),
@@ -34,10 +34,6 @@ const posts = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/posts' }),
   schema: article,
 });
-const archive = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/archive' }),
-  schema: article.extend({ category: z.string() }),
-});
 const moments = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/moments' }),
   schema: z.object({
@@ -56,4 +52,4 @@ const moments = defineCollection({
     published: z.boolean().default(false),
   }),
 });
-export const collections = { posts, moments, archive };
+export const collections = { posts, moments };

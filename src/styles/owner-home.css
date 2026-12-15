@@ -1,0 +1,86 @@
+/* The signed-in layout uses the original landscape and the same live logo. */
+html:not(.is-owner) .home-cover :is(.owner-heading, .owner-intro, .owner-brand, .owner-tagline),
+html.is-owner .home-cover :is(.home-backdrop, .home-discovery, .footer-social-brand, .home-logo-heading:not(.owner-heading)) {
+  display: none;
+}
+html.is-owner #home-scenes::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(13,27,43,.53), rgba(13,27,43,.17) 25%, transparent 52%, rgba(13,27,43,.12) 73%, rgba(13,27,43,.65)),
+    radial-gradient(ellipse at 50% 45%, transparent 32%, rgba(15,28,44,.12) 68%, rgba(15,28,44,.36)),
+    linear-gradient(var(--owner-scrim, transparent), var(--owner-scrim, transparent)),
+    var(--owner-image, var(--owner-desktop)) 50% 56% / cover no-repeat;
+}
+html.is-owner[data-theme='dark'] #home-scenes { --owner-scrim: rgba(8,19,30,.19); }
+html.is-owner .home-cover > .shell {
+  min-height: 100svh;
+  padding: 0 clamp(24px, 6vw, 100px);
+}
+html.is-owner .home-cover .toolbar { padding: 24px 0 18px; }
+html.is-owner .home-cover .home-hero {
+  padding: clamp(28px, 7svh, 95px) 0 clamp(20px, 4svh, 48px);
+}
+html.is-owner .home-cover .home-hero .owner-heading {
+  width: 100%;
+  max-width: none;
+  margin: 8px auto 0;
+  filter: drop-shadow(0 2px 12px rgba(20, 34, 62, .28));
+}
+html.is-owner .owner-heading .home-logo-button {
+  width: min(880px, 100%);
+  margin-inline: auto;
+}
+html.is-owner .home-cover footer {
+  padding: 24px 0 32px;
+  gap: 22px;
+  border-color: #ffffff30;
+  color: #ffffffcc;
+}
+html.is-owner .home-cover footer .owner-tagline {
+  font: clamp(15px, 1.3vw, 20px) 'Songti SC', 'Noto Serif SC', serif;
+  letter-spacing: .08em;
+  color: #fffffff0;
+}
+html.is-owner .home-cover footer .owner-brand {
+  margin-left: auto;
+  color: white;
+}
+@media (max-width: 760px) {
+  html.is-owner #home-scenes::after { --owner-image: var(--owner-mobile); background-position: 82% 50%; }
+  html.is-owner .home-cover > .shell { padding: 0 22px; }
+  html.is-owner .home-cover .toolbar { padding: 18px 0 15px; }
+  html.is-owner .home-cover nav { justify-content: flex-start; gap: 8px; }
+  html.is-owner .home-cover .home-hero {
+    padding: clamp(32px, 7svh, 72px) 0 clamp(20px, 4svh, 42px);
+  }
+  html.is-owner .home-cover footer {
+    gap: 12px;
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.is-owner .home-logo-button.is-animating .home-logo {
+    animation: owner-logo-tap .7s ease-out;
+  }
+  html.is-owner .home-logo-button.is-animating .logo-wordmark {
+    stroke-width: 3;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    fill-opacity: 0;
+    animation: owner-logo-write .82s ease-out var(--letter-delay) both;
+  }
+}
+@keyframes owner-logo-tap {
+  0% { opacity: .68; transform: scale(.975); }
+  55% { opacity: 1; transform: scale(1.025); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes owner-logo-write {
+  0% { stroke-dashoffset: 1; fill-opacity: 0; }
+  75% { stroke-dashoffset: 0; fill-opacity: 0; }
+  100% { stroke-dashoffset: 0; fill-opacity: 1; }
+}

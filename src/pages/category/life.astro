@@ -1,9 +1,31 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import PostList from '../../components/PostList.astro';
 import EssayMagazine from '../../components/EssayMagazine.astro';
 import { posts } from '../../lib/blog';
 const articles = (await posts()).filter((p) => p.data.category === 'life');
 ---
+
 <Layout title="人生随笔" section="life">
   <EssayMagazine articles={articles} />
+  <div class="classic-only">
+    <section class="page-heading">
+      <div>
+        <h1 class="sr-only" data-i18n="life">
+          人生随笔
+        </h1>
+        <p data-i18n="lifeIntro">把生活读慢一点，把自己看清一点。</p>
+      </div>
+      <button
+        class="button owner-only"
+        data-compose="posts"
+        data-category="life"
+        hidden
+        data-i18n="writeArticle"
+      >
+        写一篇文章
+      </button>
+    </section>
+    <PostList posts={articles} />
+  </div>
 </Layout>

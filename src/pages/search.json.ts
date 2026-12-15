@@ -1,7 +1,8 @@
 import { posts, moments, url } from '../lib/blog';
 
 export async function GET() {
-  const allPosts = await posts();
+  // Research notes retain their direct article URLs but stay out of public search.
+  const allPosts = (await posts()).filter((p) => p.data.category !== 'research');
   const allMoments = await moments();
   const searchable = [
     ...allPosts.map((p) => ({

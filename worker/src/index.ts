@@ -30,7 +30,7 @@ const recordSchema = z.object({
   title: str(160).default(''),
   description: str(300).default(''),
   date: z.string().datetime({ offset: true }),
-  category: z.enum(['life', 'travel']).default('life'),
+  category: z.enum(['life', 'research', 'travel']).default('life'),
   place: str(100).default(''),
   destination: str(20).default(''),
   cover: z.union([path, z.literal('')]).default(''),

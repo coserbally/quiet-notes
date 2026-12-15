@@ -4,15 +4,29 @@ import Layout from '../layouts/Layout.astro';
 import site from '../data/site.json';
 import wordmark from '../assets/ethanverse-wordmark.svg?raw';
 import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
+import { getImage } from 'astro:assets';
+import ownerScene from '../assets/owner-landscape.png';
+import '../styles/owner-home.css';
+
+const [desktop, mobile] = await Promise.all([
+  getImage({ src: ownerScene, format: 'webp', width: 1672, quality: 88 }),
+  getImage({ src: ownerScene, format: 'webp', width: 840, quality: 72 }),
+]);
 ---
 
 <Layout home>
+  <script define:vars={{ desktop: desktop.src, mobile: mobile.src }}>
+    const scenes = document.getElementById('home-scenes');
+    scenes.style.setProperty('--owner-desktop', 'url("' + desktop + '")');
+    scenes.style.setProperty('--owner-mobile', 'url("' + mobile + '")');
+  </script>
   <button slot="signature" class="home-logo-button" type="button" aria-label="Ethanverse · 单击播放标志动画，双击播放开场动画" aria-controls="welcome">
     <span class="home-logo" set:html={logoSvg} />
   </button>
   <section class="home-hero">
     <h1 class="home-logo-heading" aria-label="Ethanverse" set:html={wordmark} />
-    {site.intro && <p class="intro-text">{site.intro}</p>}
+    <h1 class="home-logo-heading owner-heading" aria-label="Ethanverse"></h1>
+    <p class:list={['intro-text', { 'owner-intro': !site.intro }]}>{site.intro || 'I am Ethan，nice to meet you！'}</p>
     <div class="home-discovery">
       <p class="home-tagline" lang="en">A little universe of my own.</p>
       <a class="home-explore" href={url('universe/')}>
@@ -34,6 +48,18 @@ import logoSvg from '../assets/ethanverse-hero-logo.svg?raw';
 
 <script>
   const logoButton = document.querySelector<HTMLButtonElement>('.home-logo-button');
+  // Reuse the interactive SVG and its listeners across sign-in and sign-out.
+  if (logoButton) {
+    const original = document.createComment('signature');
+    logoButton.before(original);
+    const ownerHeading = document.querySelector('.owner-heading')!;
+    const placeLogo = () => {
+      if (document.documentElement.classList.contains('is-owner')) ownerHeading.append(logoButton);
+      else original.after(logoButton);
+    };
+    new MutationObserver(placeLogo).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    placeLogo();
+  }
   let replayTimer: number;
   let clickTimer: number;
   const replay = () => {

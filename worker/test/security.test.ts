@@ -189,3 +189,43 @@ test('room changes require ownership, a current revision and a safe atomic media
     assert.equal((await save({items:[film]})).status,200);
   } finally { globalThis.fetch=original }
 });
+
+test('an owner can read and republish a research article without an essay cover', async () => {
+  const env = makeEnv();
+  const bearer = '7'.repeat(64);
+  await env.STORAGE.put('session:' + bearer, JSON.stringify({token: 'fake', expires: Date.now() + 60000}));
+  const headers = {Authorization: 'Bearer ' + bearer};
+  const endpoint = 'https://test.example/content';
+  const id = 'research-example';
+  const path = key('posts', id);
+  const source = '---\ntitle: QLED\ncategory: research\ndate: "2026-12-11T06:24:00.000Z"\n---\n\nStudy notes\n';
+  let tree: {path: string; content: string}[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes('/contents/' + path)) return Response.json({sha:'a'.repeat(40), content:btoa(source)});
+    if (url.endsWith('/git/ref/heads/main')) return Response.json({object:{sha:'parent'}});
+    if (url.endsWith('/git/commits/parent')) return Response.json({tree:{sha:'base'}});
+    if (url.endsWith('/git/trees')) tree = JSON.parse(String(init?.body)).tree;
+    return Response.json({sha:'new'});
+  };
+  try {
+    const get = await worker.fetch(new Request(endpoint + '?kind=posts&id=' + id, {headers}), env);
+    assert.equal(get.status, 200);
+    const {record, sha} = await get.json() as any;
+    assert.equal(record.category, 'research');
+    assert.equal(record.body, 'Study notes');
+    record.body = 'Updated notes';
+    const post = await worker.fetch(new Request(endpoint, {
+      method: 'POST', headers,
+      body: JSON.stringify({kind:'posts', id, expectedSha:sha, record}),
+    }), env);
+    assert.equal(post.status, 200, await post.text());
+    assert.equal(tree.length, 1);
+    assert.equal(tree[0].path, path);
+    assert.match(tree[0].content, /category: "research"/);
+    assert.match(tree[0].content, /Updated notes/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
