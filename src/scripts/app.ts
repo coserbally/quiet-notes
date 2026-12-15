@@ -102,7 +102,7 @@ const zh: Record<string, string> = {
   home: '首页',
   moments: '随手记',
   life: '人生随笔',
-  research: '科研笔记',
+  room: '私人收藏',
   travel: '漫步世间',
   login: 'GitHub 登录',
   manage: '创作与管理',
@@ -118,7 +118,6 @@ const zh: Record<string, string> = {
   footer: '以文字记录生活，以好奇心探索世界。',
   momentsIntro: '日子里的小片刻，不必成篇，也值得记下。',
   lifeIntro: '把生活读慢一点，把自己看清一点。',
-  researchIntro: '记录问题、方法和每一次尝试。',
   travelIntro: '走到哪里，就把故事留在哪里。',
   writeMoment: '写一条随手记',
   writeArticle: '写一篇文章',
@@ -251,7 +250,7 @@ const en: Record<string, string> = {
   home: 'Home',
   moments: 'Moments',
   life: 'Life & Essays',
-  research: 'Research Notes',
+  room: 'My Room',
   travel: 'Places & Passages',
   login: 'Sign in with GitHub',
   manage: 'Write & Manage',
@@ -266,7 +265,6 @@ const en: Record<string, string> = {
   footer: 'A little life, a little writing, a world beyond.',
   momentsIntro: 'Small moments worth keeping, without a whole essay.',
   lifeIntro: 'Read life a little slower. See yourself a little clearer.',
-  researchIntro: 'Questions, methods, and every attempt along the way.',
   travelIntro: 'Wherever I go, a story stays.',
   writeMoment: 'Write a moment',
   writeArticle: 'Write an article',
@@ -1317,7 +1315,7 @@ field('coverOpacity').addEventListener('input', () => { dirty = true; renderTrav
 function configureJournal(reset = false) {
   const journal =
     field('kind').value === 'posts' &&
-    ['life', 'research', 'travel'].includes(field('category').value);
+    ['life', 'travel'].includes(field('category').value);
   const travel = field('kind').value === 'posts' && field('category').value === 'travel';
   const composer = dialog('composer');
   composer
@@ -2524,3 +2522,15 @@ $('#permission-form').onsubmit = async (event) => {
 };
 $('#private-button').onclick = () =>
   loadPrivateList($('#managed-list')).catch(errorFeedback);
+
+$('#room-manager').onclick = async () => {
+  if (!authorized) return;
+  try {
+    const { manageRoom } = await import('./room-manager');
+    await manageRoom(api, photoFromFile, language === 'en', (job) => {
+      sessionStorage.setItem('publishJob', job);
+      dialog('manage').close();
+      monitor(job);
+    });
+  } catch (error) { errorFeedback(error); }
+};

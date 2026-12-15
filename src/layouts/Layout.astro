@@ -5,7 +5,6 @@ import landscape from '../assets/home-landscape.png';
 import starTrails from '../assets/home-star-trails.png';
 import momentsCover from '../assets/section-moments-clear.png';
 import lifeCover from '../assets/section-life.jpg';
-import researchCover from '../assets/section-research.jpg';
 import travelCover from '../assets/section-travel.jpg';
 import coverPlaceholders from '../data/cover-placeholders.json';
 import destinations from '../data/travel-destinations.json';
@@ -16,7 +15,7 @@ import { url, posts, moments } from '../lib/blog';
 import site from '../data/site.json';
 interface Props {
   home?: boolean;
-  section?: 'moments' | 'life' | 'research' | 'travel';
+  section?: 'moments' | 'life' | 'travel';
   title?: string;
   description?: string;
 }
@@ -48,7 +47,6 @@ const covers = home ? {
 const sectionImages = {
   moments: momentsCover,
   life: lifeCover,
-  research: researchCover,
   travel: travelCover,
 };
 const sectionImage = section && section !== 'life' ? sectionImages[section] : null;
@@ -334,7 +332,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             ['', 'home', '首页'],
             ['moments/', 'moments', '随手记'],
             ['category/life/', 'life', '人生随笔'],
-            ['category/research/', 'research', '科研笔记'],
+            ['room/', 'room', '私人收藏'],
             ['travel/', 'travel', '漫步世间'],
           ].map(([href, key, label]) => (
             <a
@@ -469,6 +467,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         <button data-open="settings" data-i18n="editIntro">
           编辑网站介绍
         </button>
+        <button id="room-manager" data-i18n="room">私人收藏</button>
         <button id="private-button" data-i18n="privateRecords">
           仅自己可见
         </button>
@@ -736,9 +735,6 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             <select name="category">
               <option value="life" data-i18n="life">
                 人生随笔
-              </option>
-              <option value="research" data-i18n="research">
-                科研笔记
               </option>
               <option value="travel" data-i18n="travel">
                 漫步世间

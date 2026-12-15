@@ -1,0 +1,182 @@
+type Entry = {
+  id: string;
+  kind: string;
+  image: string;
+  name: string;
+  note: string;
+  link: string;
+};
+type Photo = { url: string; mime?: string; data?: string };
+export async function manageRoom(
+  api: (path: string, options?: RequestInit) => Promise<any>,
+  compress: (file: File) => Promise<Photo>,
+  en: boolean,
+  published: (job: string) => void,
+) {
+  const { items, sha }: { items: Entry[]; sha: string } = await api('/room');
+  if (document.querySelector('#room-edit')) return;
+  const t = (zh: string, english: string) => (en ? english : zh);
+  const d = document.createElement('dialog');
+  d.id = 'room-edit';
+  d.className = 'panel';
+  const choices = {
+    books: t('书籍与论文', 'Books & papers'),
+    music: t('音乐', 'Music'),
+    film: t('影视', 'Film & video'),
+    desk: t('信件、网站与灵感', 'Letters, websites & ideas'),
+    cabinet: t('纪念品与照片', 'Keepsakes & photos'),
+  };
+  d.innerHTML = `<header style="display:flex;justify-content:space-between"><h2>${t('私人收藏', 'My Room')}</h2><button aria-label="${t('关闭', 'Close')}">×</button></header>
+ <p>${t('保存后，收藏将在网站上公开展示。', 'Saved items will be publicly visible.')}</p>
+ <form>
+ <label>${t('类别', 'Category')}<select name="kind">${Object.entries(choices)
+   .map(([k, v]) => '<option value="' + k + '">' + v + '</option>')
+   .join('')}</select></label>
+ <label>${t('收藏名称', 'Name')}<input name="name" maxlength="180" required pattern=".*\\S.*"></label>
+ <label>${t('图片', 'Picture')}<input type="file" accept="image/jpeg,image/webp,image/png,image/gif"></label>
+ <img hidden alt="" style="max-height:100px;max-width:100%"/>
+ <button type="button" hidden>${t('移除图片', 'Remove image')}</button>
+ <label>${t('链接（选填）', 'Link (optional)')}<input name="link" maxlength="2048" placeholder="https://…" pattern="https?://.+|posts/[a-zA-Z0-9_\\-]+/"></label>
+ <label>${t('简介或感想（选填）', 'Notes (optional)')}<textarea name="note" maxlength="6000" rows="3"></textarea></label>
+ <button class="primary" type="submit">${t('保存并发布', 'Save and publish')}</button>
+ <button type="reset">${t('新建', 'New item')}</button></form>
+ <p role="status"></p><section></section>`;
+  document.body.append(d);
+  const form = d.querySelector('form')!,
+    input = form.querySelector<HTMLInputElement>('[type=file]')!,
+    img = d.querySelector('img')!,
+    remove = form.querySelector<HTMLButtonElement>('button')!,
+    status = d.querySelector<HTMLElement>('[role=status]')!;
+  const field = (key: string) =>
+    form.elements.namedItem(key) as HTMLInputElement;
+  let current: Entry | undefined,
+    image = '',
+    preview = '',
+    busy = false;
+  function picture(path: string, file?: File) {
+    if (preview) URL.revokeObjectURL(preview);
+    image = path;
+    preview = file ? URL.createObjectURL(file) : '';
+    img.hidden = remove.hidden = !(path || preview);
+    if (!img.hidden)
+      img.src = preview || import.meta.env.BASE_URL.replace(/\/$/, '') + path;
+    else img.removeAttribute('src');
+  }
+  d.querySelector('button')!.onclick = () => d.close();
+  d.onclose = () => {
+    picture('');
+    d.remove();
+  };
+  d.oncancel = (e) => {
+    if (busy) e.preventDefault();
+  };
+  form.onreset = () => {
+    current = undefined;
+    picture('');
+    status.textContent = '';
+  };
+  input.onchange = () => picture(image, input.files?.[0]);
+  remove.onclick = () => {
+    input.value = '';
+    picture('');
+  };
+  async function save(next: Entry[], entry?: Entry) {
+    if (busy) return;
+    busy = true;
+    form.inert = true;
+    d.querySelector('section')!.inert = true;
+    d.querySelector('button')!.disabled = true;
+    try {
+      status.textContent = t('正在保存…', 'Saving…');
+      const file = entry && input.files?.[0];
+      const photo = file ? await compress(file) : null;
+      if (photo) URL.revokeObjectURL(photo.url);
+      const result = await api('/room', {
+        method: 'POST',
+        body: JSON.stringify({
+          expectedSha: sha,
+          items: next,
+          upload:
+            photo && entry
+              ? { id: entry.id, mime: photo.mime, data: photo.data }
+              : undefined,
+        }),
+      });
+      d.close();
+      published(result.job);
+    } catch (error) {
+      status.textContent = String(error);
+      status.scrollIntoView({ block: 'nearest' });
+    } finally {
+      busy = false;
+      form.inert = false;
+      d.querySelector('section')!.inert = false;
+      d.querySelector('button')!.disabled = false;
+    }
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const entry = {
+      id: current?.id || crypto.randomUUID(),
+      kind: field('kind').value,
+      name: field('name').value.trim(),
+      link: field('link').value.trim(),
+      note: field('note').value,
+      image,
+    };
+    save(
+      current
+        ? items.map((i) => (i === current ? entry : i))
+        : [...items, entry],
+      entry,
+    );
+  };
+  for (const [kind, label] of Object.entries(choices)) {
+    const list = items.filter((i) => i.kind === kind);
+    if (!list.length) continue;
+    const title = document.createElement('h3');
+    title.textContent = label;
+    title.style.marginTop = '24px';
+    d.querySelector('section')!.append(title);
+    list.forEach((item, index) => {
+      const row = document.createElement('div');
+      row.style.cssText =
+        'display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #8884';
+      function button(text: string, run: () => void) {
+        const b = document.createElement('button');
+        b.textContent = text;
+        b.onclick = run;
+        row.append(b);
+        return b;
+      }
+      button(item.name, () => {
+        current = item;
+        input.value = '';
+        picture(item.image);
+        for (const key of ['kind', 'name', 'link', 'note'] as const)
+          field(key).value = item[key];
+        status.textContent = t('正在编辑 ', 'Editing ') + item.name;
+        field('name').focus();
+        d.scrollTop = 0;
+      }).style.cssText = 'flex:1;text-align:left;overflow-wrap:anywhere';
+      for (const step of [-1, 1]) {
+        const neighbor = list[index + step];
+        const b = button(step < 0 ? '↑' : '↓', () =>
+          save(
+            items.map((i) =>
+              i === item ? neighbor : i === neighbor ? item : i,
+            ),
+          ),
+        );
+        b.disabled = !neighbor;
+        b.ariaLabel = step < 0 ? t('上移', 'Move up') : t('下移', 'Move down');
+      }
+      button(t('删除', 'Delete'), () => {
+        if (confirm(t('确认删除收藏 ', 'Delete this item? ') + item.name))
+          save(items.filter((i) => i !== item));
+      });
+      d.querySelector('section')!.append(row);
+    });
+  }
+  d.showModal();
+}

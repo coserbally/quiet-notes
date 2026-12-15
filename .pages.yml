@@ -79,7 +79,6 @@ content:
         options:
           values:
             - { value: life, label: 人生随笔 }
-            - { value: research, label: 科研笔记 }
             - { value: travel, label: 漫步世间 }
       - name: place
         label: 地名（可选）

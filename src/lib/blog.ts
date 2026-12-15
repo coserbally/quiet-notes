@@ -1,9 +1,4 @@
 import { getCollection } from 'astro:content';
-export const categories = {
-  life: '人生随笔',
-  research: '科研笔记',
-  travel: '漫步世间',
-};
 export const url = (path = '') =>
   `${import.meta.env.BASE_URL.replace(/\/$/, '')}/${path}`;
 export const posts = async () =>
