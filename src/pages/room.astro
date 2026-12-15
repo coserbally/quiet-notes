@@ -6,8 +6,13 @@ import { media } from '../lib/media.mjs';
 import { url } from '../lib/blog';
 import '../styles/room.css';
 
+// Local recordings follow the collection ID so editing the title keeps the audio.
+const recordings = import.meta.glob<string>('../assets/room/records/*.mp3', {
+  eager: true, query: '?url', import: 'default',
+});
 const items = entries.map(item => ({
  ...item,
+ audio: item.kind === 'music' ? recordings[`../assets/room/records/${item.id}.mp3`] : undefined,
  image: item.image ? media(item.image, import.meta.env.BASE_URL).at(800) : '',
  link: item.link.startsWith('posts/') ? url(item.link) : item.link,
 }));

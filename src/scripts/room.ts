@@ -31,6 +31,7 @@ const labels = {
 type Kind = keyof typeof labels;
 type Item = {
   kind: Kind;
+  audio?: string;
   name: string;
   image: string;
   link: string;
@@ -282,7 +283,18 @@ function open(k: Kind, index: number) {
   display();
   reader.showModal();
 }
+function stopRecord() {
+  const audio = reader.querySelector('audio');
+  if (!audio) return;
+  audio.onplaying = audio.onpause = audio.onwaiting = audio.onended = null;
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  audio.remove();
+  main.classList.remove('record-paused');
+}
 function display() {
+  stopRecord();
   const item = group[selection],
     article = reader.querySelector('article')!;
   reader.dataset.kind = active!;
@@ -302,6 +314,19 @@ function display() {
   } else cover.textContent = item?.name || '';
   article.replaceChildren(cover, name, note);
   if (active === 'music' && item) {
+    if (item.audio) {
+      const audio = new Audio();
+      audio.controls = true;
+      audio.setAttribute('aria-label', item.name);
+      main.classList.add('record-paused');
+      audio.onplaying = () => main.classList.remove('record-paused');
+      audio.onpause = audio.onwaiting = audio.onended = () =>
+        main.classList.add('record-paused');
+      audio.src = item.audio;
+      article.append(audio);
+      // Keep native controls available if the browser requires another tap.
+      void audio.play().catch(() => {});
+    }
     const disc = scene.querySelector('.disc')!;
 
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -361,6 +386,7 @@ reader.onclick = (e) => {
     reader.close();
 };
 reader.onclose = () => {
+  stopRecord();
   active = null;
   delete main.dataset.focus;
   zoom();
@@ -410,7 +436,10 @@ function visibility() {
   }
 }
 document.onvisibilitychange = visibility;
-window.onpagehide = () => clearInterval(timer);
+window.onpagehide = () => {
+  clearInterval(timer);
+  reader.querySelector('audio')?.pause();
+};
 window.onpageshow = visibility;
 setup();
 visibility();

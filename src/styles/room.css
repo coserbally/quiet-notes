@@ -457,3 +457,14 @@ main:not(.front-view)[data-time='night'] {
 #room-menu :focus-visible {
   outline: 2px solid #ffe9bf;
 }
+[data-kind='music'] audio {
+  display:block;
+  width:min(100%,340px);
+  margin:16px auto 0;
+}
+main.record-paused .disc {
+  animation-play-state:paused;
+}
+main.record-paused ~ dialog[data-kind='music'] figure {
+  animation-play-state:running,paused;
+}
