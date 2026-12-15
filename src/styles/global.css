@@ -769,27 +769,24 @@ main {
   z-index: 0;
   pointer-events: none;
 }
-/* Sunlight terminator + atmosphere: a disc exactly the size of the
-   projected planet (positioned from camera geometry in JS), lit
-   from the upper right like the reference photograph. Sits above
-   the tiles, below the markers; fades in with the real globe and
-   out again before region zoom. */
-.travel-earth-shade {
+/* Atmosphere glow only: a transparent disc exactly the size of
+   the projected planet (positioned from camera geometry in JS).
+   No background shading — the surface stays uniformly bright.
+   Sits above the tiles, below the markers; fades in with the
+   real globe and out again before region zoom. */
+.travel-earth-glow {
   position: absolute;
   border-radius: 50%;
   pointer-events: none;
   opacity: 0;
   transition: opacity .8s ease;
-  background:
-    radial-gradient(circle at 71% 24%, rgb(196 228 255 / .16), transparent 46%),
-    linear-gradient(218deg, transparent 40%, rgb(2 7 15 / .16) 57%, rgb(1 4 10 / .46) 80%, rgb(0 2 6 / .72) 100%),
-    radial-gradient(circle, transparent 60%, rgb(3 10 20 / .22) 86%, rgb(2 6 14 / .42) 100%);
+  background: transparent;
   box-shadow:
     inset 0 0 calc(var(--cosmos-glow, 24px) * .8) rgb(125 196 248 / .22),
     0 0 var(--cosmos-glow, 24px) rgb(96 165 250 / .28),
     0 0 calc(var(--cosmos-glow, 24px) * 2.6) rgb(56 130 246 / .13);
 }
-.travel-earth.earth-ready .travel-earth-shade {
+.travel-earth.earth-ready .travel-earth-glow {
   opacity: var(--cosmos-strength, 1);
 }
 /* Guest loading cover: a full-screen sunrise over the earth while
@@ -1256,7 +1253,9 @@ html[lang='en'] .earth-loading-text {
   .earth-marker-title,
   .earth-marker-open,
   .earth-marker-close,
-  .travel-earth-shade,
+  .travel-earth-glow,
+  .earth-mini,
+  .earth-mini-tip,
   .travel-earth-map {
     transition-duration: .01ms;
   }
@@ -1370,22 +1369,27 @@ html.earth-loading .earth-marker,
 html.earth-loading .travel-earth .maplibregl-ctrl-container {
   display: none !important;
 }
-/* Miniature globe controller, bottom-left. Dragging it rotates the
-   big globe; it shrinks and fades back once zoomed into a region. */
+/* Miniature globe locator, bottom-left: a real-texture earth with
+   no frame or card behind it. Hidden at full-globe zoom (JS drives
+   opacity/pointer-events), fading in once zoomed into a region;
+   dragging rotates the big globe, clicking flies back out. */
 .earth-mini {
   position: absolute;
   left: max(16px, env(safe-area-inset-left));
   bottom: max(16px, env(safe-area-inset-bottom));
   z-index: 5;
-  width: 92px;
-  height: 92px;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   cursor: grab;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  opacity: 0.96;
-  transition: opacity 0.35s ease, transform 0.35s ease;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.45s ease, transform 0.35s ease;
 }
 .earth-mini canvas {
   display: block;
@@ -1393,14 +1397,43 @@ html.earth-loading .travel-earth .maplibregl-ctrl-container {
   height: 100%;
   pointer-events: none;
 }
-.earth-mini.is-zoomed {
-  opacity: 0.55;
-  transform: scale(0.86);
-  transform-origin: bottom left;
+@media (hover: hover) and (pointer: fine) {
+  .earth-mini:hover {
+    transform: scale(1.06);
+  }
+  .earth-mini:hover .earth-mini-tip {
+    opacity: 1;
+    transform: translateY(50%) translateX(0);
+  }
 }
-.earth-mini:is(:hover, :focus-visible, .is-dragging) {
+.earth-mini:is(:focus-visible, .is-dragging) {
+  transform: scale(1.06);
+}
+.earth-mini-tip {
+  position: absolute;
+  left: calc(100% + 10px);
+  bottom: 50%;
+  transform: translateY(50%) translateX(-4px);
+  white-space: nowrap;
+  color: rgb(244 248 249 / .88);
+  text-shadow: 0 1px 8px rgb(0 0 0 / .6);
+  font-size: 12px;
+  letter-spacing: .04em;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease;
+}
+.earth-mini:focus-visible .earth-mini-tip {
   opacity: 1;
-  transform: scale(1.04);
+  transform: translateY(50%) translateX(0);
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .earth-mini {
+    width: 76px;
+    height: 76px;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
 }
 .earth-mini.is-dragging {
   cursor: grabbing;
@@ -1654,8 +1687,8 @@ html.guest-earth #geo-search-open {
 }
 @media (max-width: 760px) {
   .earth-mini {
-    width: 68px;
-    height: 68px;
+    width: 80px;
+    height: 80px;
     left: max(12px, env(safe-area-inset-left));
     bottom: max(12px, env(safe-area-inset-bottom));
   }
