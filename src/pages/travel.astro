@@ -2,7 +2,10 @@
 import Layout from '../layouts/Layout.astro';
 import PostList from '../components/PostList.astro';
 import TravelCarousel from '../components/TravelCarousel.astro';
+import TravelEarth from '../components/TravelEarth.astro';
 import { posts, moments, url } from '../lib/blog';
+import { media } from '../lib/media.mjs';
+import { travelEarthEntries } from '../lib/travel-earth';
 const all = (await posts()).filter((p) => p.data.category === 'travel');
 const notes = await moments();
 const places = [
@@ -12,6 +15,29 @@ const places = [
     ),
   ),
 ];
+// Guest globe data comes straight from the travel posts above: every post
+// with a destination lights up its country/province, new posts included.
+const flagFor = (destination: string) => {
+  if (/^CN-\d+$/.test(destination)) return 'https://flagcdn.com/cn.svg';
+  if (!/^[A-Z]{2}$/.test(destination)) return '';
+  return ['JP', 'SG', 'MY'].includes(destination)
+    ? url(`flags/${destination.toLowerCase()}.svg`)
+    : `https://flagcdn.com/${destination.toLowerCase()}.svg`;
+};
+const earthEntries = travelEarthEntries(
+  all.map((post) => {
+    const photo = post.data.cover || post.data.images[0] || '';
+    return {
+      id: post.id,
+      title: post.data.title,
+      href: url(`posts/${post.id}/`),
+      destination: post.data.destination,
+      place: post.data.place,
+      photo: photo ? media(photo, import.meta.env.BASE_URL).at(360) : '',
+      flag: flagFor(post.data.destination),
+    };
+  }),
+);
 ---
 
 <Layout title="漫步世间" section="travel">
@@ -32,6 +58,7 @@ const places = [
       写一篇游记
     </button>
   </section>
+  <TravelEarth entries={earthEntries} />
   {places.length > 0 && (
     <div class="places-grid">
       {places.map((place) => (
