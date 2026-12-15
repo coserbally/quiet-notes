@@ -268,39 +268,6 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         <div class="toolbar">
           <div class="tools-left">
             <button
-              id="language"
-              class="language"
-              aria-label="切换语言 / Change language"
-            >
-              中 <span>/</span> EN
-            </button>
-            {(home || section) && <span class="tool-divider classic-only"></span>}
-            {!home && !section && (
-              <>
-                <span class="tool-divider"></span>
-                <button id="auth" class="login">
-                  <Icon name="github" />
-                  <span data-i18n="login">GitHub 登录</span>
-                </button>
-              </>
-            )}
-          </div>
-          <div class="tools-right">
-            <button
-              class="icon-button"
-              data-open="search"
-              aria-label="搜索 / Search"
-            >
-              <Icon name="search" />
-            </button>
-            <button
-              class="icon-button"
-              data-open="about"
-              aria-label="关于 / About"
-            >
-              <Icon name="about" />
-            </button>
-            <button
               class="icon-button"
               id="theme"
               aria-label="切换主题 / Switch theme"
@@ -312,25 +279,38 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
                 <Icon name="theme" />
               </span>
             </button>
-            {(home || section) && (
-              <details class="home-account guest-only">
-                <summary class="icon-button" aria-label="更多 / More">
-                  <Icon name="more" />
-                </summary>
-                <div class="account-actions">
-                  {section && (
-                    <a href={url()}>
-                      <Icon name="back" />
-                      <span data-i18n="backHome">返回首页</span>
-                    </a>
-                  )}
-                  <button id="auth" class="login">
-                    <Icon name="github" />
-                    <span data-i18n="login">GitHub 登录</span>
-                  </button>
-                </div>
-              </details>
-            )}
+            <span class="tool-divider classic-only"></span>
+          </div>
+          <div class="tools-right">
+            <details class="home-account">
+              <summary aria-label="菜单 / Menu">
+                <Icon name="menu" />
+              </summary>
+              <div class="account-actions">
+                <button data-open="search" aria-haspopup="dialog">
+                  <Icon name="search" />
+                  <span data-i18n="searchMenu">搜索</span>
+                </button>
+                <button data-open="about" aria-haspopup="dialog">
+                  <Icon name="about" />
+                  <span data-i18n="aboutOwner">关于号主</span>
+                </button>
+                <button id="language" aria-label="切换语言 / Change language">
+                  <Icon name="globe" />
+                  <span data-i18n="switchLanguage">切换到英语</span>
+                </button>
+                {section && (
+                  <a href={url()}>
+                    <Icon name="back" />
+                    <span data-i18n="backHome">返回首页</span>
+                  </a>
+                )}
+                <button id="auth" class="login">
+                  <Icon name="github" />
+                  <span data-i18n="login">GitHub 登录</span>
+                </button>
+              </div>
+            </details>
           </div>
         </div>
         <nav class:list={{"classic-only":home || !!section}} id="primary-nav" aria-label="主导航">
@@ -1045,8 +1025,11 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       (() => {
         const account = document.querySelector('.home-account');
         if (account) {
-          const auth = document.getElementById('auth');
-          auth.addEventListener('click', () => { account.open = false; });
+          account.addEventListener('click', event => {
+            if (!event.target.closest('.account-actions button, .account-actions a')) return;
+            account.open = false;
+            account.querySelector('summary').focus();
+          }, true);
           account.addEventListener('keydown', event => {
             if (event.key === 'Escape' && account.open) {
               account.open = false;

@@ -78,6 +78,8 @@ function destinationLabel(code: string) {
 }
 const zh: Record<string, string> = {
   brandName: 'Ethanverse',
+  searchMenu: '搜索',
+  switchLanguage: 'English',
   aboutOwner: '关于号主',
   journalStart: '开始记录……',
   saveDraftShort: '存草稿',
@@ -227,6 +229,8 @@ const zh: Record<string, string> = {
 };
 const en: Record<string, string> = {
   brandName: 'Ethanverse',
+  searchMenu: 'Search',
+  switchLanguage: '简体中文',
   aboutOwner: 'About the author',
   journalStart: 'Start writing…',
   saveDraftShort: 'Save draft',
