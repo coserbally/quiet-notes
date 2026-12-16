@@ -123,6 +123,9 @@ const zh: Record<string, string> = {
   research: '科研笔记',
   researchIntro: '记录问题、方法和每一次尝试。',
   room: '私人收藏',
+  roomHint: '每张照片占一页。保存并发布后，访客就能看到更新。',
+  roomEdit: '添加或编辑',
+  room_desk: '桌上相册', room_books: '书架', room_music: '音乐', room_film: '影视', room_cabinet: '陈列柜',
   travel: '漫步世间',
   previewSite: '访客视图',
   studio: '返回创作中心',
@@ -292,6 +295,9 @@ const en: Record<string, string> = {
   research: 'Research Notes',
   researchIntro: 'Questions, methods, and every attempt along the way.',
   room: 'My Room',
+  roomHint: 'One photo per page. Published changes are visible to visitors.',
+  roomEdit: 'Add or edit',
+  room_desk: 'Photo album', room_books: 'Bookshelf', room_music: 'Music', room_film: 'Film & video', room_cabinet: 'Keepsakes',
   travel: 'Places & Passages',
   previewSite: 'Public view',
   studio: 'Return to studio',
@@ -2164,6 +2170,9 @@ async function monitor(id: string) {
       // The worker confirms the published build before notifying other tabs.
       try { localStorage.setItem(publicUrl('published'), String(Date.now())); } catch {}
       sessionStorage.removeItem('publishJob');
+      if (studio && document.querySelector('.collection')) {
+        dialog('feedback').addEventListener('close', () => location.reload(), { once: true });
+      }
       feedback(t('success'), '', [
         {
           label: t('view'),
@@ -2672,7 +2681,11 @@ $('#permission-form').onsubmit = async (event) => {
 $('#private-button').onclick = () =>
   loadPrivateList($('#managed-list')).catch(errorFeedback);
 
-$('#room-manager').onclick = async () => {
+$('#room-manager').onclick = () => editCollection();
+document.querySelectorAll<HTMLButtonElement>('[data-collection]').forEach(button => {
+  button.onclick = () => editCollection(button.dataset.collection, button.dataset.entry);
+});
+async function editCollection(kind?: string, id?: string) {
   if (!authorized) return;
   try {
     const { manageRoom } = await import('./room-manager');
@@ -2680,6 +2693,6 @@ $('#room-manager').onclick = async () => {
       sessionStorage.setItem('publishJob', job);
       dialog('manage').close();
       monitor(job);
-    });
+    }, kind, id);
   } catch (error) { errorFeedback(error); }
 };
