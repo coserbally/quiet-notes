@@ -86,10 +86,7 @@ const { entries } = Astro.props;
       </div>
     </section>
     <script is:inline>
-      // Anti-flash: a stored GitHub session means this might be the
-      // owner, so keep the globe hidden until auth resolves. Guests
-      // (no token) see the loading cover immediately; app.ts dispatches
-      // 'ethanverse:owner-change' for login/logout/invalid sessions.
+      // Only public travel pages render the globe, including signed-in previews.
       (() => {
         const show = () => {
           const section = document.querySelector('[data-travel-earth]');
@@ -149,11 +146,7 @@ const { entries } = Astro.props;
             warm('https://flagcdn.com', false);
           }
         };
-        try {
-          if (!sessionStorage.getItem('writingSession')) show();
-        } catch {
-          show();
-        }
+        show();
       })();
     </script>
     <script>
@@ -495,13 +488,7 @@ const { entries } = Astro.props;
           show();
         });
 
-        // Initial state mirrors the inline anti-flash script: no token
-        // means guest; a token means wait for auth to resolve.
-        let hasToken = false;
-        try {
-          hasToken = Boolean(sessionStorage.getItem('writingSession'));
-        } catch {}
-        if (!hasToken) show();
+        show();
 
         addEventListener('ethanverse:owner-change', (event) => {
           const authorized = Boolean(

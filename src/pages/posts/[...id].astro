@@ -4,7 +4,8 @@ import Layout from '../../layouts/Layout.astro';
 import Video from '../../components/Video.astro';
 import Gallery from '../../components/Gallery.astro';
 import { media } from '../../lib/media.mjs';
-import { posts, date, url } from '../../lib/blog';
+import { posts, date, pageUrl } from '../../lib/blog';
+const url = pageUrl(Astro.url.pathname);
 export async function getStaticPaths() {
   return (await posts()).map((post) => ({
     params: { id: post.id },

@@ -12,7 +12,7 @@ import destinations from '../data/travel-destinations.json';
 import Icon from '../components/Icon.astro';
 import { icon, mediaOrigin } from '../lib/media.mjs';
 import Welcome from '../components/Welcome.astro';
-import { url, posts, moments } from '../lib/blog';
+import { isStudio, pageUrl, url, posts, moments } from '../lib/blog';
 import site from '../data/site.json';
 interface Props {
   home?: boolean;
@@ -70,6 +70,12 @@ const mobileSectionCover = sectionImage
   : null;
 const backdropPlaceholder = section ? coverPlaceholders[section] : null;
 const path = Astro.url.pathname;
+const studio = isStudio(path);
+const link = pageUrl(path);
+const counterpart = studio
+  ? (section === 'research' ? url() : url(path.slice(url('studio/').length)))
+  : url('studio/' + (home || section || path.startsWith(url('posts/')) || path.startsWith(url('places/'))
+      ? path.slice(url().length) : ''));
 const allPosts = await posts();
 const allMoments = await moments();
 const payload = { site, search: url('search.json?v=' + (process.env.GITHUB_SHA || 'local')) };
@@ -85,7 +91,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
     <title>{site.name}</title>
-    {section === 'research' && <meta name="robots" content="noindex" />}
+    {(studio || section === 'research') && <meta name="robots" content="noindex" />}
     <link rel="icon" href={url('thumbs/' + icon)} type="image/webp" sizes="64x64" />
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png?v=ethanverse-orbit-20261211')} />
     {section !== 'life' && section !== 'travel' && sectionCover && mobileSectionCover && (
@@ -106,19 +112,8 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         />
       </>
     )}
-    {section === 'travel' && (
-      <script is:inline>
-        // Guest travel page is a fullscreen globe: decide before first
-        // paint so neither the classic page nor the globe flashes.
-        // A stored session keeps the original page until auth resolves.
-        try {
-          if (!sessionStorage.getItem('writingSession')) {
-            document.documentElement.classList.add('guest-earth');
-          }
-        } catch {
-          document.documentElement.classList.add('guest-earth');
-        }
-      </script>
+    {section === 'travel' && !studio && (
+      <script is:inline>document.documentElement.classList.add('guest-earth');</script>
     )}
     <script is:inline>
       let savedTheme;
@@ -150,6 +145,8 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
   </head>
   <body
     class:list={{ 'home-cover': home, 'section-cover': !!sectionCover && section !== 'life' }}
+    data-studio={studio ? 'true' : undefined}
+    data-counterpart={counterpart}
     data-section={section}
     data-api={import.meta.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz'}
     data-base={import.meta.env.BASE_URL}
@@ -224,7 +221,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           // never download them; a stored session restores the hero
           // immediately, before auth verification resolves.
           try {
-            if (sessionStorage.getItem('writingSession')) {
+            if (document.body.dataset.studio && sessionStorage.getItem('writingSession')) {
               section.querySelectorAll('[data-owner-src]').forEach((el) => {
                 el.setAttribute(el.tagName === 'SOURCE' ? 'srcset' : 'src', el.dataset.ownerSrc);
                 delete el.dataset.ownerSrc;
@@ -329,7 +326,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
                   <Icon name="search" />
                   <span data-i18n="searchMenu">搜索</span>
                 </button>
-                {section === 'moments' || section === 'life' || section === 'travel' ? (
+                {!studio && (section === 'moments' || section === 'life' || section === 'travel') ? (
                   <a href={url('universe/')}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                       <circle cx="12" cy="12" r="9" />
@@ -348,9 +345,15 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
                   <span data-i18n="switchLanguage">切换到英语</span>
                 </button>
                 {section && (
-                  <a href={url()}>
+                  <a href={link()}>
                     <Icon name="back" />
                     <span data-i18n="backHome">返回首页</span>
+                  </a>
+                )}
+                {studio && (
+                  <a href={counterpart} data-public-preview>
+                    <Icon name="globe" />
+                    <span data-i18n="previewSite">访客视图</span>
                   </a>
                 )}
                 <button id="auth" class="login">
@@ -373,8 +376,8 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           ].map(([href, key, label]) => (
             <a
               class:list={{'classic-only':key==='research', 'guest-only':key==='room'}}
-              href={url(href)}
-              aria-current={path === url(href) ? 'page' : undefined}
+              href={key === 'room' ? url(href) : link(href)}
+              aria-current={path === link(href) ? 'page' : undefined}
               data-i18n={key}
             >
               {label}
@@ -390,7 +393,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
           {home && <slot name="signature" />}
           {home && <>
             <span class="owner-tagline classic-only" data-i18n="footer">以文字记录生活，以好奇心探索世界。</span>
-            <a class="owner-brand classic-only brand-lockup footer-brand" href={url()}>Ethanverse</a>
+            <a class="owner-brand classic-only brand-lockup footer-brand" href={link()}>Ethanverse</a>
           </>}
           <div class="footer-social-brand">
             {home && <a class="footer-instagram" href="https://www.instagram.com/nabizepry123/" target="_blank" rel="noopener noreferrer" aria-label="Instagram 个人主页">
@@ -400,7 +403,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
                 <circle cx="17.8" cy="6.5" r=".8" fill="currentColor" stroke="none" />
               </svg>
             </a>}
-            {!home && <a class="brand-lockup footer-brand" href={url('')} aria-label="Ethanverse 首页">
+            {!home && <a class="brand-lockup footer-brand" href={link()} aria-label="Ethanverse 首页">
               <span>Ethanverse</span>
             </a>}
           </div>

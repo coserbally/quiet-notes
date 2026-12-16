@@ -1,7 +1,8 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { media } from '../lib/media.mjs';
-import { date, url } from '../lib/blog';
+import { date, pageUrl } from '../lib/blog';
+const url = pageUrl(Astro.url.pathname);
 import TravelMarker from './TravelMarker.astro';
 interface Props { posts: CollectionEntry<'posts'>[] }
 const { posts } = Astro.props;

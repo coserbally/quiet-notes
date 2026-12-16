@@ -124,6 +124,8 @@ const zh: Record<string, string> = {
   researchIntro: '记录问题、方法和每一次尝试。',
   room: '私人收藏',
   travel: '漫步世间',
+  previewSite: '访客视图',
+  studio: '返回创作中心',
   login: 'GitHub 登录',
   manage: '创作与管理',
   skip: '跳至正文',
@@ -291,6 +293,8 @@ const en: Record<string, string> = {
   researchIntro: 'Questions, methods, and every attempt along the way.',
   room: 'My Room',
   travel: 'Places & Passages',
+  previewSite: 'Public view',
+  studio: 'Return to studio',
   login: 'Sign in with GitHub',
   manage: 'Write & Manage',
   skip: 'Skip to content',
@@ -597,6 +601,23 @@ let activeDraft = '';
 const apiRoot = document.body.dataset.api?.replace(/\/$/, '') || '';
 const base = document.body.dataset.base!.replace(/\/$/, '');
 const publicUrl = (path: string) => `${base}/${path.replace(/^\//, '')}`;
+const studio = document.body.dataset.studio === 'true';
+const counterpart = document.body.dataset.counterpart!;
+const studioRoot = publicUrl('studio/');
+function contentUrl(href: string) {
+  const target = new URL(href, location.origin);
+  if (studio && target.origin === location.origin && target.pathname.startsWith(base + '/')) {
+    const path = target.pathname.slice(base.length + 1);
+    if (!path || /^(moments|category|posts|places|travel)\//.test(path))
+      target.pathname = studioRoot + path;
+  }
+  return target.href;
+}
+function leaveStudio() {
+  sessionStorage.removeItem('writingSession');
+  setOwner(false);
+  if (studio) location.replace(counterpart + location.hash);
+}
 const dialog = (id: string) => $<HTMLDialogElement>(`#${id}`);
 function open(id: string) {
   const d = dialog(id);
@@ -718,8 +739,7 @@ async function api(path: string, options: RequestInit = {}) {
   const result = await response.json();
   if (!response.ok) {
     if (response.status === 401) {
-      authorized = false;
-      setOwner(false);
+      leaveStudio();
     }
     throw new Error(result.error || `${response.status}`);
   }
@@ -755,8 +775,8 @@ function setOwner(value: boolean) {
     .querySelectorAll<HTMLElement>('.owner-only')
     .forEach((e) => (e.hidden = !value));
   const label = $('#auth span');
-  label.dataset.i18n = value ? 'manage' : 'login';
-  label.textContent = t(value ? 'manage' : 'login');
+  label.dataset.i18n = value ? 'manage' : !studio && token() ? 'studio' : 'login';
+  label.textContent = t(label.dataset.i18n);
   // Let guest-only surfaces (e.g. the travel globe) follow auth state
   // without reaching into the editor: owner sees the original page,
   // guests see the globe, logout brings it back.
@@ -768,6 +788,10 @@ function setOwner(value: boolean) {
   );
 }
 async function login() {
+  if (!studio && token()) {
+    location.assign(counterpart + location.hash);
+    return;
+  }
   if (authorized) {
     open('manage');
     return;
@@ -832,42 +856,41 @@ async function initAuth() {
     }
     sessionStorage.setItem('writingSession', session);
     sessionStorage.removeItem('authNonce');
-    location.replace(publicUrl(''));
+    location.replace(studioRoot);
     return;
   }
-  if (apiRoot && token()) {
-    try {
-      const session = await api('/session');
-      if (session.owner !== true) throw new Error(t('loginFailed'));
-      setOwner(true);
-      refreshPrivateFeed().catch(errorFeedback);
-    } catch {
-      sessionStorage.removeItem('writingSession');
-      setOwner(false);
-    }
-  } else if (!authorized) {
-    // No session to verify (guest, or auth unconfigured): resolve to the
-    // guest state so guest-only surfaces can appear.
+  if (!studio) {
+    // Public pages stay in preview mode even when this tab has a session.
     setOwner(false);
-  }
-  if (!authorized && document.body.dataset.section === 'research') {
-    location.replace(publicUrl('room/'));
+    if (document.body.dataset.section === 'research')
+      location.replace(token() ? counterpart : publicUrl('room/'));
     return;
   }
-  if (apiRoot && token()) {
-    const pending = sessionStorage.getItem('publishJob');
-    if (pending) monitor(pending);
+  if (!apiRoot || !token()) {
+    leaveStudio();
+    return;
   }
+  try {
+    const session = await api('/session', { signal: AbortSignal.timeout(15000) });
+    if (session.owner !== true) {
+      leaveStudio();
+      return;
+    }
+  } catch {
+    leaveStudio();
+    return;
+  }
+  setOwner(true);
+  refreshPrivateFeed().catch(errorFeedback);
+  const pending = sessionStorage.getItem('publishJob');
+  if (pending) monitor(pending);
 }
 $('#logout').onclick = async () => {
   try {
     await api('/logout', { method: 'POST' });
   } catch {}
-  sessionStorage.removeItem('writingSession');
-  setOwner(false);
   dialog('manage').close();
-  if (document.body.dataset.section === 'research') location.replace(publicUrl('room/'));
-  else feedback(t('signedOut'), '');
+  leaveStudio();
 };
 let searchRun = 0;
 async function renderSearch() {
@@ -909,7 +932,7 @@ async function renderSearch() {
   $('#search-results').replaceChildren();
   for (const hit of hits) {
     const a = document.createElement('a');
-    a.href = hit.href;
+    a.href = contentUrl(hit.href);
     a.className = 'search-hit';
     const meta = document.createElement('small');
     meta.textContent = t(hit.type === 'moments' ? 'moments' : 'content');
@@ -2138,11 +2161,13 @@ async function monitor(id: string) {
   try {
     const job = await api(`/jobs/${encodeURIComponent(id)}`);
     if (job.status === 'success') {
+      // The worker confirms the published build before notifying other tabs.
+      try { localStorage.setItem(publicUrl('published'), String(Date.now())); } catch {}
       sessionStorage.removeItem('publishJob');
       feedback(t('success'), '', [
         {
           label: t('view'),
-          run: () => location.assign(job.url || publicUrl('')),
+          run: () => location.assign(contentUrl(job.url || publicUrl(''))),
         },
       ]);
       return;
@@ -2401,6 +2426,11 @@ window.addEventListener('beforeunload', (e) => {
 });
 translate();
 initAuth().catch(errorFeedback);
+if (!studio && !location.pathname.endsWith('/auth/callback/')) {
+  window.addEventListener('storage', (event) => {
+    if (event.key === publicUrl('published') && event.newValue) location.reload();
+  });
+}
 // A restored history entry can outlive the GitHub session of this tab.
 window.addEventListener('pageshow', (event) => {
   if (!event.persisted) return;

@@ -1,6 +1,10 @@
 import { getCollection } from 'astro:content';
 export const url = (path = '') =>
   `${import.meta.env.BASE_URL.replace(/\/$/, '')}/${path}`;
+// Content links follow the current view. Assets, OAuth and APIs keep their public URLs.
+export const isStudio = (pathname: string) => pathname.startsWith(url('studio/'));
+export const pageUrl = (pathname: string) =>
+  (path = '') => url((isStudio(pathname) ? 'studio/' : '') + path);
 export const posts = async () =>
   (await getCollection('posts'))
     .filter((p) => !p.data.draft)

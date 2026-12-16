@@ -3,7 +3,8 @@ import { render } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import Video from '../components/Video.astro';
 import Gallery from '../components/Gallery.astro';
-import { moments, month, url } from '../lib/blog';
+import { moments, month, pageUrl } from '../lib/blog';
+const url = pageUrl(Astro.url.pathname);
 const all = await moments();
 const firstPhotoId = all.find((entry) => entry.data.images.length > 0)?.id;
 const items = await Promise.all(
