@@ -1,3 +1,4 @@
+import { readCopy, saveCopy } from '../lib/room-copy';
 type Entry = {
   id: string;
   kind: string;
@@ -12,6 +13,8 @@ export async function manageRoom(
   compress: (file: File) => Promise<Photo>,
   en: boolean,
   published: (job: string) => void,
+  category?: string,
+  selectedId?: string,
 ) {
   const { items, sha }: { items: Entry[]; sha: string } = await api('/room');
   if (document.querySelector('#room-edit')) return;
@@ -23,7 +26,7 @@ export async function manageRoom(
     books: t('书籍与论文', 'Books & papers'),
     music: t('音乐', 'Music'),
     film: t('影视', 'Film & video'),
-    desk: t('信件、网站与灵感', 'Letters, websites & ideas'),
+    desk: t('桌上相册 · 每张照片一页', 'Photo album · One photo per page'),
     cabinet: t('纪念品与照片', 'Keepsakes & photos'),
   };
   d.innerHTML = `<header style="display:flex;justify-content:space-between"><h2>${t('私人收藏', 'My Room')}</h2><button aria-label="${t('关闭', 'Close')}">×</button></header>
@@ -39,6 +42,8 @@ export async function manageRoom(
  <label hidden id="film-upload">${t('上传视频（MP4 / WebM，最大 10 MB）或填写视频直链', 'Upload MP4 / WebM up to 10 MB or enter a direct video URL')}<input type="file" accept="video/mp4,video/webm"></label>
  <label>${t('链接（选填）', 'Link (optional)')}<input name="link" maxlength="2048" placeholder="https://…" pattern="https?://.+|/uploads/[a-zA-Z0-9_\\-]+\\.(mp4|webm)|posts/[a-zA-Z0-9_\\-]+/"></label>
  <label>${t('简介或感想（选填）', 'Notes (optional)')}<textarea name="note" maxlength="6000" rows="3"></textarea></label>
+ <label>English title<input name="nameEn" maxlength="180"></label>
+ <label>English caption / notes<textarea name="noteEn" rows="3" maxlength="6000"></textarea></label>
  <button class="primary" type="submit">${t('保存并发布', 'Save and publish')}</button>
  <button type="reset">${t('新建', 'New item')}</button></form>
  <p role="status"></p><section></section>`;
@@ -143,12 +148,23 @@ export async function manageRoom(
   }
   form.onsubmit = (e) => {
     e.preventDefault();
+    if (field('kind').value === 'desk' && !image && !input.files?.length) {
+      status.textContent = t('请为相册选择照片。', 'Choose a photo for this page.');
+      input.focus();
+      return;
+    }
+    const note = saveCopy(field('note').value, field('nameEn').value.trim(), field('noteEn').value);
+    if (note.length > 6000) {
+      status.textContent = t('双语说明过长，请缩短。', 'Please shorten the bilingual notes.');
+      status.scrollIntoView();
+      return;
+    }
     const entry = {
       id: current?.id || crypto.randomUUID(),
       kind: field('kind').value,
       name: field('name').value.trim(),
       link: field('link').value.trim(),
-      note: field('note').value,
+      note,
       image,
     };
     save(
@@ -176,18 +192,24 @@ export async function manageRoom(
         row.append(b);
         return b;
       }
-      button(item.name, () => {
+      const copy = readCopy(item);
+      const edit = button((en && copy.nameEn) || item.name, () => {
         current = item;
         input.value = '';
         picture(item.image);
-        for (const key of ['kind', 'name', 'link', 'note'] as const)
+        for (const key of ['kind', 'name', 'link'] as const)
           field(key).value = item[key];
+        field('note').value = copy.note;
+        field('nameEn').value = copy.nameEn;
+        field('noteEn').value = copy.noteEn;
         clip.value = '';
         syncFilm();
         status.textContent = t('正在编辑 ', 'Editing ') + item.name;
         field('name').focus();
         d.scrollTop = 0;
-      }).style.cssText = 'flex:1;text-align:left;overflow-wrap:anywhere';
+      });
+      if (selectedId === item.id) queueMicrotask(() => edit.click());
+      edit.style.cssText = 'flex:1;text-align:left;overflow-wrap:anywhere';
       for (const step of [-1, 1]) {
         const neighbor = list[index + step];
         const b = button(step < 0 ? '↑' : '↓', () =>
@@ -206,6 +228,11 @@ export async function manageRoom(
       });
       d.querySelector('section')!.append(row);
     });
+  }
+  if (category) {
+    field('kind').value = category;
+    form.querySelector<HTMLOptionElement>('option:checked')!.defaultSelected = true;
+    syncFilm();
   }
   d.showModal();
 }

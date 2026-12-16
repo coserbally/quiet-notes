@@ -288,10 +288,6 @@ figure img {
   color: #422b1d;
   padding: 8px;
 }
-[data-kind='desk'] article {
-  background: repeating-linear-gradient(transparent 0 28px, #7048221c 29px);
-}
-[data-kind='desk'] figure:not(:has(img)),
 figure:empty:not([data-kind='music'] figure) {
   display: none;
 }
@@ -433,4 +429,48 @@ main.record-paused .disc {
 }
 main.record-paused ~ dialog[data-kind='music'] figure {
   animation-play-state:running,paused;
+}
+
+/* Open album, with the photo and handwritten caption on facing pages. */
+dialog[data-kind=desk] {
+  inset: 0;
+  margin: auto;
+  width: min(92vw, 960px);
+  max-height: 94dvh;
+  overflow: auto;
+  border: 7px solid #603f2a;
+  border-radius: 12px;
+  background: linear-gradient(90deg,#f6edd6 0%,#fff9e9 45%,#d1b994 49.8%,#a18463 50%,#e4d3b4 51%,#fff9eb 55%,#f2e6cf);
+  box-shadow: 0 5px #d8c4a6,0 10px #593724,0 32px 85px #180d07a6;
+}
+dialog[data-kind=desk]::backdrop {background:#1b100999}
+dialog[data-kind=desk] article {
+  background:none;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  align-items:center;
+  padding:0;
+  min-height:min(52dvh,420px);
+  max-height:none;
+}
+dialog[data-kind=desk] article > div {padding:42px 10%}
+dialog[data-kind=desk] article figure {
+  display:grid;
+  width:84%;
+  aspect-ratio:auto;
+  min-height:25dvh;
+  background:#ece0c9;
+  padding:0;
+  border:9px solid #fffef6;
+  transform:rotate(-2deg);
+  font-size:44px;
+  color:#96744b;
+}
+dialog[data-kind=desk] figure img {max-height:58dvh;height:auto}
+dialog[data-kind=desk] footer {background:#f6ebd5}
+@media(max-width:650px){
+  dialog[data-kind=desk]{background:#fcf4e2}
+  dialog[data-kind=desk] article{display:block;padding-top:46px}
+  dialog[data-kind=desk] article > div{padding:12px 24px}
+  dialog[data-kind=desk] figure img{max-height:41dvh}
 }

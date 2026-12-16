@@ -1,0 +1,38 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { url } from '../lib/blog';
+import items from '../data/room.json';
+import { readCopy } from '../lib/room-copy';
+import { media } from '../lib/media.mjs';
+---
+<Layout title="私人收藏">
+  <section class="owner-only collection" hidden>
+    <header><h1 data-i18n="room">私人收藏</h1><a href={url('room/')} data-i18n="previewSite">访客视图</a></header>
+    <p data-i18n="roomHint">保存并发布后，访客就能看到更新。</p>
+    {['desk','books','music','film','cabinet'].map(kind => (
+      <section>
+        <header><h2 data-i18n={'room_' + kind}></h2>
+          <button class="button" data-collection={kind} data-i18n="roomEdit">添加或编辑</button>
+        </header>
+        <div class="entries">
+          {items.filter(i=>i.kind===kind).map(item=>(
+            <button data-collection={kind} data-entry={item.id}>
+              {item.image && <img src={media(item.image, import.meta.env.BASE_URL).at(360)} alt="" />}
+              <span lang="zh">{item.name}</span><span lang="en">{readCopy(item).nameEn || item.name}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    ))}
+  </section>
+</Layout>
+<style>
+.collection{max-width:960px;margin:4vh auto 8vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+section section{border-top:1px solid #98774755;padding:24px 0}
+h1,h2{margin:0;font-family:Georgia,'Songti SC',serif}
+.entries{display:flex;gap:16px;flex-wrap:wrap}
+.entries button{display:grid;gap:8px;margin-top:16px;width:145px;text-align:left;overflow-wrap:anywhere;color:inherit;background:none;border:0;cursor:pointer}
+img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:5px}
+:global(html[lang=en]) span[lang=zh],:global(html:not([lang=en])) span[lang=en]{display:none}
+</style>

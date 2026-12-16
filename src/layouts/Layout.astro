@@ -370,13 +370,11 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             ['', 'home', '首页'],
             ['moments/', 'moments', '随手记'],
             ['category/life/', 'life', '人生随笔'],
-            ['category/research/', 'research', '科研笔记'],
             ['room/', 'room', '私人收藏'],
             ['travel/', 'travel', '漫步世间'],
           ].map(([href, key, label]) => (
             <a
-              class:list={{'classic-only':key==='research', 'guest-only':key==='room'}}
-              href={key === 'room' ? url(href) : link(href)}
+              href={link(href)}
               aria-current={path === link(href) ? 'page' : undefined}
               data-i18n={key}
             >

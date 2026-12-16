@@ -1,3 +1,4 @@
+import { readCopy } from '../lib/room-copy';
 import { preferredLanguage, followLanguage } from './language';
 import { television } from './television';
 const main = document.querySelector('main')!,
@@ -12,7 +13,7 @@ const makeLabels = () => ({
   books: say('书架', 'Bookshelf'),
   music: say('唱片机', 'Turntable'),
   film: say('复古电视', 'Television'),
-  desk: say('书桌', 'Writing desk'),
+  desk: say('相册', 'Photo album'),
   cabinet: say('陈列柜', 'Keepsakes'),
   lamp: say('台灯', 'Desk lamp'),
   home: say('返回首页', 'Return home'),
@@ -34,11 +35,7 @@ const isometric: Record<Kind, Shape> = {
   books: [549, 282, '438,104 493,93 673,162 668,492 633,509 454,440 442,322'],
   music: [142, 463, '43,478 153,422 215,461 226,476 221,581 103,633 42,589'],
   film: [740, 388, '676,333 724,317 823,348 823,437 749,472 677,441'],
-  desk: [
-    298,
-    386,
-    '161,397 331,323 412,351 402,466 367,477 316,524 226,538 226,470 161,445',
-  ],
+  desk: [276, 374, '228,377 252,360 288,351 324,372 266,397'],
   cabinet: [784, 566, '703,479 820,436 866,451 864,654 747,717 704,700'],
   lamp: [
     218,
@@ -55,7 +52,7 @@ const front: Record<Kind, Shape> = {
     '244,543 350,541 370,424 521,424 525,540 561,540 548,759 244,763',
   ],
   film: [1274, 525, '1144,420 1427,420 1427,620 1144,620'],
-  desk: [813, 547, '588,511 780,505 1089,511 1074,788 598,785'],
+  desk: [838, 524, '747,541 755,509 828,503 846,508 915,508 930,541'],
   cabinet: [1556, 404, '1436,149 1667,149 1666,763 1444,760'],
   lamp: [
     989,
@@ -84,6 +81,19 @@ function light() {
   scene.querySelector('#lamp')?.setAttribute('aria-pressed', String(lit));
 }
 function props(kind: Kind) {
+  if (kind === 'desk') {
+    const photos = items.filter(item => item.kind === kind && item.image).slice(0, 2);
+    const transforms = frontView
+      ? ['matrix(1 -.035 -.22 .46 772 515)', 'matrix(1 .035 .22 .46 852 512)']
+      : ['matrix(.55 -.22 .46 .23 238 376)', 'matrix(.55 -.19 .46 .23 266 365)'];
+    return photos.map((item, i) => {
+      const src = encodeURI(item.image).replaceAll('&', '&amp;');
+      return `<g data-index="${i}" transform="${transforms[i]}">
+        <rect width="55" height="39" fill="#fff8e8" stroke="#b99973"/>
+        <image href="${src}" x="2" y="2" width="51" height="34" preserveAspectRatio="xMidYMid slice"/>
+      </g>`;
+    }).join('');
+  }
   const count = Math.min(
     items.filter((item) => item.kind === kind).length,
     kind === 'cabinet' ? 3 : 6,
@@ -116,8 +126,6 @@ function props(kind: Kind) {
       const src = encodeURI(items.filter((a) => a.kind === kind)[i].image);
       return `<g data-index="${i}" transform="translate(${x} ${y}) skewY(${frontView ? 0 : -21}) scale(${frontView ? 2 : 0.83})"><rect width="19" height="23" y="-23" fill="#f0d8ad" stroke="#6c4126" stroke-width="2"/>${src ? `<image href="${src}" width="15" height="18" x="2" y="-21" preserveAspectRatio="xMidYMid slice"/>` : '<circle cx="10" cy="-12" r="6" fill="#917047"/>'}</g>`;
     }
-    if (kind === 'desk')
-      return `<g data-index="${i}" transform="translate(${frontView ? 630 + i * 14 : 319 + i * 6} ${frontView ? 532 - i * 3 : 364 - i * 2}) skewX(-42) scale(${frontView ? 2 : 1} .6)"><rect width="28" height="18" fill="#f3ddb4" stroke="#8a643c"/><path d="M0 0L14 11 28 0" fill="none" stroke="#b08860"/></g>`;
     return '';
   }).join('');
 }
@@ -232,7 +240,7 @@ function setup() {
   tv.track();
 }
 function zoom() {
-  if (!active) {
+  if (!active || active === 'desk') {
     camera.style.transform = '';
     return;
   }
@@ -296,17 +304,24 @@ function display() {
     name = document.createElement('h1'),
     note = document.createElement('p');
   name.id = 'name';
-  name.textContent = item?.name || labels[active!];
+  const copy = item && readCopy(item);
+  name.textContent = (en && copy?.nameEn) || copy?.name || labels[active!];
   note.textContent = item
-    ? item.note
+    ? (en && copy?.noteEn) || copy!.note
+    : active === 'desk' ? say('第一张照片，还在路上。', 'The first photograph is yet to come.')
     : say('这里还没有收藏。', 'Nothing collected here yet.');
   if (item?.image) {
     const image = new Image();
     image.src = item.image;
     image.alt = '';
     cover.append(image);
-  } else cover.textContent = item?.name || '';
+  } else cover.textContent = item ? name.textContent : active === 'desk' ? '✧' : '';
   article.replaceChildren(cover, name, note);
+  if (active === 'desk') {
+    const page = document.createElement('div');
+    page.append(name, note);
+    article.append(page);
+  }
   if (active === 'music' && item) {
     if (item.audio) {
       const audio = new Audio();
@@ -340,7 +355,7 @@ function display() {
     a.textContent = item.link.startsWith('/')
       ? say('阅读原文 ↗', 'Read entry ↗')
       : say('打开链接 ↗', 'Open link ↗');
-    article.append(a);
+    (active === 'desk' ? article.lastElementChild! : article).append(a);
   }
   article.scrollTop = 0;
   reader.querySelector('footer')!.hidden = group.length < 2;
@@ -373,6 +388,7 @@ function localize(language: 'zh' | 'en') {
   document.title = say(originalTitle, 'My Room · Ethanverse');
   description.content = say(originalDescription, 'Explore my books, records, films, letters and keepsakes.');
   labels = makeLabels();
+  if (active === 'desk' || active === 'books') display();
   tip.hidden = true;
   for (const kind of kinds) scene.querySelector('#' + kind)?.setAttribute('aria-label', labels[kind]);
   updateViewLabel();
@@ -390,6 +406,12 @@ function localize(language: 'zh' | 'en') {
   }
 }
 followLanguage(localize);
+let swipeX = 0;
+reader.addEventListener('touchstart', event => { swipeX = event.touches[0].clientX; });
+reader.addEventListener('touchend', event => {
+  const delta = event.changedTouches[0].clientX - swipeX;
+  if (active === 'desk' && Math.abs(delta) > 55) move(delta < 0 ? 1 : -1);
+});
 reader.onclick = (e) => {
   const b = reader.getBoundingClientRect();
   if (
