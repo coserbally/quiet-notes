@@ -62,7 +62,7 @@ main:not(.ready) ~ #tv {
   transition: opacity 1s;
 }
 #tv.moving {
-  transition: transform 0.86s cubic-bezier(0.32, 0.04, 0.19, 1);
+  transition: transform 0.86s cubic-bezier(0.32, 0.04, 0.19, 1), clip-path 0.65s;
   z-index: 5;
 }
 #tv.near {
@@ -498,29 +498,12 @@ main:not(.ready) ~ #tv {
     animation-duration: 0.01s !important;
   }
 }
-#tv:before,
-#tv:after {
-  transition: transform 0.65s;
-  pointer-events: none;
-  content: '';
-  position: absolute;
-  background: var(--wood);
-  filter: brightness(0.6);
+/* Reveal the full interactive case only as the camera approaches. */
+#tv.angled {
+  clip-path: inset(117px 278px 159px 55px round 106px);
 }
-#tv:before {
-  left: 99%;
-  width: 40%;
-  height: 100%;
-  transform-origin: left;
-  transform: skewY(-23deg);
-}
-#tv:after {
-  bottom: 99%;
-  width: 100%;
-  height: 24%;
-  transform-origin: bottom;
-  transform: skewX(-67deg);
-  filter: brightness(1.15);
+#tv.near {
+  clip-path: inset(-100px -100px -350px round 0);
 }
 #tv canvas {
   animation: static-roll 0.06s steps(2) infinite;
@@ -529,16 +512,6 @@ main:not(.ready) ~ #tv {
   to {
     transform: scale(1.4) translateY(12%);
   }
-}
-#tv:not(.angled):before {
-  transform: scaleX(0) skewY(-23deg);
-}
-#tv:not(.angled):after {
-  transform: scaleY(0) skewX(-67deg);
-}
-#tv:not(.moving):before,
-#tv:not(.moving):after {
-  transition: none;
 }
 #tv .dial {
   user-select: none;
