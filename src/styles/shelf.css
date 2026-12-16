@@ -1,0 +1,303 @@
+#volume {
+  inset: 0;
+  margin: auto;
+  width: min(94vw, 1080px);
+  max-height: 90dvh;
+  border: 7px solid #532f1e;
+  border-radius: 13px;
+  background: #f9f0d9;
+  box-shadow:
+    0 4px #d9c49e,
+    0 8px #94714e,
+    0 13px #472519,
+    0 30px 100px #140903b5;
+  perspective: 1500px;
+}
+#volume::backdrop {
+  background: #160d07a8;
+  backdrop-filter: blur(3px);
+}
+#volume .spread {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: min(78dvh, 700px);
+  font:
+    17px/1.85 Georgia,
+    'Songti SC',
+    serif;
+}
+#volume .spread > div {
+  min-width: 0;
+  padding: clamp(42px, 6vw, 76px) 10%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.title-leaf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  text-align: center;
+  background: linear-gradient(
+    90deg,
+    #efdfc3,
+    #fff9eb 83%,
+    #d4bc95 99%,
+    #967554
+  );
+}
+.title-leaf:before {
+  content: '✦';
+  color: #996731;
+}
+#volume h1 {
+  border-bottom: 1px solid #b89863;
+  padding-bottom: 16px;
+}
+#volume .title-leaf img {
+  max-height: 40%;
+  box-shadow: 0 5px 16px #29170844;
+}
+.text-leaf {
+  transform-origin: left;
+  background: linear-gradient(90deg, #c1a67b, #f2e5ca 6%, #fffaf0 24%, #f9eed6);
+}
+.text-leaf h2 {
+  font-weight: 500;
+  line-height: 1.3;
+}
+.text-leaf a {
+  color: #874527;
+  text-decoration: underline;
+}
+#volume img,
+#volume video {
+  max-width: 100%;
+}
+#volume pre {
+  overflow: auto;
+}
+#volume[open] {
+  animation: take-book 0.7s cubic-bezier(0.22, 0.72, 0.24, 1) both;
+}
+#volume[open] .text-leaf {
+  animation: open-leaf 0.65s 0.32s both;
+}
+@keyframes take-book {
+  from {
+    transform: translate(var(--from-x), var(--from-y)) scale(0.04, 0.1)
+      rotate(-8deg);
+  }
+}
+@keyframes open-leaf {
+  from {
+    transform: rotateY(-165deg);
+  }
+}
+@media (max-width: 700px) {
+  #volume {
+    overflow: auto;
+  }
+  #volume .spread {
+    display: block;
+    height: auto;
+  }
+  #volume .spread > div {
+    overflow: visible;
+    padding: 38px 24px;
+  }
+  #volume .title-leaf img {
+    max-height: 23vh;
+  }
+  #volume .text-leaf {
+    background: #fff9eb;
+    border-top: 1px solid #c4a171;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #volume[open],
+  #volume[open] .text-leaf {
+    animation: none;
+  }
+}
+#bookcase {
+  --wood:
+    repeating-linear-gradient(2deg, #34160318 0 1px, transparent 2px 5px),
+    linear-gradient(95deg, #623416, #a46838 33%, #855127 68%, #522609);
+  inset: 0;
+  margin: auto;
+  width: min(92vw, 63dvh, 540px);
+  max-height: 94dvh;
+  border: 9px ridge #995c2d;
+  background: var(--wood);
+  color: #fce3b4;
+  box-shadow: 0 20px 60px #150700c9;
+  overflow: auto;
+}
+#bookcase::backdrop {
+  background: #180c06a8;
+  backdrop-filter: blur(4px);
+}
+#bookcase header {
+  text-align: center;
+  line-height: 46px;
+  letter-spacing: 0.24em;
+  text-shadow: 0 1px 3px #180902;
+}
+#bookcase .tiers {
+  padding: 0 9px 8px;
+}
+#bookcase .tier {
+  display: flex;
+  align-items: end;
+  justify-content: safe center;
+  gap: clamp(6px, 2vw, 14px);
+  overflow: auto;
+  padding: 12px 12px 3px;
+  background:
+    linear-gradient(
+      #130801b0,
+      transparent 39%,
+      #d4822d18 89%,
+      #371907 90%,
+      #9d6033
+    ),
+    repeating-linear-gradient(90deg, #11080018 0 1px, transparent 2px 6px),
+    #563019;
+  box-shadow: inset 0 0 25px #1b0a00;
+  border-bottom: 10px ridge #a26430;
+}
+#bookcase button,
+#bookcase a {
+  color: inherit;
+  cursor: pointer;
+}
+#bookcase .tier > * {
+  flex: none;
+  transition:
+    translate 0.28s,
+    filter 0.28s;
+  filter: drop-shadow(5px 3px 4px #180a02ac);
+}
+#bookcase .tier > *:is(:hover, :focus-visible) {
+  translate: 0 -6px;
+  filter: brightness(1.22);
+}
+#bookcase .binding {
+  background:
+    linear-gradient(
+      90deg,
+      #0005,
+      #fffa 3%,
+      transparent 6%,
+      #0006 12%,
+      transparent 16%
+    ),
+    var(--cloth);
+  width: clamp(78px, 15dvh, 132px);
+  height: clamp(110px, 22dvh, 186px);
+  border-radius: 5px 2px 2px 5px;
+  box-shadow:
+    inset 0 1px #efd79d88,
+    3px 0 #caba96,
+    5px 0 #3d2113;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 6px 6px 6px 15px;
+  font:
+    14px Georgia,
+    serif;
+}
+.binding:before {
+  content: '✦';
+  color: #d6ae65;
+}
+.binding strong {
+  border-block: 3px double #ceac69;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  max-width: 100%;
+}
+#bookcase .objects {
+  justify-content: space-evenly;
+}
+#bookcase .objects > * {
+  width: 44%;
+  height: auto;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  text-decoration: none;
+  font:
+    14px Georgia,
+    serif;
+}
+.objects i {
+  display: block;
+  width: clamp(64px, 13dvh, 114px);
+  aspect-ratio: 1;
+}
+.atlas-orb i {
+  border: 4px double #daa859;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(
+      ellipse 36% 85%,
+      transparent 0 14%,
+      #c2995866 15% 16%
+    ),
+    radial-gradient(
+      circle at 30% 26%,
+      #d5c385,
+      #407069 30%,
+      #243e42 60%,
+      #130d09
+    );
+  transform: rotate(22deg);
+}
+.objects .snapshot {
+  aspect-ratio: 1.3;
+  background: center/cover;
+  border: 6px ridge #c6965a;
+  outline: 4px solid #502c13;
+  transform: rotate(-4deg);
+}
+.vinyl {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #e8c68b 2%, #ae502a 3% 23%, transparent 24%),
+    conic-gradient(#111, #ffffff30, #111, #111, #ffffff30, #111),
+    repeating-radial-gradient(#111 0 2px, #454342 3px);
+}
+.objects .chest {
+  aspect-ratio: 1.6;
+  border: 3px solid #492108;
+  border-radius: 10px 10px 2px 2px;
+  background:
+    linear-gradient(#0000 35%, #261003 36% 40%, #0000 41%), var(--wood);
+  display: grid;
+  place-items: center;
+}
+.chest:after {
+  content: '♦';
+  background: #c8994b;
+  color: #4c280d;
+  padding: 1px 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #bookcase[open] {
+    animation: shelf-in 0.66s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+  }
+  @keyframes shelf-in {
+    from {
+      transform: translate(var(--dx), var(--dy)) scale(0.3);
+      opacity: 0;
+    }
+  }
+}

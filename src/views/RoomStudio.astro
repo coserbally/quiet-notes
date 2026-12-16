@@ -14,6 +14,7 @@ import { media } from '../lib/media.mjs';
         <header><h2 data-i18n={'room_' + kind}></h2>
           <button class="button" data-collection={kind} data-i18n="roomEdit">添加或编辑</button>
         </header>
+        {kind === 'books' && <p><a href={url('studio/category/research/')} data-i18n="shelfNotes">写作与编辑科研笔记</a></p>}
         <div class="entries">
           {items.filter(i=>i.kind===kind).map(item=>(
             <button data-collection={kind} data-entry={item.id}>

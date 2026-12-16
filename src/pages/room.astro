@@ -4,14 +4,26 @@ import interior from '../assets/room/interior.webp';
 import windowView from '../assets/room/window.webp';
 import entries from '../data/room.json';
 import { media } from '../lib/media.mjs';
-import { url } from '../lib/blog';
+import { render } from 'astro:content';
+import { posts, url } from '../lib/blog';
 import '../styles/room.css';
 
 // Local recordings follow the collection ID so editing the title keeps the audio.
 const recordings = import.meta.glob<string>('../assets/room/records/*.mp3', {
   eager: true, query: '?url', import: 'default',
 });
-const items = entries.map(item => ({
+const published = await posts();
+const publicLinks = new Set(published.map(p => `posts/${p.id}/`));
+const research = published.filter(post => post.data.category === 'research');
+const notes = await Promise.all(research.map(async post => ({ post, ...(await render(post)) })));
+const volumes = research.map(post => {
+  const link = `posts/${post.id}/`;
+  const existing = entries.find(item => item.kind === 'books' && item.link === link);
+  return { ...(existing ?? {kind: 'books', name: post.data.title, note: '', image: post.data.cover || '', link}), article: post.id, id: post.id };
+});
+// A removed or unpublished article must not leave its metadata on the shelf.
+const items = [...entries.filter(item => item.kind !== 'books' || !item.link.startsWith('posts/') ||
+  (!research.some(p => item.link === `posts/${p.id}/`) && publicLinks.has(item.link))), ...volumes].map(item => ({
  ...item,
  audio: item.kind === 'music' ? recordings[`../assets/room/records/${item.id}.mp3`] : undefined,
  image: item.image ? media(item.image, import.meta.env.BASE_URL).at(800) : '',
@@ -61,6 +73,35 @@ const items = entries.map(item => ({
 <button class="close">×</button>
 <article aria-live="polite"></article>
 <footer><button id="prev">←</button><span></span><button id="next">→</button></footer>
+</dialog>
+{notes.map(({ post, Content }) => (
+  <template data-research={post.id}>
+    <h2>{post.data.title}</h2>
+    <Content />
+    {post.data.images.filter(src => !post.body?.includes(src)).map(src => <img loading="lazy" src={media(src, import.meta.env.BASE_URL).at(960)} alt="" />)}
+    {post.data.video && <video controls src={url(post.data.video.replace(/^\//, ''))}></video>}
+  </template>
+))}
+<dialog id="bookcase" aria-labelledby="shelf-label">
+  <header><span id="shelf-label"></span><button class="close">×</button></header>
+  <div class="tiers">
+    <div class="tier" id="volumes"></div>
+    <div class="tier objects">
+      <a href={url('travel/')} class="atlas-orb"><i></i><span></span></a>
+      <button data-object="desk"><i class="snapshot" style={`background-image:url("${items.find(i=>i.kind==='desk' && i.image)?.image || windowView.src}")`}></i><span></span></button>
+    </div>
+    <div class="tier objects">
+      <button data-object="music"><i class="vinyl"></i><span></span></button>
+      <button data-object="cabinet"><i class="chest"></i><span></span></button>
+    </div>
+  </div>
+</dialog>
+<dialog id="volume" aria-labelledby="volume-name">
+  <button class="close">×</button>
+  <div class="spread">
+    <div class="title-leaf"><img hidden alt="" /><h1 id="volume-name"></h1><p></p></div>
+    <div class="text-leaf" tabindex="0"></div>
+  </div>
 </dialog>
 <script>import '../scripts/room';</script>
 </body>

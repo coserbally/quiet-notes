@@ -1,3 +1,4 @@
+import { openShelf, relabelShelf } from './shelf';
 import { readCopy } from '../lib/room-copy';
 import { preferredLanguage, followLanguage } from './language';
 import { television } from './television';
@@ -139,16 +140,9 @@ function props(kind: Kind) {
   ];
   return Array.from({ length: count }, (_, i) => {
     const c = colors[i];
-    if (kind === 'books' || kind === 'music') {
-      const books = kind === 'books';
-      const [x, y, angle, s] = books
-        ? frontView
-          ? [43, 469, 0, 1.5]
-          : [454, 176, 17, 1]
-        : frontView
-          ? [377, 701, 0, 2.3]
-          : [143, 582, -23, 1];
-      return `<g class="spine" data-index="${i}" transform="translate(${x} ${y}) skewY(${angle}) scale(${s}) translate(${i * (books ? 11 : 5)} 0)"><g><rect y="-45" width="${books ? 11 : 5}" height="45" fill="${c}" stroke="#271b15"/><path d="M1 -40h${books ? 9 : 3} M1 -36h${books ? 9 : 3} M1 -6h${books ? 9 : 3}" stroke="#d3af71"/></g></g>`;
+    if (kind === 'music') {
+      const [x, y, angle, s] = frontView ? [377, 701, 0, 2.3] : [143, 582, -23, 1];
+      return `<g class="spine" data-index="${i}" transform="translate(${x} ${y}) skewY(${angle}) scale(${s}) translate(${i * 5} 0)"><g><rect y="-45" width="5" height="45" fill="${c}" stroke="#271b15"/><path d="M1 -40h3 M1 -36h3 M1 -6h3" stroke="#d3af71"/></g></g>`;
     }
     if (kind === 'cabinet') {
       const [x, y] = frontView
@@ -298,6 +292,11 @@ function zoom() {
 }
 function open(k: Kind, index: number) {
   tip.hidden = true;
+  if (k === 'books') {
+    openShelf(items.filter(item => item.kind === 'books'), scene.querySelector('#books')!,
+      kind => open(kind, 0));
+    return;
+  }
   if (k === 'film') {
     closeMenu();
     tv.approach();
@@ -425,7 +424,8 @@ function localize(language: 'zh' | 'en') {
   document.title = say(originalTitle, 'My Room · Ethanverse');
   description.content = say(originalDescription, 'Explore my books, records, films, letters and keepsakes.');
   labels = makeLabels();
-  if (active === 'desk' || active === 'books') display();
+  relabelShelf(en);
+  if (active === 'desk') display();
   tip.hidden = true;
   for (const kind of kinds) scene.querySelector('#' + kind)?.setAttribute('aria-label', labels[kind]);
   updateViewLabel();
@@ -471,7 +471,7 @@ reader.onclose = () => {
   reader.querySelector('article')!.replaceChildren();
 };
 document.addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || tv.near()) return;
+  if ((!reader.open && document.querySelector('#volume[open], #bookcase[open]')) || e.defaultPrevented || tv.near()) return;
   if (menu.open && e.key === 'Escape') {
     e.preventDefault();
     closeMenu();
