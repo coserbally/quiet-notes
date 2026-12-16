@@ -46,19 +46,21 @@ export function television(
       (innerHeight * 0.93) / height,
       1.32,
     );
+    // In the angled view the atlas supplies the cabinet and its occlusion.
+    // Align the 667 × 424 glass (offset 55,117) with the painted screen.
     const x = near
       ? (innerWidth - 1000 * scale) / 2
-      : r.left + r.width * (front ? 1147 / 1672 : 675 / 900);
+      : r.left + r.width * (front ? 1147 / 1672 : 679 / 900);
     const y = near
       ? (innerHeight - height * scale) / 2
-      : r.top + r.height * (front ? 421 / 941 : 331 / 900);
+      : r.top + r.height * (front ? 421 / 941 : 322 / 900);
     const sx = near
       ? scale
-      : (r.width * (front ? 280 / 1672 : 106 / 900)) / 1000;
+      : (r.width * (front ? 280 / 1672 : 105 / 900)) / 1000;
     const sy = near
       ? scale
-      : (r.height * (front ? 196 / 941 : 110 / 900)) / 700;
-    const angle = near || front ? 0 : 16;
+      : (r.height * (front ? 196 / 941 : 109 / 900)) / 700;
+    const angle = near || front ? 0 : 11;
     tv.style.transform = `translate(${x}px,${y}px) scale(${sx},${sy}) skewY(${angle}deg)`;
     tv.classList.toggle('angled', !near && !front);
   }

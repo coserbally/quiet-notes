@@ -10,6 +10,7 @@ const scene = document.querySelector<SVGSVGElement>('#scene')!,
 let en = preferredLanguage() === 'en';
 const say = (cn: string, english: string) => (en ? english : cn);
 const makeLabels = () => ({
+  globe: say('漫步世间', 'Travel the World'),
   books: say('书架', 'Bookshelf'),
   music: say('唱片机', 'Turntable'),
   film: say('复古电视', 'Television'),
@@ -32,9 +33,10 @@ const items: Item[] = JSON.parse(main.dataset.items!);
 type Shape = [number, number, string];
 // Each silhouette is cut from the same perspective atlas. The first pair is the optical focus.
 const isometric: Record<Kind, Shape> = {
+  globe: [510, 355, '474,319 547,319 547,391 474,391'],
   books: [549, 282, '438,104 493,93 673,162 668,492 633,509 454,440 442,322'],
   music: [142, 463, '43,478 153,422 215,461 226,476 221,581 103,633 42,589'],
-  film: [740, 388, '676,333 724,317 823,348 823,437 749,472 677,441'],
+  film: [740, 388, '676,333 724,317 823,348 823,436 745,463 677,441'],
   desk: [276, 374, '228,377 252,360 288,351 324,372 266,397'],
   cabinet: [784, 566, '703,479 820,436 866,451 864,654 747,717 704,700'],
   lamp: [
@@ -45,6 +47,7 @@ const isometric: Record<Kind, Shape> = {
   home: [91, 325, '54,288 125,257 125,366 54,398'],
 };
 const front: Record<Kind, Shape> = {
+  globe: [94, 535, '55,490 133,490 133,578 55,578'],
   books: [135, 378, '30,171 239,171 233,744 27,763'],
   music: [
     436,
@@ -73,6 +76,34 @@ const mode = matchMedia(
   '(pointer: coarse) and (max-width: 1000px), (pointer: coarse) and (max-height: 600px)',
 );
 const kinds = Object.keys(labels) as Kind[];
+// The globe is a link on top of the bookcase, not a cutout in the room.
+const cutouts = kinds.filter(k => k !== 'globe');
+const brassGlobe = `
+  <linearGradient id="brass">
+    <stop stop-color="#62310e"/><stop offset=".22" stop-color="#c68737"/>
+    <stop offset=".36" stop-color="#ffe1a0"/><stop offset=".55" stop-color="#ae6d27"/>
+    <stop offset=".82" stop-color="#592c11"/><stop offset="1" stop-color="#dca455"/>
+  </linearGradient>
+  <g transform="translate(94 520)">
+    <ellipse cx="5" cy="51" rx="25" ry="4" fill="#180b04" opacity=".65"/>
+    <g fill="url(#brass)" stroke="#572c11" stroke-width=".7">
+      <ellipse cy="50" rx="18" ry="4"/>
+      <path d="M-16 49Q-3 46-3 41V26H3V41Q3 46 16 49Q0 54-16 49Z"/>
+      <ellipse cy="38" rx="5" ry="2"/>
+      <circle r="6"/>
+    </g>
+    <g fill="none" stroke="url(#brass)">
+      <circle r="26" stroke-width="3"/>
+      <g transform="rotate(18)" stroke-width="2">
+        <path d="M0-31V30" stroke="#c48b43"/>
+        <circle r="21"/>
+        <ellipse rx="10" ry="21"/>
+        <ellipse rx="24" ry="6" stroke-width="3"/>
+        <ellipse rx="21" ry="8" transform="rotate(-49)"/>
+      </g>
+    </g>
+    <circle cx="9" cy="-29" r="2.5" fill="url(#brass)"/>
+  </g>`;
 function light() {
   const hour = new Date().getHours();
   main.dataset.time =
@@ -171,19 +202,24 @@ function setup() {
   scene.innerHTML = `<defs><image id="atlas" width="${width}" height="${height}"/>
  <radialGradient id="amber"><stop stop-color="#ffce61" stop-opacity=".82"/><stop offset="1" stop-color="#ff9028" stop-opacity="0"/></radialGradient>
  <clipPath id="linen"><polygon points="${curtain}"/></clipPath>
- ${kinds.map((k) => `<clipPath id="cut-${k}"><polygon points="${shapes[k][2]}"/></clipPath>`).join('')}
+ ${cutouts.map((k) => `<clipPath id="cut-${k}"><polygon points="${shapes[k][2]}"/></clipPath>`).join('')}
  <mask id="shell"><rect width="100%" height="100%" fill="white"/>
- ${kinds.map((k) => `<polygon points="${shapes[k][2]}" fill="black" stroke="white" stroke-width="3"/>`).join('')}</mask>
+ ${cutouts.map((k) => `<polygon points="${shapes[k][2]}" fill="black" stroke="white" stroke-width="3"/>`).join('')}</mask>
  </defs><use href="#atlas" mask="url(#shell)"/>
  <polygon class="sky" points="${frontView ? '580,51 1144,51 1144,460 580,460' : '148,162 317,87 317,287 152,349'}"/>
  <g class="curtain" clip-path="url(#linen)"><use href="#atlas"/></g>
- ${kinds.map((k) => `<g id="${k}" role="button" tabindex="0" aria-label="${labels[k]}" clip-path="url(#cut-${k})">${k==='film' ? '<polygon points="'+shapes.film[2]+'" fill="transparent"/>' : '<use href="#atlas"/>'+props(k)}</g>`).join('')}
+ ${cutouts.map((k) => `<g id="${k}" role="button" tabindex="0" aria-label="${labels[k]}" clip-path="url(#cut-${k})">${k==='film' && frontView ? '<polygon points="'+shapes.film[2]+'" fill="transparent"/>' : '<use href="#atlas"/>'+props(k)}</g>`).join('')}
+ <a id="globe" role="link" tabindex="0" aria-label="${labels.globe}">
+   ${frontView ? brassGlobe : ''}
+   <polygon points="${shapes.globe[2]}" fill="transparent"/>
+ </a>
  <g pointer-events="none">
  <ellipse class="warmth" cx="${x}" cy="${y}" rx="${frontView ? 300 : 139}" ry="${frontView ? 270 : 134}" fill="url(#amber)"/>
  <g transform="${frontView ? 'translate(428 510) scale(1.55 .22)' : 'translate(146 459) scale(.88 .35)'}"><g class="disc"><circle r="41" fill="#191514"/><circle r="34" stroke="#534841" stroke-width="8" stroke-dasharray="39 66" fill="none"/><circle r="11" fill="#b96532"/><circle r="2" fill="ivory"/></g></g>
  <linearGradient id="wall"><stop stop-color="#916647"/><stop offset="1" stop-color="#ba875a"/></linearGradient>
- ${frontView ? '<path fill="url(#wall)" d="M1145 421H1426V619H1145Z"/>' : '<path fill="url(#wall)" d="M675 333L725 315L824 346V437L754 469L675 442Z"/>'}
+ ${frontView ? '<path fill="url(#wall)" d="M1145 421H1426V619H1145Z"/>' : ''}
  </g>`;
+  scene.querySelector('#globe')!.setAttribute('href', main.dataset.earth!);
   const atlas = scene.querySelector('#atlas')!;
   atlas.addEventListener('load', () => {
     main.classList.add('ready');
@@ -218,6 +254,7 @@ function setup() {
       if (node.matches(':focus-visible')) show();
     };
     node.onblur = node.onpointerleave = () => (tip.hidden = true);
+    if (k === 'globe') continue;
     node.onclick = (e) =>
       open(
         k,
