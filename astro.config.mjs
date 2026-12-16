@@ -7,6 +7,24 @@ const base =
   process.env.BASE_PATH ||
   (name && name !== `${owner}.github.io` ? `/${name}` : '/');
 export default defineConfig({
+  // Use the same page components and content collections for both views.
+  integrations: [{
+    name: 'studio-pages',
+    hooks: {
+      'astro:config:setup'({ injectRoute }) {
+        for (const page of [
+          'index', 'moments', 'category/life', 'category/research', 'travel',
+          'posts/[...id]', 'places/[place]',
+        ]) {
+          injectRoute({
+            pattern: page === 'index' ? '/studio' : '/studio/' + page,
+            entrypoint: './src/pages/' + page + '.astro',
+            prerender: true,
+          });
+        }
+      },
+    },
+  }],
   markdown: {
     processor: unified({ remarkPlugins: [[remarkUploadPaths, { base }]] }),
   },

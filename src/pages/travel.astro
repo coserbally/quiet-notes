@@ -3,9 +3,10 @@ import Layout from '../layouts/Layout.astro';
 import PostList from '../components/PostList.astro';
 import TravelCarousel from '../components/TravelCarousel.astro';
 import TravelEarth from '../components/TravelEarth.astro';
-import { posts, moments, url } from '../lib/blog';
+import { posts, moments, url, pageUrl, isStudio } from '../lib/blog';
 import { media } from '../lib/media.mjs';
 import { travelEarthEntries } from '../lib/travel-earth';
+const link = pageUrl(Astro.url.pathname);
 const all = (await posts()).filter((p) => p.data.category === 'travel');
 const notes = await moments();
 const places = [
@@ -30,7 +31,7 @@ const earthEntries = travelEarthEntries(
     return {
       id: post.id,
       title: post.data.title,
-      href: url(`posts/${post.id}/`),
+      href: link(`posts/${post.id}/`),
       destination: post.data.destination,
       place: post.data.place,
       // Markers render at ~50px; the 240px variant is plenty even on
@@ -60,12 +61,12 @@ const earthEntries = travelEarthEntries(
       写一篇游记
     </button>
   </section>
-  <TravelEarth entries={earthEntries} />
+  {!isStudio(Astro.url.pathname) && <TravelEarth entries={earthEntries} />}
   {places.length > 0 && (
     <div class="places-grid">
       {places.map((place) => (
         <a
-          href={url(`places/${encodeURIComponent(place)}/`)}
+          href={link(`places/${encodeURIComponent(place)}/`)}
           class="place-card"
         >
           <span class="eyebrow">PLACE</span>
