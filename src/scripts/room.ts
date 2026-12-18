@@ -498,14 +498,6 @@ main.onpointermove = (e) => {
 mode.onchange = () => {
   if (chosenView === undefined) setup();
 };
-const portraitTouch = matchMedia('(pointer: coarse) and (orientation: portrait)');
-portraitTouch.onchange = () => {
-  if (portraitTouch.matches) {
-    pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2;
-    zoom();
-    tv.track();
-  }
-};
 window.onresize = () => {
   tip.hidden = true;
   zoom();

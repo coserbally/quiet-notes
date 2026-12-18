@@ -344,16 +344,13 @@ main:not(.front-view) #camera {
 main:not(.front-view)[data-time='night'] {
   background: #0a0e14;
 }
-/* Keep the full height visible and let touch users pan to either wall. */
+/* Let touch users explore the full-width desk and both side cabinets. */
 @media (pointer: coarse) and (orientation: portrait) {
-  main:not([data-focus]) #pan {
+  main.front-view:not([data-focus]) #pan {
     overflow-x: auto;
   }
-  main:not(.front-view) #camera {
-    width: min(145vw, 100dvh);
-  }
   main.front-view #camera {
-    width: max(100vw, 155dvh);
+    width: max(100vw, 118dvh);
   }
 }
 #room-menu {
