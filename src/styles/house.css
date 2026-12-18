@@ -242,10 +242,10 @@ main[data-room='observatory'] {
     85% 10%, 89% 14%, 92% 19%, 95.5% 26%;
   --glow: #41356f;
 }
-main[data-room]:not(.front-view) {
+main[data-room][data-time]:not(.front-view) {
   background:
-    radial-gradient(ellipse 58vmin 35vmin at 50% 38%, var(--glow), transparent),
-    radial-gradient(ellipse 54vmin 24vmin at 50% 76%, #07090e, transparent),
+    radial-gradient(ellipse 58vmin 43vmin at 50% calc(50% - 20vmin), var(--glow), transparent),
+    radial-gradient(ellipse 54vmin 24vmin at 50% calc(50% + 26vmin), #07090e, transparent),
     #10151f;
 }
 main:not(.front-view) :is(#scene, .wing img) {
