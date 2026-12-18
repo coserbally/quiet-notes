@@ -144,7 +144,8 @@ export async function start(
   );
   const sphere = new T.SphereGeometry(1, 64, 40);
   const options = { signal };
-  let width = 0,
+  let vertical = false,
+    width = 0,
     height = 0,
     distance = 0,
     frame = 0;
@@ -178,6 +179,7 @@ export async function start(
   function resize() {
     width = root.clientWidth;
     height = root.clientHeight;
+    vertical = getComputedStyle(root).getPropertyValue('--vertical-orbit').trim() === '1';
     distance = Math.max(width, height) * 1.52;
     camera.fov = (2 * Math.atan(height / (2 * distance)) * 180) / Math.PI;
     camera.aspect = width / height;
@@ -187,6 +189,14 @@ export async function start(
     );
     renderer.setSize(width, height, false);
     surroundings.resize(width, height, distance);
+    if (vertical) {
+      const span = Math.min(height, width * 2.5);
+      bodies.forEach((b, i) => {
+        b.anchor.set(0, (0.375 - i * 0.25) * height + (height > width ? height * 0.02 : 0), 0);
+        b.group.scale.setScalar(b.w.size * span);
+      });
+      return;
+    }
     // Extra space on the right keeps the outer edge of Journey's ring in view.
     const span = Math.min(width, height * 2.35);
     bodies.forEach((b, i) => {
@@ -285,7 +295,7 @@ export async function start(
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         if (destination) return;
-        if (touch && selected !== b && e.detail) {
+        if (!vertical && touch && selected !== b && e.detail) {
           select(b);
           return;
         }
