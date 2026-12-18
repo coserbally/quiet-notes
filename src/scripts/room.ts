@@ -74,9 +74,6 @@ let frontView = false,
 let active: Kind | null = null,
   selection = 0,
   group: Item[] = [];
-const mode = matchMedia(
-  '(pointer: coarse) and (max-width: 1000px), (pointer: coarse) and (max-height: 600px)',
-);
 const kinds = Object.keys(labels) as Kind[];
 // The globe is a link on top of the bookcase, not a cutout in the room.
 const cutouts = kinds.filter(k => k !== 'globe');
@@ -158,7 +155,6 @@ function props(kind: Kind) {
 const menu = document.querySelector<HTMLDetailsElement>('#room-menu')!;
 const trigger = menu.querySelector('summary')!;
 const switchView = menu.querySelector('button')!;
-let chosenView: boolean | undefined;
 
 const tv = television(scene, say);
 function closeMenu() {
@@ -176,11 +172,11 @@ document.addEventListener('focusin', (e) => {
 });
 switchView.onclick = () => {
   closeMenu();
-  chosenView = !frontView;
+  frontView = !frontView;
   setup();
+  residence.showView();
 };
 function setup() {
-  frontView = chosenView ?? !mode.matches;
   updateViewLabel();
   tip.hidden = true;
   scene.style.translate = '';
@@ -473,7 +469,7 @@ reader.onclose = () => {
   reader.querySelector('article')!.replaceChildren();
 };
 document.addEventListener('keydown', (e) => {
-  if (residence.map.open) return;
+  if (e.target instanceof HTMLSelectElement) return;
   if ((!reader.open && document.querySelector('#volume[open], #bookcase[open]')) || e.defaultPrevented || tv.near()) return;
   if (menu.open && e.key === 'Escape') {
     e.preventDefault();
@@ -501,9 +497,6 @@ main.onpointermove = (e) => {
   scene.style.translate = `${-10 * x}px ${-7 * y}px`;
   scene.style.setProperty('--near', `${-2 * x}px ${-2 * y}px`);
 };
-mode.onchange = () => {
-  if (chosenView === undefined) setup();
-};
 window.onresize = () => {
   tip.hidden = true;
   zoom();
@@ -528,7 +521,6 @@ setup();
 const residence = house(visible => {
   tip.hidden = true;
   menu.open = false;
-  switchView.hidden = !visible;
   pan.inert = !visible;
   tv.setVisible(visible);
   if (visible) tv.track();
