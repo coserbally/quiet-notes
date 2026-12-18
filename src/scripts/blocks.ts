@@ -1,8 +1,13 @@
 import '../styles/blocks.css';
 
-export function consoleArt(front: boolean, label: string) {
-  return `<g id="handheld" tabindex="0" role="button" aria-label="${label}" transform="${front ? 'translate(690 502)' : 'translate(493 604) rotate(-13) scale(.76 .65)'}">
-<rect x="-55" y="-55" width="110" height="110" fill="transparent"/>
+export function openDrawer(en: boolean) {
+  const drawer = document.createElement('dialog');
+  drawer.id = 'desk-drawer';
+  drawer.setAttribute('aria-label', en ? 'Desk drawer' : '书桌抽屉');
+  drawer.innerHTML = `
+  <button class="close" aria-label="${en ? 'Close' : '关闭'}">×</button>
+  <button id="handheld">
+  <svg viewBox="-55 -37 110 74" aria-hidden="true">
 <ellipse cy="28" rx="51" ry="6" fill="#271207" opacity=".58"/>
 <rect x="-48" y="-26" width="96" height="56" rx="12" fill="#85482e"/>
 <rect x="-48" y="-28" width="96" height="54" rx="12" fill="#efbc76" stroke="#613724" stroke-width="2"/>
@@ -11,10 +16,21 @@ export function consoleArt(front: boolean, label: string) {
 <path d="M-17 13V5H-8V-4H0V13ZM2 13V5H17V13Z" fill="#ffcb68"/>
 <path d="M-43 0h16m-8 -8v16" stroke="#42332b" stroke-width="6"/>
 <circle cx="32" cy="5" r="5" fill="#a33325"/><circle cx="40" cy="-6" r="5" fill="#a33325"/>
-</g>`;
+</svg>
+  <span>${en ? 'Play Starfall' : '游戏机 · 星屑方块'}</span>
+  </button>
+  <div aria-hidden="true"></div>`;
+  document.body.append(drawer);
+  drawer.querySelector<HTMLButtonElement>('.close')!.onclick = () =>
+    drawer.close();
+  drawer.querySelector<HTMLButtonElement>('#handheld')!.onclick = () =>
+    playBlocks(en);
+  drawer.onkeydown = (e) => e.stopPropagation();
+  drawer.onclose = () => drawer.remove();
+  drawer.showModal();
 }
 
-export function playBlocks(en: boolean) {
+function playBlocks(en: boolean) {
   const t = (cn: string, english: string) => (en ? english : cn);
   const dialog = document.createElement('dialog');
   dialog.id = 'blocks';
