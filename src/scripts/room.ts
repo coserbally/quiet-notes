@@ -1,4 +1,5 @@
 import { house } from './house';
+import { openDrawer } from './blocks';
 import { openShelf, relabelShelf } from './shelf';
 import { readCopy } from '../lib/room-copy';
 import { preferredLanguage, followLanguage } from './language';
@@ -12,6 +13,7 @@ const scene = document.querySelector<SVGSVGElement>('#scene')!,
 let en = preferredLanguage() === 'en';
 const say = (cn: string, english: string) => (en ? english : cn);
 const makeLabels = () => ({
+  drawer: say('书桌抽屉', 'Desk drawer'),
   globe: say('漫步世间', 'Travel the World'),
   books: say('书架', 'Bookshelf'),
   music: say('唱片机', 'Turntable'),
@@ -35,6 +37,7 @@ const items: Item[] = JSON.parse(main.dataset.items!);
 type Shape = [number, number, string];
 // Each silhouette is cut from the same perspective atlas. The first pair is the optical focus.
 const isometric: Record<Kind, Shape> = {
+  drawer: [245, 464, '225,423 266,408 266,505 225,522'],
   globe: [510, 355, '474,319 547,319 547,391 474,391'],
   books: [549, 282, '438,104 493,93 673,162 668,492 633,509 454,440 442,322'],
   music: [142, 463, '43,478 153,422 215,461 226,476 221,581 103,633 42,589'],
@@ -49,6 +52,7 @@ const isometric: Record<Kind, Shape> = {
   home: [91, 325, '54,288 125,257 125,366 54,398'],
 };
 const front: Record<Kind, Shape> = {
+  drawer: [673, 593, '596,548 747,548 747,644 596,644'],
   globe: [94, 535, '55,490 133,490 133,578 55,578'],
   books: [135, 378, '30,171 239,171 233,744 27,763'],
   music: [
@@ -76,7 +80,7 @@ let active: Kind | null = null,
   group: Item[] = [];
 const kinds = Object.keys(labels) as Kind[];
 // The globe is a link on top of the bookcase, not a cutout in the room.
-const cutouts = kinds.filter(k => k !== 'globe');
+const cutouts = kinds.filter(k => k !== 'globe' && k !== 'drawer');
 const brassGlobe = `
   <linearGradient id="brass">
     <stop stop-color="#62310e"/><stop offset=".22" stop-color="#c68737"/>
@@ -200,6 +204,10 @@ function setup() {
  <polygon class="sky" points="${frontView ? '580,51 1144,51 1144,460 580,460' : '148,162 317,87 317,287 152,349'}"/>
  <g class="curtain" clip-path="url(#linen)"><use href="#atlas"/></g>
  ${cutouts.map((k) => `<g id="${k}" role="button" tabindex="0" aria-label="${labels[k]}" clip-path="url(#cut-${k})">${k==='film' && frontView ? '<polygon points="'+shapes.film[2]+'" fill="transparent"/>' : '<use href="#atlas"/>'+props(k)}</g>`).join('')}
+ <g id="drawer" role="button" tabindex="0" aria-label="${labels.drawer}" fill="transparent">
+   <polygon points="${shapes.drawer[2]}"/>
+   ${frontView ? '' : '<polygon points="366,372 405,357 405,444 366,460"/>'}
+ </g>
  <a id="globe" role="link" tabindex="0" aria-label="${labels.globe}">
    ${frontView ? brassGlobe : ''}
    <polygon points="${shapes.globe[2]}" fill="transparent"/>
@@ -288,6 +296,7 @@ function zoom() {
   camera.style.transform = `translate(${dx}px,${dy}px) scale(${scale})`;
 }
 function open(k: Kind, index: number) {
+  if (k === 'drawer') return openDrawer(en);
   tip.hidden = true;
   if (k === 'books') {
     openShelf(items.filter(item => item.kind === 'books'), scene.querySelector('#books')!,
