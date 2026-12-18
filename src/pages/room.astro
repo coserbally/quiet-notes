@@ -1,4 +1,5 @@
 ---
+import House from '../components/House.astro';
 import RoomTV from '../components/RoomTV.astro';
 import interior from '../assets/room/interior.webp';
 import windowView from '../assets/room/window.webp';
@@ -45,6 +46,7 @@ const items = [...entries.filter(item => item.kind !== 'books' || !item.link.sta
 <div id="pan"><div id="camera">
 <svg xmlns="http://www.w3.org/2000/svg" id="scene"></svg>
 </div></div>
+<House />
 <output hidden></output>
 </main>
 <details id="room-menu">

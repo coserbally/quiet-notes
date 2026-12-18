@@ -200,7 +200,7 @@ export function television(
     if (!sticky) notice = window.setTimeout(() => (status.hidden = true), 1450);
   }
   async function start() {
-    if (!on || !wanted || document.hidden) return;
+    if (tv.hidden || !on || !wanted || document.hidden) return;
     video.muted = muted || blocked;
     try {
       await video.play();
@@ -208,6 +208,7 @@ export function television(
       if (
         !(e instanceof DOMException) ||
         e.name !== 'NotAllowedError' ||
+        tv.hidden ||
         !wanted ||
         !on
       )
@@ -225,6 +226,7 @@ export function television(
     if (
       on &&
       wanted &&
+      !tv.hidden &&
       !document.hidden &&
       !muted &&
       video.muted === false &&
@@ -489,5 +491,12 @@ export function television(
     else start();
   });
   enter();
-  return { near: () => near, approach: () => focus(true), track };
+  function setVisible(visible: boolean) {
+    if (tv.hidden === !visible) return;
+    if (!visible && near) focus(false);
+    tv.hidden = !visible;
+    if (visible) void start();
+    else video.pause();
+  }
+  return { near: () => near, approach: () => focus(true), track, setVisible };
 }
