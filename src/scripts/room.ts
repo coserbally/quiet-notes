@@ -1,3 +1,4 @@
+import { house } from './house';
 import { openShelf, relabelShelf } from './shelf';
 import { readCopy } from '../lib/room-copy';
 import { preferredLanguage, followLanguage } from './language';
@@ -7,7 +8,7 @@ const main = document.querySelector('main')!,
   camera = pan.firstElementChild as HTMLElement;
 const scene = document.querySelector<SVGSVGElement>('#scene')!,
   tip = document.querySelector('output')!,
-  reader = document.querySelector('dialog')!;
+  reader = document.querySelector<HTMLDialogElement>('dialog[aria-labelledby="name"]')!;
 let en = preferredLanguage() === 'en';
 const say = (cn: string, english: string) => (en ? english : cn);
 const makeLabels = () => ({
@@ -424,6 +425,7 @@ function localize(language: 'zh' | 'en') {
   document.title = say(originalTitle, 'My Room · Ethanverse');
   description.content = say(originalDescription, 'Explore my books, records, films, letters and keepsakes.');
   labels = makeLabels();
+  residence.localize(en);
   relabelShelf(en);
   if (active === 'desk') display();
   tip.hidden = true;
@@ -471,6 +473,7 @@ reader.onclose = () => {
   reader.querySelector('article')!.replaceChildren();
 };
 document.addEventListener('keydown', (e) => {
+  if (residence.map.open) return;
   if ((!reader.open && document.querySelector('#volume[open], #bookcase[open]')) || e.defaultPrevented || tv.near()) return;
   if (menu.open && e.key === 'Escape') {
     e.preventDefault();
@@ -480,7 +483,10 @@ document.addEventListener('keydown', (e) => {
   if (reader.open) {
     if (e.key === 'ArrowLeft') move(-1);
     if (e.key === 'ArrowRight') move(1);
-  } else if (e.key === 'Escape') location.assign(main.dataset.home!);
+  } else if (e.key === 'Escape') {
+    if (main.dataset.room === 'study') location.assign(main.dataset.home!);
+    else location.hash = 'study';
+  }
 });
 main.onpointermove = (e) => {
   if (
@@ -519,5 +525,13 @@ window.onpagehide = () => {
 };
 window.onpageshow = visibility;
 setup();
+const residence = house(visible => {
+  tip.hidden = true;
+  menu.open = false;
+  switchView.hidden = !visible;
+  pan.inert = !visible;
+  tv.setVisible(visible);
+  if (visible) tv.track();
+});
 localize(preferredLanguage());
 visibility();
