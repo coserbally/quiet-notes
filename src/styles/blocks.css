@@ -1,0 +1,148 @@
+#blocks {
+  inset: 0;
+  margin: auto;
+  width: min(350px, 96vw);
+  max-height: 96dvh;
+  overflow: auto;
+  padding: 12px 16px 18px;
+  border-radius: 22px;
+  animation: none;
+  background: linear-gradient(145deg, #ffe1a7, #d99862);
+  box-shadow:
+    inset 0 -6px #985538,
+    0 15px 65px #15090099;
+  font: 16px system-ui;
+}
+#blocks::backdrop {
+  background: #160d0ab5;
+}
+#blocks div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+#blocks canvas {
+  display: block;
+  margin: 8px auto 16px;
+  height: min(450px, calc(94dvh - 212px), 130vw);
+  border: 6px solid #493433;
+  border-radius: 10px;
+}
+#blocks button {
+  font: bold 15px system-ui;
+  width: auto;
+  min-width: 44px;
+  flex: 1;
+  background: #433639;
+  color: #ffebcf;
+  border-radius: 12px;
+  box-shadow: 0 3px #281a1b;
+  touch-action: manipulation;
+}
+#blocks button:active {
+  transform: translateY(2px);
+}
+#blocks div:first-child button {
+  flex: none;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: 26px;
+}
+#blocks div:last-child {
+  margin-top: 14px;
+}
+#blocks div:last-child button {
+  flex: none;
+  background: #973e32;
+  min-width: 62px;
+}
+#blocks small {
+  font-size: 12px;
+  line-height: 1.6;
+}
+#desk-drawer {
+  --wood:
+    repeating-linear-gradient(178deg, #49240e33 0 1px, transparent 2px 5px),
+    linear-gradient(100deg, #653518, #a26134 40%, #76421e 85%, #4f2b14);
+  inset: 0;
+  margin: auto;
+  width: min(90vw, 440px, 124dvh);
+  padding: 16px 14px 0;
+  border-radius: 7px;
+  background: var(--wood);
+  color: #ffe0af;
+  box-shadow:
+    inset 0 2px 2px #e5b572,
+    0 16px 50px #150904ab;
+}
+#desk-drawer::backdrop {
+  background: #110903a6;
+}
+#desk-drawer[open] {
+  animation: pull-drawer 0.32s ease-out;
+}
+@keyframes pull-drawer {
+  from {
+    opacity: 0;
+    transform: translateY(-32px);
+  }
+}
+#desk-drawer .close {
+  right: 14px;
+  top: 16px;
+  color: inherit;
+}
+#desk-drawer #handheld {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.67;
+  background: radial-gradient(ellipse, #46534a, #23332e 75%);
+  box-shadow: inset 0 12px 28px #100800ed;
+  font:
+    15px Georgia,
+    serif;
+  letter-spacing: 0.08em;
+  color: inherit;
+  filter: none;
+}
+#handheld svg {
+  width: 52%;
+  transform: rotate(-8deg);
+  filter: drop-shadow(2px 7px 5px #0e0b09aa);
+  transition: transform 0.2s;
+}
+#handheld:is(:hover, :focus-visible) svg {
+  transform: rotate(-3deg) scale(1.05);
+}
+#desk-drawer div {
+  margin: 0 -14px;
+  height: 42px;
+  border-top: 2px solid #cc9053;
+  display: grid;
+  place-items: center;
+  background: var(--wood);
+}
+#desk-drawer div::after {
+  content: '';
+  width: 42px;
+  height: 17px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 40% 25%,
+    #ffe7a1,
+    #ae7735 35%,
+    #533116 70%
+  );
+  box-shadow: 0 4px 5px #230d06;
+}
+@media (prefers-reduced-motion: reduce) {
+  #desk-drawer[open] {
+    animation: none;
+  }
+}
