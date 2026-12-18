@@ -1,3 +1,4 @@
+import { playBlocks, consoleArt } from './blocks';
 import { openShelf, relabelShelf } from './shelf';
 import { readCopy } from '../lib/room-copy';
 import { preferredLanguage, followLanguage } from './language';
@@ -11,6 +12,7 @@ const scene = document.querySelector<SVGSVGElement>('#scene')!,
 let en = preferredLanguage() === 'en';
 const say = (cn: string, english: string) => (en ? english : cn);
 const makeLabels = () => ({
+  handheld: say('游戏机', 'Game console'),
   globe: say('漫步世间', 'Travel the World'),
   books: say('书架', 'Bookshelf'),
   music: say('唱片机', 'Turntable'),
@@ -34,6 +36,7 @@ const items: Item[] = JSON.parse(main.dataset.items!);
 type Shape = [number, number, string];
 // Each silhouette is cut from the same perspective atlas. The first pair is the optical focus.
 const isometric: Record<Kind, Shape> = {
+  handheld: [493, 604, '442,561 544,561 544,645 442,645'],
   globe: [510, 355, '474,319 547,319 547,391 474,391'],
   books: [549, 282, '438,104 493,93 673,162 668,492 633,509 454,440 442,322'],
   music: [142, 463, '43,478 153,422 215,461 226,476 221,581 103,633 42,589'],
@@ -48,6 +51,7 @@ const isometric: Record<Kind, Shape> = {
   home: [91, 325, '54,288 125,257 125,366 54,398'],
 };
 const front: Record<Kind, Shape> = {
+  handheld: [690, 502, '633,446 746,446 746,548 633,548'],
   globe: [94, 535, '55,490 133,490 133,578 55,578'],
   books: [135, 378, '30,171 239,171 233,744 27,763'],
   music: [
@@ -78,7 +82,7 @@ const mode = matchMedia(
 );
 const kinds = Object.keys(labels) as Kind[];
 // The globe is a link on top of the bookcase, not a cutout in the room.
-const cutouts = kinds.filter(k => k !== 'globe');
+const cutouts = kinds.filter(k => k !== 'globe' && k !== 'handheld');
 const brassGlobe = `
   <linearGradient id="brass">
     <stop stop-color="#62310e"/><stop offset=".22" stop-color="#c68737"/>
@@ -213,6 +217,7 @@ function setup() {
  <linearGradient id="wall"><stop stop-color="#916647"/><stop offset="1" stop-color="#ba875a"/></linearGradient>
  ${frontView ? '<path fill="url(#wall)" d="M1145 421H1426V619H1145Z"/>' : ''}
  </g>`;
+  scene.insertAdjacentHTML('beforeend', consoleArt(frontView, labels.handheld));
   scene.querySelector('#globe')!.setAttribute('href', main.dataset.earth!);
   const atlas = scene.querySelector('#atlas')!;
   atlas.addEventListener('load', () => {
@@ -291,6 +296,7 @@ function zoom() {
   camera.style.transform = `translate(${dx}px,${dy}px) scale(${scale})`;
 }
 function open(k: Kind, index: number) {
+  if (k === 'handheld') { tip.hidden = true; closeMenu(); return playBlocks(en); }
   tip.hidden = true;
   if (k === 'books') {
     openShelf(items.filter(item => item.kind === 'books'), scene.querySelector('#books')!,
