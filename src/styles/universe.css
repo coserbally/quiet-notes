@@ -146,3 +146,68 @@ body { margin: 0; background: #03060e; }
   opacity: 0;
   transition: opacity 0.3s;
 }
+
+@media (pointer: coarse) and (max-width: 1000px) {
+  #universe {
+    --vertical-orbit: 1;
+  }
+  #universe.flying:not(.departing) nav a::after {
+    opacity: 1;
+    transform: translateX(-50%);
+    top: calc(100% + 1.4dvh);
+    font-size: clamp(14px, 2dvh, 18px);
+    pointer-events: auto;
+    padding: 4px 0;
+  }
+  /* Keep the same four destinations visible before WebGL starts or if it fails. */
+  #universe.still {
+    background: #03060e url('../assets/orbit/sky.webp') center / cover;
+  }
+  #universe.still nav {
+    display: grid;
+    inset: 0;
+    grid-template-rows: repeat(4, 1fr);
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+  #universe.still nav a {
+    --diameter: min(14dvh, 35vw);
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    font-size: clamp(14px, 2dvh, 18px);
+    gap: 1.4dvh;
+  }
+  #universe.still nav a::before {
+    content: '';
+    width: var(--diameter);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 22% 30%, transparent 22%, #020311e6 74%), var(--surface) center / cover;
+    box-shadow: inset 1px 1px 5px #ffffff70, 0 0 24px #809fff21;
+  }
+  #universe.still [data-i18n="moments"] { --surface: url('../assets/orbit/life.webp'); }
+  #universe.still [data-i18n="life"] { --surface: url('../assets/orbit/thoughts.webp'); }
+  #universe.still [data-i18n="room"] { --surface: url('../assets/orbit/room.webp'); }
+  #universe.still [data-i18n="travel"] { --surface: url('../assets/orbit/journey.webp'); }
+  #universe.still [data-i18n="travel"]::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - .7dvh - .58em);
+    width: calc(var(--diameter) * 1.75);
+    height: calc(var(--diameter) * .38);
+    border: 3px double #e9c58fbd;
+    border-radius: 50%;
+    transform: translateY(-50%) rotate(-22deg);
+    clip-path: polygon(0 0, 22% 0, 22% 55%, 78% 55%, 78% 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+
+@media (pointer: coarse) and (max-width: 1000px) and (orientation: landscape) {
+  #universe.flying:not(.departing) nav a::after {
+    top: 50%;
+    left: 175%;
+    transform: translateY(-50%);
+  }
+}
