@@ -137,29 +137,49 @@ export function guestbook(en: boolean) {
   const form = element('form'),
     name = element('input'),
     message = element('textarea'),
-    send = element('button', en ? 'Submit for review' : '提交审核'),
+    signature = element('details'),
+    hint = element(
+      'p',
+      en
+        ? 'Anonymous by default. Public after approval.'
+        : '默认匿名，审核通过后公开。',
+    ),
+    send = element('button', en ? 'Leave a message' : '留下这句话'),
     status = element('p');
   name.maxLength = 36;
   name.ariaLabel = name.placeholder = en ? 'Name (optional)' : '昵称（可选）';
+  signature.append(element('summary', en ? 'Add a name' : '添加署名'), name);
+  hint.id = 'guest-hint';
+  message.setAttribute('aria-describedby', hint.id);
   message.maxLength = 500;
   message.required = true;
   message.ariaLabel = message.placeholder = en
-    ? 'Public after approval'
-    : '写下留言，审核通过后公开';
+    ? 'What would you like to say?'
+    : '想留下什么话？';
+  send.disabled = true;
+  message.oninput = () => {
+    send.disabled = !message.value.trim();
+    status.textContent = '';
+  };
   status.ariaLive = 'polite';
-  form.append(name, message, send, status);
+  form.append(message, signature, hint, send, status);
   form.onsubmit = async (e) => {
     e.preventDefault();
-    if (!message.value.trim()) return;
+    if (send.disabled || !message.value.trim()) return;
+    message.readOnly = name.readOnly = true;
     send.disabled = true;
     try {
       await api('/guestbook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.value, message: message.value }),
+        body: JSON.stringify({
+          name: signature.open ? name.value.trim() : '',
+          message: message.value.trim(),
+        }),
       });
       status.textContent = en ? 'Awaiting review' : '留言已提交，等待审核。';
       form.reset();
+      signature.open = false;
     } catch (err) {
       status.textContent =
         err instanceof Error && err.message === '429'
@@ -170,7 +190,8 @@ export function guestbook(en: boolean) {
             ? 'Unable to send. Please retry.'
             : '提交失败，请稍后重试。';
     } finally {
-      send.disabled = false;
+      message.readOnly = name.readOnly = false;
+      send.disabled = !message.value.trim();
     }
   };
   const entries = element('div');

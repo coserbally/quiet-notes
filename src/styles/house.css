@@ -243,6 +243,23 @@ output {
 #guestbook textarea {
   min-height: 6em;
 }
+#guestbook summary {
+  cursor: pointer;
+  padding: 6px 0;
+  width: fit-content;
+}
+#guest-hint {
+  font-size: 14px;
+  color: #6c5035;
+}
+#guestbook form button {
+  color: #fff5e4;
+  background: #65432b;
+}
+#guestbook form button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 #guestbook section {
   border-top: 1px solid #76452155;
   padding-top: 16px;
