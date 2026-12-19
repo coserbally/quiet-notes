@@ -117,8 +117,8 @@ function activate(button: HTMLButtonElement) {
       );
     case 'guest':
       return guestbook(en);
-    case 'studyDoor':
-      location.hash = 'study';
+    case 'livingDoor':
+      location.hash = 'living';
       return;
     case 'diary':
     case 'oldest':
