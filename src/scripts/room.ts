@@ -51,6 +51,11 @@ async function syncTV() {
     film.disabled = true;
     try {
       await scene.decode();
+      // Decoding alone doesn't mean the room has been painted. Give the
+      // browser a full frame to display it before starting TV requests.
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
       if (!film.isConnected || reader.open) return;
       const { television } = await import('./television');
       if (!film.isConnected || reader.open) return;
