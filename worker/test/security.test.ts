@@ -230,7 +230,7 @@ test('an owner can read and republish a research article without an essay cover'
   }
 });
 
-test('guestbook requires moderation before publication', async () => {
+test('legacy guestbook submissions stay private until approved', async () => {
   const env = makeEnv();
   const token = 'a'.repeat(64);
   await env.STORAGE.put('session:' + token, JSON.stringify({token:'fake', expires:Date.now()+100000}));
@@ -250,5 +250,29 @@ test('guestbook requires moderation before publication', async () => {
   assert.equal((await send('/manage',{id,action:'approve'},true)).status,200);
   assert.deepEqual((await (await send('')).json()).entries,[pending]);
   assert.equal((await send('/manage',{id,action:'remove'},true)).status,200);
+  assert.deepEqual((await (await send('')).json()).entries,[]);
+});
+
+test('guestbook publishes immediately and restricts deletion to the owner', async () => {
+  const env = makeEnv();
+  const token = 'b'.repeat(64);
+  await env.STORAGE.put('session:' + token, JSON.stringify({token:'fake', expires:Date.now()+100000}));
+  const send = (path:string, data?:object, owner=false) => worker.fetch(new Request('https://test.example/guestbook'+path,{
+    method:data?'POST':'GET',
+    headers:{Origin:'https://coserbally.github.io','Content-Type':'application/json',...(owner?{Authorization:'Bearer '+token}:{})},
+    body: JSON.stringify(data),
+  }),env);
+  const input = {name:'',message:'你好 🌙',publish:true};
+  const response = await send('',input);
+  assert.equal(response.status,201);
+  const {entry} = await response.json();
+  assert.equal(entry.message,input.message);
+  assert.equal(entry.name,'');
+  assert.deepEqual((await (await send('')).json()).entries,[entry]);
+  assert.deepEqual((await (await send('/manage',undefined,true)).json()).entries,[]);
+  assert.equal((await send('',input)).status,429);
+  const remove = {id:entry.id,action:'remove'};
+  assert.equal((await send('/manage',remove)).status,401);
+  assert.equal((await send('/manage',remove,true)).status,200);
   assert.deepEqual((await (await send('')).json()).entries,[]);
 });

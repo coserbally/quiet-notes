@@ -575,6 +575,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
       name: z.string().trim().max(36),
       message: z.string().trim().min(1).max(500),
       website: z.literal('').optional(),
+      publish: z.literal(true).optional(),
     }).strict().parse(await bodyJson(request));
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     const quota = 'guest-rate:' + ip;
@@ -582,10 +583,11 @@ async function routes(request: Request, env: Env): Promise<Response> {
     await env.STORAGE.put(quota, '1', { expirationTtl: 60 });
     // Reverse timestamps keep newest entries first across paginated KV lists.
     const id = (9999999999999 - Date.now()) + '-' + crypto.randomUUID();
-    await env.STORAGE.put('guest:pending:' + id, JSON.stringify({
-      name: entry.name, message: entry.message, created: new Date().toISOString(),
-    }));
-    return json({ pending: true }, 202);
+    const record = { name: entry.name, message: entry.message, created: new Date().toISOString() };
+    // Older pages still promise review before publication.
+    const prefix = entry.publish ? 'guest:public:' : 'guest:pending:';
+    await env.STORAGE.put(prefix + id, JSON.stringify(record));
+    return entry.publish ? json({ entry: { id, ...record } }, 201) : json({ pending: true }, 202);
   }
   const { session, bearer } = await requireSession(request, env);
   if (route === '/guestbook/manage' && request.method === 'GET')
