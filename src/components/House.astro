@@ -4,6 +4,12 @@ import '../styles/house.css';
 import { entrance, rooms } from '../scripts/house';
 const images = import.meta.glob<{default: ImageMetadata}>('../assets/room/*-{iso,elevation}.webp', { eager: true });
 const source = (key:string) => images['../assets/room/'+key+'.webp'].default.src;
+const step = 360 / rooms.length;
+const half = Math.PI / rooms.length;
+const edge = (radius: number, side: number) =>
+  `${side * radius * Math.sin(half)} ${-radius * Math.cos(half)}`;
+const sector = `M ${edge(114, -1)} A 114 114 0 0 1 ${edge(114, 1)}
+  L ${edge(33, 1)} A 33 33 0 0 0 ${edge(33, -1)} Z`;
 const oldest = (await moments()).at(-1);
 ---
 <div id="pan">
@@ -13,14 +19,27 @@ const oldest = (await moments()).at(-1);
   </div>
 </div>
 <nav id="room-picker" aria-label="选择房间">
-  {rooms.map(room => (
-    <a
-      href={'#' + room.key}
-      data-src={source(room.key + '-iso')}
-      data-front={source(room.key + '-elevation')}
-      aria-current={room === entrance ? 'location' : undefined}
-    >
-      {room.zh}
-    </a>
-  ))}
+  <svg viewBox="-120 -120 240 240" xmlns="http://www.w3.org/2000/svg">
+    {rooms.map((room, index) => {
+      const angle = step * index;
+      const radians = angle * Math.PI / 180;
+      return (
+        <a
+          href={'#' + room.key}
+          data-src={source(room.key + '-iso')}
+          data-front={source(room.key + '-elevation')}
+          aria-current={room === entrance ? 'location' : undefined}
+          aria-label={room.zh}
+        >
+          <path d={sector} transform={`rotate(${angle})`} />
+          <text x={73 * Math.sin(radians)} y={-73 * Math.cos(radians)} dy="0.35em" text-anchor="middle">{room.zh}</text>
+        </a>
+      );
+    })}
+    <g aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+      <circle r="27" stroke-opacity=".36" stroke-width="1"/>
+      <path d="M-12 -1 0 -12 12 -1 M-9 -3V10H-3V2H3V10H9V-3"/>
+      <path class="needle" d="M-4 -28 0 -34 4 -28Z" fill="currentColor" stroke="none"/>
+    </g>
+  </svg>
 </nav>

@@ -2,65 +2,57 @@
   display: none;
 }
 main {
-  --picker-left: max(env(safe-area-inset-left), clamp(8px, 2.4vw, 36px));
-  --picker-width: clamp(58px, 7vw, 80px);
+  --picker-left: max(env(safe-area-inset-left), clamp(12px, 2.4vw, 36px));
+  --picker-top: max(env(safe-area-inset-top), clamp(12px, 4dvh, 32px));
+  --picker-width: clamp(176px, 17vw, 240px);
   --picker-space: calc(var(--picker-left) + var(--picker-width) + 8px);
-}
-main:lang(en) {
-  --picker-width: clamp(78px, 9vw, 110px);
 }
 #room-picker {
   position: absolute;
-  top: max(env(safe-area-inset-top), clamp(8px, 4dvh, 32px));
+  top: var(--picker-top);
   left: var(--picker-left);
   z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   width: var(--picker-width);
-  padding: 4px;
-  border: 1px solid #ffedcc40;
-  border-radius: 24px;
-  background: #251d18cc;
-  backdrop-filter: blur(16px);
-  box-shadow: 0 4px 24px #170c061f;
+  border-radius: 50%;
+  color: #f1ce94;
+  background: radial-gradient(circle, #463527, #251d18 65%);
+  box-shadow: inset 0 0 0 1px #ffedcc52, 0 6px 24px #130b063b;
+}
+#room-picker svg {
+  display: block;
+  width: 100%;
 }
 #room-picker a {
-  display: grid;
-  place-items: center;
-  min-height: clamp(30px, 11dvh, 42px);
   color: #fff5e4;
-  text-decoration: none;
-  text-align: center;
-  font-size: clamp(14px, 1.25vw, 16px);
-  line-height: 1.15;
-  border-radius: 20px;
+  cursor: pointer;
 }
-#room-picker a:lang(en) {
-  font-size: clamp(12px, 1.1vw, 14px);
+#room-picker a path {
+  fill: #30251e;
+  stroke: #8d7355;
+  stroke-width: .7;
+  transition: fill .18s;
 }
-#room-picker a[href='#entry'] {
-  position: relative;
-  margin-bottom: 10px;
+#room-picker text {
+  font-size: 18px;
+  fill: currentColor;
+  pointer-events: none;
+  user-select: none;
 }
-#room-picker a[href='#entry']::after {
-  content: '';
-  position: absolute;
-  bottom: -6px;
-  width: 60%;
-  height: 1px;
-  background: #ffedcc47;
-}
-#room-picker a:hover {
-  background: #fff5e423;
-}
-#room-picker a:focus-visible {
-  outline: 2px solid #ffdf9f;
-}
+#room-picker text:lang(en) { font-size: 14px; }
+#room-picker a:hover path { fill: #5a4130; }
 #room-picker a[aria-current] {
   color: #352416;
-  background: #f6dfb9;
   font-weight: 600;
+}
+#room-picker a[aria-current] path { fill: #f6dfb9; }
+#room-picker a:focus-visible { outline: none; }
+#room-picker a:focus-visible path {
+  stroke: #fff4bf;
+  stroke-width: 3;
+}
+#room-picker .needle {
+  transform: rotate(var(--angle, 0deg));
+  transition: transform .32s ease-out;
 }
 #room-menu {
   z-index: 3;
@@ -81,7 +73,7 @@ main #pan {
 }
 /* The isometric artwork has a 10% margin on either side. */
 main:not(.front-view) #pan {
-  left: max(0px, (var(--picker-space) - 10vw) / 0.9);
+  left: clamp(0px, 2 * var(--picker-space) + 80dvh - 100vw, var(--picker-space));
 }
 .front-view #pan {
   left: var(--picker-space);
@@ -91,8 +83,13 @@ main:not(.front-view) #pan {
   aspect-ratio: 16/9;
 }
 @media (orientation: portrait) {
+  main:not(.front-view) #pan, main.front-view #pan {
+    top: calc(var(--picker-top) + var(--picker-width) + 8px);
+    left: 0;
+  }
+  #camera { width: min(100vw, 100dvh - var(--picker-top) - var(--picker-width) - 8px); }
   .front-view #camera {
-    width: max(100vw, 112dvh);
+    width: max(100vw, min(112dvh, (100dvh - var(--picker-top) - var(--picker-width) - 8px) * 16 / 9));
   }
 }
 #scene {

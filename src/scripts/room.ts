@@ -72,7 +72,7 @@ async function syncTV() {
   tv.setVisible(true);
 }
 const picker = document.querySelector<HTMLElement>('#room-picker')!;
-const roomLinks = picker.querySelectorAll<HTMLAnchorElement>('a');
+const roomLinks = picker.querySelectorAll<SVGAElement>('a');
 const menu = document.querySelector<HTMLDetailsElement>('#room-menu')!;
 const trigger = menu.querySelector('summary')!;
 const switchView = menu.querySelector('button')!;
@@ -165,11 +165,12 @@ function renderRoom() {
   main.dataset.room = room.key;
   menu.open = false;
   tip.hidden = true;
-  const current = picker.querySelector<HTMLAnchorElement>(
+  const current = picker.querySelector<SVGAElement>(
     `a[href="#${room.key}"]`,
   )!;
   picker.querySelector('[aria-current]')?.removeAttribute('aria-current');
   current.setAttribute('aria-current', 'location');
+  picker.style.setProperty('--angle', 360 * rooms.indexOf(room) / rooms.length + 'deg');
   main.classList.toggle('front-view', frontView);
   camera.classList.toggle('dim', toggles.has(room.key + 'lamp'));
   scene.alt = say(room.zh, room.en);
@@ -314,7 +315,11 @@ function localize(language: 'zh' | 'en') {
   );
   labels = makeLabels();
   picker.ariaLabel = say('选择房间', 'Choose room');
-  rooms.forEach((r, i) => (roomLinks[i].text = say(r.zh, r.en)));
+  rooms.forEach((r, i) => {
+    const link = roomLinks[i];
+    link.setAttribute('aria-label', say(r.zh, r.en));
+    link.querySelector('text')!.textContent = say(r.zh, r.en.replace(' room', ''));
+  });
   renderRoom();
   relabelShelf(en);
   if (active === 'desk') display();
