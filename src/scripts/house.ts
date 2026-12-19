@@ -15,6 +15,7 @@ export const rooms: { key: string; zh: string; en: string; spots: Spot[] }[] = [
     en: 'Entrance',
     spots: [
       ['home', 39, 37, 36, 44, '返回首页', 'Return home'],
+      ['phone', 28.9, 36.7, 21.6, 31, '给我发邮件', 'Email me'],
       ['guest', 27.5, 55.5, 16, 61, '查看留言', 'Read messages'],
       ['pen', 33.5, 53.5, 20.6, 60, '写留言', 'Write a message'],
       ['livingDoor', 70, 43, 79, 44, '去客厅', 'Enter living room'],
