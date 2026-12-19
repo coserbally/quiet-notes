@@ -7,7 +7,7 @@ interface KV {
     options?: { expirationTtl?: number },
   ): Promise<void>;
   delete(key: string): Promise<void>;
-  list(options: { prefix: string }): Promise<{ keys: { name: string }[] }>;
+  list(options: { prefix: string; cursor?: string; limit?: number }): Promise<{ keys: { name: string }[]; cursor?: string; list_complete?: boolean }>;
 }
 interface Env {
   AI: { run(model: string, input: { text: string; source_lang: string; target_lang: string }): Promise<{ translated_text?: string }> };
@@ -333,6 +333,18 @@ async function checkExpected(file: any, expected: string) {
       'Content changed on another device. Reopen it before editing.',
     );
 }
+async function guestPage(storage: KV, state: 'public' | 'pending', url: URL) {
+  const prefix = 'guest:' + state + ':';
+  const cursor = url.searchParams.get('cursor') || undefined;
+  const page = await storage.list({prefix, cursor, limit: 25});
+  const entries = await Promise.all(page.keys.map(async ({name}) => {
+    if (!name.startsWith(prefix)) return null;
+    const raw = await storage.get(name);
+    return raw ? {id: name.slice(prefix.length), ...JSON.parse(raw)} : null;
+  }));
+  return json({ entries: entries.filter(Boolean), cursor: page.list_complete ? null : page.cursor || null });
+}
+
 async function routes(request: Request, env: Env): Promise<Response> {
   const u = new URL(request.url);
   const route = u.pathname;
@@ -553,7 +565,46 @@ async function routes(request: Request, env: Env): Promise<Response> {
       302,
     );
   }
+  if (route === '/guestbook' && request.method === 'GET')
+    return guestPage(env.STORAGE, 'public', u);
+  if (route === '/guestbook' && request.method === 'POST') {
+    if (!request.headers.has('Origin') || !request.headers.get('Content-Type')?.startsWith('application/json'))
+      throw new HttpError(403, 'Origin and JSON required');
+    if (Number(request.headers.get('Content-Length')) > 8192) throw new HttpError(413, 'Message too long');
+    const entry = z.object({
+      name: z.string().trim().max(36),
+      message: z.string().trim().min(1).max(500),
+      website: z.literal('').optional(),
+    }).strict().parse(await bodyJson(request));
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const quota = 'guest-rate:' + ip;
+    if (await env.STORAGE.get(quota)) throw new HttpError(429, 'Too many messages');
+    await env.STORAGE.put(quota, '1', { expirationTtl: 60 });
+    // Reverse timestamps keep newest entries first across paginated KV lists.
+    const id = (9999999999999 - Date.now()) + '-' + crypto.randomUUID();
+    await env.STORAGE.put('guest:pending:' + id, JSON.stringify({
+      name: entry.name, message: entry.message, created: new Date().toISOString(),
+    }));
+    return json({ pending: true }, 202);
+  }
   const { session, bearer } = await requireSession(request, env);
+  if (route === '/guestbook/manage' && request.method === 'GET')
+    return guestPage(env.STORAGE, 'pending', u);
+  if (route === '/guestbook/manage' && request.method === 'POST') {
+    const {id, action} = z.object({
+      id: z.string().regex(/^\d{13}-[a-f0-9-]{36}$/),
+      action: z.enum(['approve', 'reject', 'remove']),
+    }).parse(await bodyJson(request));
+    const pending = 'guest:pending:' + id;
+    const published = 'guest:public:' + id;
+    if (action === 'approve') {
+      const raw = await env.STORAGE.get(pending);
+      if (!raw) throw new HttpError(404, 'Message not found');
+      await env.STORAGE.put(published, raw);
+    }
+    await env.STORAGE.delete(action === 'remove' ? published : pending);
+    return json({ok:true});
+  }
   if (route === '/session') return json({ owner: true });
   if (route === '/logout' && request.method === 'POST') {
     await env.STORAGE.delete(`session:${bearer}`);
@@ -739,7 +790,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
         expectedSha:z.string(),
         items:z.array(z.object({
           id:z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
-          kind:z.enum(['books','music','film','desk','cabinet']),
+          kind:z.enum(['books','music','film','desk','cabinet','dining','kitchen']),
           name:z.string().trim().min(1).max(180),
           image:z.string().regex(/^$|^\/uploads\/[\w-]+\.(?:jpg|png|webp|gif)$/),
           link:z.string().trim().max(2048).refine(s=>!s || /^\/uploads\/[\w-]+\.(mp4|webm)$/.test(s) || /^posts\/[\w-]+\/$/.test(s) || (/^https?:\/\//i.test(s)&&URL.canParse(s))),
@@ -756,8 +807,8 @@ async function routes(request: Request, env: Env): Promise<Response> {
       const files: {path:string;sha?:string;content?:string}[]=[];
       const video=input.videoUpload;
       if(video){
-        const target=items.find(i=>i.id===video.id && i.kind==='film');
-        if(!target)throw new HttpError(400,'Missing film');
+        const target=items.find(i=>i.id===video.id && ['film','dining','kitchen'].includes(i.kind));
+        if(!target)throw new HttpError(400,'Missing video target');
         validateVideo(video);
         target.link='/uploads/'+crypto.randomUUID()+(video.mime==='video/mp4'?'.mp4':'.webm');
         const blob=await github(env,session.token,repoPath(env)+'/git/blobs','POST',{encoding:'base64',content:video.data});

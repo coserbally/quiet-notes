@@ -23,16 +23,20 @@ export async function manageRoom(
   d.id = 'room-edit';
   d.className = 'panel';
   const choices = {
+    dining: t('餐厅 · 美食与生活', 'Dining · Meals & memories'),
+    kitchen: t('厨房 · 食谱与咖啡', 'Kitchen · Recipes & coffee'),
     books: t('书籍与论文', 'Books & papers'),
     music: t('音乐', 'Music'),
     film: t('影视', 'Film & video'),
     desk: t('桌上相册 · 每张照片一页', 'Photo album · One photo per page'),
     cabinet: t('纪念品与照片', 'Keepsakes & photos'),
   };
-  d.innerHTML = `<header style="display:flex;justify-content:space-between"><h2>${t('私人收藏', 'My Room')}</h2><button aria-label="${t('关闭', 'Close')}">×</button></header>
+  const dedicated = category === 'dining' || category === 'kitchen';
+  const sections = Object.entries(choices).filter(([key]) => !dedicated || key === category);
+  d.innerHTML = `<header style="display:flex;justify-content:space-between"><h2>${dedicated ? choices[category] : t('私人收藏', 'My Room')}</h2><button aria-label="${t('关闭', 'Close')}">×</button></header>
  <p>${t('保存后，收藏将在网站上公开展示。', 'Saved items will be publicly visible.')}</p>
  <form>
- <label>${t('类别', 'Category')}<select name="kind">${Object.entries(choices)
+ <label>${t('类别', 'Category')}<select name="kind">${sections
    .map(([k, v]) => '<option value="' + k + '">' + v + '</option>')
    .join('')}</select></label>
  <label>${t('收藏名称', 'Name')}<input name="name" maxlength="180" required pattern=".*\\S.*"></label>
@@ -58,9 +62,9 @@ export async function manageRoom(
   const film = form.querySelector<HTMLElement>('#film-upload')!;
   const clip = film.querySelector('input')!;
   function syncFilm() {
-    film.hidden = field('kind').value !== 'film';
+    film.hidden = !['film', 'dining', 'kitchen'].includes(field('kind').value);
     if (film.hidden) clip.value = '';
-    field('link').required = !film.hidden && !clip.files?.length;
+    field('link').required = field('kind').value === 'film' && !clip.files?.length;
   }
   field('kind').onchange = clip.onchange = syncFilm;
   let current: Entry | undefined,
@@ -106,7 +110,7 @@ export async function manageRoom(
       const file = entry && input.files?.[0];
       const photo = file ? await compress(file) : null;
       if (photo) URL.revokeObjectURL(photo.url);
-      const movie = entry?.kind === 'film' && clip.files?.[0];
+      const movie = entry && !film.hidden && clip.files?.[0];
       let videoUpload;
       if (movie && entry) {
         if (!movie.size || movie.size > 10 * 1024 * 1024)
@@ -174,7 +178,7 @@ export async function manageRoom(
       entry,
     );
   };
-  for (const [kind, label] of Object.entries(choices)) {
+  for (const [kind, label] of sections) {
     const list = items.filter((i) => i.kind === kind);
     if (!list.length) continue;
     const title = document.createElement('h3');

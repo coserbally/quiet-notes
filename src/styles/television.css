@@ -55,9 +55,6 @@
       #51250f
     );
 }
-main:not(.ready) ~ #tv {
-  opacity: 0;
-}
 #tv:not(.moving) {
   transition: opacity 1s;
 }
@@ -500,7 +497,10 @@ main:not(.ready) ~ #tv {
 }
 /* Reveal the full interactive case only as the camera approaches. */
 #tv.angled {
-  clip-path: inset(117px 278px 159px 55px round 106px);
+  clip-path: inset(117px 278px 159px 55px);
+}
+#tv.angled .glass {
+  border-radius: 0;
 }
 #tv.near {
   clip-path: inset(-100px -100px -350px round 0);

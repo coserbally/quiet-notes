@@ -1,89 +1,88 @@
-export function house(setStudy: (visible: boolean) => void) {
-  const main = document.querySelector('main')!;
-  const picker = main.querySelector<HTMLSelectElement>('#room-picker select')!;
-  const wings = [...main.querySelectorAll<HTMLElement>('[data-wing]')];
-  const words = [...main.querySelectorAll<HTMLElement>('[data-en]')].map(
-    (el) => ({
-      el,
-      zh: el.textContent!,
-      en: el.dataset.en!,
-    }),
-  );
-  let english = false;
-  let timer = 0;
-  const localize = (en: boolean) => {
-    english = en;
-    for (const word of words) word.el.textContent = en ? word.en : word.zh;
-    picker.ariaLabel = en ? 'Choose room' : '选择房间';
-  };
-  picker.onchange = () => {
-    location.hash = picker.value;
-  };
-  function showView() {
-    const room = wings.find((wing) => !wing.hidden);
-    if (!room) return;
-    const image = room.querySelector('img')!;
-    const front = main.classList.contains('front-view');
-    const source = front ? image.dataset.front! : image.dataset.src!;
-    if (image.getAttribute('src') !== source) image.src = source;
-    room.scrollLeft = (room.scrollWidth - room.clientWidth) / 2;
-  }
-  function enter() {
-    const room = wings.find((el) => '#' + el.dataset.wing === location.hash);
-    const key = room?.dataset.wing ?? 'study';
-    picker.value = key;
-    if (main.dataset.room === key) return;
-    const previous = main.dataset.room;
-    main.dataset.room = key;
-    clearTimeout(timer);
-    for (const dialog of document.querySelectorAll<HTMLDialogElement>(
-      'dialog[open]',
-    ))
-      dialog.close();
-    for (const wing of wings) {
-      wing.hidden = wing !== room;
-      wing.querySelector<HTMLElement>('.house-note')!.hidden = true;
-    }
-    showView();
-    setStudy(!room);
-    if (previous) {
-      picker.focus({ preventScroll: true });
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const from =
-          key === 'cellar' || previous === 'observatory'
-            ? '0 8%'
-            : key === 'observatory' || previous === 'cellar'
-              ? '0 -8%'
-              : '5% 0';
-        (room ?? main.querySelector('#pan')!).animate(
-          [
-            { opacity: 0, translate: from, scale: 0.94 },
-            { opacity: 1, translate: '0 0', scale: 1 },
-          ],
-          { duration: 650, easing: 'cubic-bezier(.2,.65,.2,1)' },
-        );
-      }
-    }
-  }
-  for (const button of main.querySelectorAll<HTMLButtonElement>(
-    '.spot[data-action]',
-  )) {
-    button.onclick = () => {
-      const wing = button.closest<HTMLElement>('.wing')!;
-      const note = wing.querySelector<HTMLElement>('.house-note')!;
-      const clock = button.dataset.action === 'clock';
-      if (!clock) wing.classList.add('found');
-      note.textContent = clock
-        ? new Date().toLocaleTimeString(english ? 'en' : 'zh-CN')
-        : english
-          ? 'A tiny rocket! Tap it to fly to the observatory.'
-          : '找到一枚小火箭！点它飞往观星阁。';
-      note.hidden = false;
-      clearTimeout(timer);
-      timer = window.setTimeout(() => (note.hidden = true), 4200);
-    };
-  }
-  window.addEventListener('hashchange', enter);
-  enter();
-  return { localize, showView };
-}
+// Percentages relative to the artwork, first isometric, then front elevation.
+type Spot = [
+  action: string,
+  x: number,
+  y: number,
+  frontX: number,
+  frontY: number,
+  zh: string,
+  en: string,
+];
+export const rooms: { key: string; zh: string; en: string; spots: Spot[] }[] = [
+  {
+    key: 'living',
+    zh: '客厅',
+    en: 'Living room',
+    spots: [
+      ['film', 68.5, 43, 70, 41, '电视 · 影像收藏', 'Television'],
+      ['music', 79, 55, 89, 53, '唱片机', 'Turntable'],
+      ['cabinet', 57.5, 43, 52, 53, '私人收藏', 'Keepsakes'],
+      ['lamp', 49, 34, 40, 37, '落地灯', 'Floor lamp'],
+    ],
+  },
+  {
+    key: 'dining',
+    zh: '餐厅',
+    en: 'Dining room',
+    spots: [
+      ['dining', 49, 53, 49, 57, '餐桌记忆', 'Meals & memories'],
+      ['photo', 56, 57, 54, 62, '餐桌照片', 'Dining photos'],
+      ['lamp', 18, 44, 7, 35, '落地灯', 'Floor lamp'],
+    ],
+  },
+  {
+    key: 'kitchen',
+    zh: '厨房',
+    en: 'Kitchen',
+    spots: [
+      ['kitchen', 67, 53, 77, 55, '食谱', 'Recipes'],
+      ['coffee', 77, 57, 90, 52, '煮咖啡', 'Brew coffee'],
+      ['lamp', 31, 43, 26, 38, '橱柜灯', 'Counter light'],
+    ],
+  },
+  {
+    key: 'entry',
+    zh: '玄关',
+    en: 'Entrance',
+    spots: [
+      ['home', 39, 37, 36, 44, '返回首页', 'Return home'],
+      ['guest', 29, 55, 18, 61, '公开留言簿', 'Guestbook'],
+      ['studyDoor', 70, 43, 79, 44, '去书房', 'Enter study'],
+    ],
+  },
+  {
+    key: 'study',
+    zh: '书房',
+    en: 'Study',
+    spots: [
+      ['books', 48, 29, 51, 30, '研究书架', 'Research shelf'],
+      ['drawer', 25, 63, 10, 70, '抽屉 · 方块游戏', 'Drawer · Blocks'],
+      ['globe', 67, 45, 73, 49, '漫步世间', 'Travel the world'],
+      ['computer', 53, 40, 52, 46, '星球导航', 'Planet navigation'],
+    ],
+  },
+  {
+    key: 'bath',
+    zh: '浴室',
+    en: 'Bathroom',
+    spots: [
+      ['water', 39, 41, 32, 47, '浴缸放水', 'Run the tap'],
+      ['mirror', 64, 30, 58, 27, '镜面雾气', 'Mist the mirror'],
+      ['lamp', 49, 19, 53, 14, '浴室灯', 'Light'],
+    ],
+  },
+  {
+    key: 'bedroom',
+    zh: '卧室',
+    en: 'Bedroom',
+    spots: [
+      ['cabinet', 26, 44, 23, 46, '衣柜 · 旧物', 'Wardrobe · Keepsakes'],
+      ['oldest', 29, 62, 16, 75, '最早的随手记', 'First memory'],
+      ['drawer', 51, 72, 70, 76, '童年游戏', 'Childhood game'],
+      ['clock', 53, 47, 49, 58, '床头钟', 'Clock'],
+      ['lamp', 82, 56, 90, 51, '床头灯', 'Bedside lamp'],
+      ['desk', 68, 32, 70, 26, '旧相册', 'Photo album'],
+      ['diary', 80, 63, 94, 61, '床头日记', 'Diary'],
+    ],
+  },
+];

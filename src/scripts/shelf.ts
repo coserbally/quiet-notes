@@ -99,7 +99,7 @@ function labelCase() {
 }
 export function openShelf(
   volumes: Volume[],
-  origin: SVGGraphicsElement,
+  origin: HTMLElement,
   activate: (kind: 'desk' | 'music' | 'cabinet') => void,
 ) {
   titles = [];
@@ -138,14 +138,8 @@ export function openShelf(
         activate(button.dataset.object as 'desk' | 'music' | 'cabinet');
     });
   relabelShelf(english);
-  const svg = origin.ownerSVGElement!;
-  const bounds = svg
-    .querySelector<SVGPolygonElement>('#cut-books polygon')!
-    .getBBox();
-  const center = new DOMPoint(
-    bounds.x + bounds.width / 2,
-    bounds.y + bounds.height / 2,
-  ).matrixTransform(svg.getScreenCTM()!);
+  const bounds = origin.getBoundingClientRect();
+  const center = {x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2};
   rack.style.setProperty('--dx', center.x - innerWidth / 2 + 'px');
   rack.style.setProperty('--dy', center.y - innerHeight / 2 + 'px');
   rack.showModal();

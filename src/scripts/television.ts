@@ -1,6 +1,6 @@
 type Film = { name: string; src: string; cover?: string };
 export function television(
-  scene: SVGSVGElement,
+  scene: HTMLElement,
   say: (cn: string, en: string) => string,
 ) {
   const tv = document.querySelector<HTMLElement>('#tv')!;
@@ -46,23 +46,18 @@ export function television(
       (innerHeight * 0.93) / height,
       1.32,
     );
-    // In the angled view the atlas supplies the cabinet and its occlusion.
-    // Align the 667 × 424 glass (offset 55,117) with the painted screen.
-    const x = near
-      ? (innerWidth - 1000 * scale) / 2
-      : r.left + r.width * (front ? 1147 / 1672 : 679 / 900);
-    const y = near
-      ? (innerHeight - height * scale) / 2
-      : r.top + r.height * (front ? 421 / 941 : 322 / 900);
-    const sx = near
-      ? scale
-      : (r.width * (front ? 280 / 1672 : 105 / 900)) / 1000;
-    const sy = near
-      ? scale
-      : (r.height * (front ? 196 / 941 : 109 / 900)) / 700;
-    const angle = near || front ? 0 : 11;
-    tv.style.transform = `translate(${x}px,${y}px) scale(${sx},${sy}) skewY(${angle}deg)`;
-    tv.classList.toggle('angled', !near && !front);
+    // In room view only the glass is visible. Project it onto the painted TV.
+    tv.classList.toggle('angled', !near);
+    if (near) {
+      tv.style.transform = `translate(${(innerWidth - 1000 * scale) / 2}px,${(innerHeight - height * scale) / 2}px) scale(${scale})`;
+      return;
+    }
+    const sx = (r.width * (front ? 0.242 : 0.138)) / 667;
+    const sy = (r.height * (front ? 0.239 : 0.099)) / 424;
+    const skew = front ? 0 : sx * 0.574;
+    const x = r.left + r.width * (front ? 0.583 : 0.617);
+    const y = r.top + r.height * (front ? 0.294 : 0.344);
+    tv.style.transform = `matrix(${sx},${skew},0,${sy},${x - 55 * sx},${y - 117 * sy - 55 * skew})`;
   }
   let frame = 0,
     until = 0;
@@ -97,7 +92,7 @@ export function television(
     else {
       hideMenu();
       tray(false);
-      scene.querySelector<SVGGElement>('#film')?.focus({ preventScroll: true });
+      scene.querySelector<HTMLElement>('#film')?.focus({ preventScroll: true });
       settle = window.setTimeout(() => {
         tv.classList.remove('moving');
         shade.hidden = true;
@@ -483,19 +478,21 @@ export function television(
     if (e.persisted) {
       focus(false);
       void audio?.resume();
-      enter();
+      if (!tv.hidden) enter();
+      else video.removeAttribute('src');
     }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) video.pause();
     else start();
   });
-  enter();
+  tv.hidden = true;
   function setVisible(visible: boolean) {
     if (tv.hidden === !visible) return;
     if (!visible && near) focus(false);
     tv.hidden = !visible;
-    if (visible) void start();
+    if (visible && !video.hasAttribute('src')) enter();
+    else if (visible) void start();
     else video.pause();
   }
   return { near: () => near, approach: () => focus(true), track, setVisible };
