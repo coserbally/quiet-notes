@@ -10,6 +10,16 @@ type Spot = [
 ];
 export const rooms: { key: string; zh: string; en: string; spots: Spot[] }[] = [
   {
+    key: 'entry',
+    zh: '玄关',
+    en: 'Entrance',
+    spots: [
+      ['home', 39, 37, 36, 44, '返回首页', 'Return home'],
+      ['guest', 29, 55, 18, 61, '公开留言簿', 'Guestbook'],
+      ['studyDoor', 70, 43, 79, 44, '去书房', 'Enter study'],
+    ],
+  },
+  {
     key: 'living',
     zh: '客厅',
     en: 'Living room',
@@ -18,16 +28,6 @@ export const rooms: { key: string; zh: string; en: string; spots: Spot[] }[] = [
       ['music', 79, 55, 89, 53, '唱片机', 'Turntable'],
       ['cabinet', 57.5, 43, 52, 53, '私人收藏', 'Keepsakes'],
       ['lamp', 49, 34, 40, 37, '落地灯', 'Floor lamp'],
-    ],
-  },
-  {
-    key: 'dining',
-    zh: '餐厅',
-    en: 'Dining room',
-    spots: [
-      ['dining', 49, 53, 49, 57, '餐桌记忆', 'Meals & memories'],
-      ['photo', 56, 57, 54, 62, '餐桌照片', 'Dining photos'],
-      ['lamp', 18, 44, 7, 35, '落地灯', 'Floor lamp'],
     ],
   },
   {
@@ -41,13 +41,13 @@ export const rooms: { key: string; zh: string; en: string; spots: Spot[] }[] = [
     ],
   },
   {
-    key: 'entry',
-    zh: '玄关',
-    en: 'Entrance',
+    key: 'dining',
+    zh: '餐厅',
+    en: 'Dining room',
     spots: [
-      ['home', 39, 37, 36, 44, '返回首页', 'Return home'],
-      ['guest', 29, 55, 18, 61, '公开留言簿', 'Guestbook'],
-      ['studyDoor', 70, 43, 79, 44, '去书房', 'Enter study'],
+      ['dining', 49, 53, 49, 57, '餐桌记忆', 'Meals & memories'],
+      ['photo', 56, 57, 54, 62, '餐桌照片', 'Dining photos'],
+      ['lamp', 18, 44, 7, 35, '落地灯', 'Floor lamp'],
     ],
   },
   {
