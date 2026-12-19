@@ -39,11 +39,11 @@ main:lang(en) {
 #room-picker a:lang(en) {
   font-size: clamp(12px, 1.1vw, 14px);
 }
-#room-picker a[href="#entry"] {
+#room-picker a[href='#entry'] {
   position: relative;
   margin-bottom: 10px;
 }
-#room-picker a[href="#entry"]::after {
+#room-picker a[href='#entry']::after {
   content: '';
   position: absolute;
   bottom: -6px;
@@ -146,6 +146,29 @@ main:not(.front-view) #pan {
 #spots button:is(:hover, :focus-visible) {
   z-index: 1;
 }
+/* Extend touch targets away from the seam between the pages and pen. */
+#spots :is(#guest, #pen) {
+  --half: 3cqw;
+  width: max(38px, 2 * var(--half));
+  border-radius: 8px;
+}
+.front-view #spots :is(#guest, #pen) {
+  --half: 2.3cqw;
+}
+#spots #guest {
+  translate: calc(-100% + var(--half)) -50%;
+}
+#spots #pen {
+  translate: calc(-1 * var(--half)) -50%;
+}
+#spots #guest::before {
+  position: absolute;
+  right: calc(var(--half) - 3px);
+}
+#spots #pen::before {
+  position: absolute;
+  left: calc(var(--half) - 3px);
+}
 #spots #film {
   width: 14%;
   height: 14%;
@@ -212,7 +235,7 @@ output {
   overflow: auto;
   overflow-wrap: anywhere;
 }
-#guestbook :is(input, textarea, button:not(.close)) {
+#guestbook :is(input, textarea, button:not(.close)):not([hidden]) {
   display: block;
   font: inherit;
   color: inherit;

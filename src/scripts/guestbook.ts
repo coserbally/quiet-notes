@@ -32,6 +32,7 @@ function list(
           (pending ? '/manage' : '') +
           (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
       );
+      if (mode === 'read' && !root.closest('dialog[open]')) return;
       for (const entry of page.entries) {
         const row = element('section');
         row.append(
@@ -79,15 +80,22 @@ function list(
         }
         rows.append(row);
       }
+      // Append every public page as it arrives. Keep moderation paginated.
+      if (mode === 'read' && page.cursor) {
+        more.hidden = true;
+        return await load(page.cursor);
+      }
       status.textContent = rows.childElementCount
         ? ''
         : en
           ? 'No messages yet'
           : '暂无留言';
       more.hidden = !page.cursor;
+      more.textContent = en ? 'More' : '更多留言';
       more.onclick = () => load(page.cursor);
     } catch {
       status.textContent = error;
+      more.textContent = en ? 'Retry' : '重试';
       more.hidden = false;
       more.onclick = () => load(cursor);
     } finally {
@@ -118,7 +126,7 @@ export function review(root: HTMLElement, api: Api, en: boolean) {
   show(true);
 }
 
-export function guestbook(en: boolean) {
+export function guestbook(en: boolean, mode: 'read' | 'write') {
   const dialog = document.querySelector<HTMLDialogElement>('#guestbook')!;
   const api: Api = async (path, options) => {
     const response = await fetch(
@@ -134,6 +142,15 @@ export function guestbook(en: boolean) {
   close.ariaLabel = en ? 'Close' : '关闭';
   close.onclick = () => dialog.close();
   title.id = 'guest-title';
+  dialog.replaceChildren(close, title);
+  if (mode === 'read') {
+    const entries = element('div');
+    dialog.append(entries);
+    dialog.showModal();
+    list(entries, api, en, 'read');
+    return;
+  }
+  title.textContent = en ? 'Write a message' : '写留言';
   const form = element('form'),
     name = element('input'),
     message = element('textarea'),
@@ -194,8 +211,7 @@ export function guestbook(en: boolean) {
       send.disabled = !message.value.trim();
     }
   };
-  const entries = element('div');
-  dialog.replaceChildren(close, title, form, entries);
-  list(entries, api, en, 'read');
+  message.autofocus = true;
+  dialog.append(form);
   dialog.showModal();
 }
