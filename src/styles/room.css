@@ -3,7 +3,7 @@
 }
 body {
   margin: 0;
-  background: #0f151d;
+  background: #242323;
   color: #fff2d5;
   font:
     16px Georgia,
@@ -16,127 +16,6 @@ main,
   position: absolute;
   inset: 0;
   overflow: hidden;
-}
-main {
-  opacity: 0;
-  transition: opacity 1s;
-  background: radial-gradient(ellipse, #312b23, #0f151d 69%);
-}
-main.ready {
-  opacity: 1;
-}
-#pan {
-  display: flex;
-  scrollbar-width: none;
-  overscroll-behavior: none;
-}
-#camera {
-  position: relative;
-  width: min(100vw, 100dvh);
-  aspect-ratio: 1;
-  flex: none;
-  margin: auto;
-  transform-origin: 0 0;
-  transition: transform 1.15s cubic-bezier(0.25, 0.66, 0.2, 1);
-}
-#scene {
-  display: block;
-  width: 100%;
-  height: 100%;
-  transition:
-    translate 0.8s,
-    filter 1.6s;
-  animation: enter 1.65s ease-out;
-  mask-image: linear-gradient(90deg, transparent, #000 1.8% 98.2%, transparent);
-}
-@keyframes enter {
-  from {
-    transform: scale(0.83);
-  }
-}
-main.front-view #camera {
-  width: min(100vw, 215dvh);
-  align-self: center;
-  aspect-ratio: 1672/941;
-}
-main.front-view #scene {
-  mask: none;
-  transform: scale(1.012);
-}
-main[data-focus] #pan {
-  overflow: hidden;
-}
-main[data-time='night'] #scene {
-  filter: brightness(0.67) saturate(0.88);
-}
-main[data-time='dusk'] #scene {
-  filter: sepia(0.23) brightness(0.91);
-}
-.sky {
-  fill: #f78a32;
-  opacity: 0;
-  transition: all 2s;
-}
-[data-time='dusk'] .sky {
-  opacity: 0.23;
-}
-[data-time='night'] .sky {
-  opacity: 0.85;
-  fill: #0a1732;
-}
-.curtain {
-  transform-origin: 50% 0;
-  transform-box: fill-box;
-  animation: breeze 9s ease-in-out infinite alternate;
-}
-@keyframes breeze {
-  to {
-    transform: skewX(0.85deg);
-  }
-}
-#scene [role] {
-  cursor: pointer;
-  outline: none;
-  transition: filter 0.6s;
-}
-@media (hover: hover) {
-  #scene [role]:hover {
-    filter: brightness(1.21);
-  }
-}
-#scene [role]:focus-visible {
-  filter: brightness(1.3);
-}
-.warmth,
-.disc {
-  opacity: 0;
-  transition: opacity 0.85s;
-}
-.lit .warmth {
-  opacity: 0.54;
-  mix-blend-mode: screen;
-}
-.lit[data-time='night'] .warmth {
-  opacity: 1;
-}
-main:not(.lit) #lamp {
-  filter: brightness(0.62) saturate(0.5);
-}
-[data-focus='music'] .disc {
-  opacity: 1;
-  animation: spin 4s linear infinite;
-}
-@keyframes spin {
-  to {
-    rotate: 360deg;
-  }
-}
-.spine g {
-  transition: translate 0.8s;
-}
-.spine.selected g,
-.spine:hover g {
-  translate: -4px 5px;
 }
 output {
   position: fixed;
@@ -319,13 +198,6 @@ figure:empty:not([data-kind='music'] figure) {
     animation: none !important;
   }
 }
-#music,
-#cabinet {
-  translate: var(--near, 0px 0px);
-  transition:
-    translate 0.9s ease-out,
-    filter 0.6s;
-}
 @media (max-width: 739px) {
   article {
     max-height: 53dvh;
@@ -336,21 +208,6 @@ figure:empty:not([data-kind='music'] figure) {
   }
   [data-kind='books'] figure:not(:has(img)) {
     width: 80px;
-  }
-}
-main:not(.front-view) #camera {
-  mask-image: linear-gradient(transparent, #000 2% 98%, transparent);
-}
-main:not(.front-view)[data-time='night'] {
-  background: #0a0e14;
-}
-/* Let touch users explore the full-width desk and both side cabinets. */
-@media (pointer: coarse) and (orientation: portrait) {
-  main.front-view:not([data-focus]) #pan {
-    overflow-x: auto;
-  }
-  main.front-view #camera {
-    width: max(100vw, 118dvh);
   }
 }
 #room-menu {
@@ -474,3 +331,4 @@ dialog[data-kind=desk] footer {background:#f6ebd5}
   dialog[data-kind=desk] article > div{padding:12px 24px}
   dialog[data-kind=desk] figure img{max-height:41dvh}
 }
+@keyframes spin { to { rotate: 360deg; } }

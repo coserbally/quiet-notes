@@ -229,3 +229,26 @@ test('an owner can read and republish a research article without an essay cover'
     globalThis.fetch = original;
   }
 });
+
+test('guestbook requires moderation before publication', async () => {
+  const env = makeEnv();
+  const token = 'a'.repeat(64);
+  await env.STORAGE.put('session:' + token, JSON.stringify({token:'fake', expires:Date.now()+100000}));
+  const send = (path:string, data?:object, owner=false) => worker.fetch(new Request('https://test.example/guestbook'+path,{
+    method:data?'POST':'GET',
+    headers:{Origin:'https://coserbally.github.io','Content-Type':'application/json',...(owner?{Authorization:'Bearer '+token}:{})},
+    body: JSON.stringify(data),
+  }),env);
+  const entry = {name:'Guest',message:'Hello'};
+  assert.equal((await send('',entry)).status,202);
+  assert.equal((await send('',entry)).status,429);
+  assert.equal((await send('/manage')).status,401);
+  assert.deepEqual((await (await send('')).json()).entries,[]);
+  const [pending] = (await (await send('/manage',undefined,true)).json()).entries;
+  const id = pending.id;
+  assert.equal((await send('/manage',{id,action:'approve'})).status,401);
+  assert.equal((await send('/manage',{id,action:'approve'},true)).status,200);
+  assert.deepEqual((await (await send('')).json()).entries,[pending]);
+  assert.equal((await send('/manage',{id,action:'remove'},true)).status,200);
+  assert.deepEqual((await (await send('')).json()).entries,[]);
+});

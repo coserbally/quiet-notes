@@ -1,6 +1,3 @@
-#pan[inert] {
-  visibility: hidden;
-}
 #tv[hidden] {
   display: none;
 }
@@ -52,208 +49,189 @@
 #room-picker option {
   background: #251d18;
 }
-.wing {
-  position: absolute;
-  inset: 0;
+main #pan {
+  display: flex;
+  align-items: center;
   overflow: auto hidden;
   overscroll-behavior: contain;
-  scrollbar-width: none;
 }
-.wing:not([hidden]) {
-  display: flex;
-}
-.room-art {
+#camera {
   position: relative;
+  container-type: size;
   flex: none;
   margin: auto;
   width: min(100vw, 100dvh);
   aspect-ratio: 1;
 }
-.front-view .room-art {
-  width: min(100vw, 100dvh * var(--ratio));
-  aspect-ratio: var(--ratio);
+.front-view #camera {
+  width: min(100vw, 177.78dvh);
+  aspect-ratio: 16/9;
 }
-@media (pointer: coarse) and (orientation: portrait) {
-  .front-view .room-art {
-    width: max(100vw, 118dvh);
+@media (orientation: portrait) {
+  .front-view #camera {
+    width: max(100vw, 112dvh);
   }
 }
-.front-view .wing img {
-  mask: none;
-}
-.front-view .wing .spot {
-  left: var(--fx);
-  top: var(--fy);
-}
-.wing img {
+#scene {
   display: block;
   width: 100%;
   height: 100%;
-  mask-image:
-    linear-gradient(90deg, transparent, black 2% 98%, transparent),
-    linear-gradient(transparent, black 2% 98%, transparent);
-  mask-composite: intersect;
+  user-select: none;
+  transition: filter 0.7s;
 }
-.wing .spot {
-  left: var(--x);
-  top: var(--y);
+.dim #scene {
+  filter: brightness(0.49) saturate(0.74);
+}
+#spots button {
   position: absolute;
   translate: -50% -50%;
+  width: clamp(44px, 8vmin, 84px);
+  height: clamp(44px, 8vmin, 84px);
+  padding: 0;
+  border-radius: 50%;
   display: grid;
   place-items: center;
-  width: clamp(44px, 9vmin, 84px);
-  height: clamp(44px, 9vmin, 84px);
-  font:
-    14px Georgia,
-    'Songti SC',
-    serif;
-  text-decoration: none;
-  border-radius: 50%;
 }
-.spot::before {
+#spots button::before {
   content: '';
   width: 6px;
   height: 6px;
+  background: #fff5d6;
   border-radius: 50%;
-  background: #fff3c7;
   box-shadow:
-    0 0 0 4px #3b200f60,
-    0 0 10px 4px #ffc969bc;
+    0 0 0 4px #fce4b33d,
+    0 0 12px 3px #74370088;
+  transition: transform 0.2s;
 }
-.spot span,
-.house-note {
+#spots button:is(:hover, :focus-visible, [aria-pressed='true'])::before {
+  transform: scale(1.6);
+}
+#spots button:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
   position: absolute;
-  padding: 7px 11px;
-  background: #1c140edb;
-  color: #fff4da;
-  border-radius: 16px;
-  pointer-events: none;
-  text-align: center;
-}
-.spot span {
-  bottom: 92%;
-  opacity: 0;
+  bottom: 80%;
+  color: #fff6e3;
+  font:
+    15px Georgia,
+    serif;
   white-space: nowrap;
+  background: #291f19e8;
+  border-radius: 20px;
+  padding: 7px 14px;
+  pointer-events: none;
 }
-.spot:is(:hover, :focus-visible) span {
-  opacity: 1;
+#spots button:is(:hover, :focus-visible) {
+  z-index: 1;
 }
-.wing:not(.found) .secret {
-  display: none;
+#spots #film {
+  width: 14%;
+  height: 14%;
 }
-.house-note {
-  position: fixed;
-  bottom: 6%;
+.front-view #spots #film {
+  width: 24%;
+  height: 24%;
+}
+#spots #film:not(:hover, :focus-visible)::before {
+  opacity: 0;
+}
+#spots #water[aria-pressed='true'] span,
+#spots #coffee[aria-pressed='true'] span,
+#spots #mirror[aria-pressed='true'] span {
+  position: absolute;
+  pointer-events: none;
+}
+#water span {
+  top: 55%;
+  height: 10cqh;
+  width: 5px;
+  background: repeating-linear-gradient(#d9faffad, #a5ddffbf 7px, #fff9 10px);
+  box-shadow: 0 0 6px #fff9;
+  animation: flow 0.4s linear infinite;
+}
+@keyframes flow {
+  to {
+    background-position: 0 20px;
+  }
+}
+#coffee span {
+  bottom: 60%;
+  width: 15px;
+  height: 7cqh;
+  background: linear-gradient(transparent, #fffa);
+  filter: blur(5px);
+  animation: steam 2s ease-in-out infinite alternate;
+}
+@keyframes steam {
+  to {
+    transform: translate(5px, -9px) rotate(12deg);
+  }
+}
+#mirror span {
+  width: 8cqw;
+  height: 11cqh;
+  background: #ffffffb0;
+  filter: blur(6px);
+}
+.front-view #mirror span {
+  height: 24cqh;
+}
+output {
   left: 50%;
-  translate: -50%;
-  width: max-content;
-  max-width: 94%;
+  bottom: 8%;
+  z-index: 2;
+}
+#guestbook {
+  margin: auto;
+  inset: 0;
+  width: min(440px, 92vw);
+  max-height: 80dvh;
+  padding: 24px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#guestbook :is(input, textarea, button:not(.close)) {
+  display: block;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  padding: 10px;
+  background: #fff6;
+  border: 1px solid #76452155;
+  margin-bottom: 10px;
+  border-radius: 5px;
+}
+#guestbook textarea {
+  min-height: 6em;
+}
+#guestbook section {
+  border-top: 1px solid #76452155;
+  padding-top: 16px;
+}
+article video {
+  max-width: 100%;
+  max-height: 40dvh;
 }
 
-.wing .spot {
+#room-picker,
+#spots button,
+#room-menu {
   -webkit-tap-highlight-color: transparent;
 }
-.wing [href='#study'] span {
-  left: 50%;
-  translate: -50%;
+#spots :is(#diary, #lamp, #photo, #dining, #clock, #coffee, #kitchen) {
+  max-width: 10%;
+  max-height: 11%;
 }
-[data-wing='bedroom'] [href='#study'] span {
-  left: auto;
-  right: 0;
-  translate: none;
+#spots button:not([aria-pressed='true']) span {
+  display: none;
 }
-main [data-wing='bedroom'] .room-art::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+#spots button:hover::after {
+  max-width: 90vw;
+}
+#scene {
   pointer-events: none;
-  clip-path: polygon(22% 18%, 25% 12%, 31% 8%, 36% 10%, 37% 40%, 21% 46%);
-  background: linear-gradient(#ffecc4, #b5daff 46%, #ffe8ab80);
-  mix-blend-mode: screen;
-  opacity: 0;
-  transition: opacity 1.6s;
-}
-main[data-time='day'] [data-wing='bedroom'] .room-art::after {
-  opacity: 0.62;
-}
-main[data-time='dusk'] [data-wing='bedroom'] .room-art::after {
-  opacity: 0.28;
-}
-@media (prefers-reduced-motion: no-preference) {
-  main [data-wing='observatory'] .room-art::after {
-    content: '';
-    position: absolute;
-    pointer-events: none;
-    top: 10%;
-    left: 64%;
-    width: 7%;
-    height: 1px;
-    background: linear-gradient(90deg, #fff, transparent);
-    transform: rotate(-35deg);
-    animation: shooting-star 9s infinite;
-  }
-  @keyframes shooting-star {
-    0%,
-    9%,
-    100% {
-      opacity: 0;
-    }
-    3% {
-      opacity: 1;
-    }
-    9%,
-    100% {
-      translate: -150% 7vmin;
-    }
-  }
 }
 
-main.front-view [data-wing='bedroom'] .room-art::after {
-  clip-path: polygon(
-    19% 14%,
-    21% 7%,
-    25% 5%,
-    29% 7%,
-    31% 14%,
-    32% 57%,
-    18% 57%
-  );
-}
-main.front-view [data-wing='observatory'] .room-art::after {
-  top: 6%;
-  left: 60%;
-}
-
-/* The four cutaways share a square canvas, but have different roof lines. */
-main[data-room='study'] {
-  --roof: 33.3% 1.4%, 50% 10.8%, 59.7% 6.8%, 64% 6.8%;
-  --glow: #5b4128;
-}
-main[data-room='bedroom'] {
-  --roof: 33% 1.2%, 49.7% 10.8%, 60% 6.2%, 63.5% 6.2%;
-  --glow: #293c65;
-}
-main[data-room='cellar'] {
-  --roof: 33.3% 1.4%, 50% 10.8%, 59.7% 6.8%, 64% 6.8%;
-  --glow: #633f24;
-}
-main[data-room='observatory'] {
-  --roof: 33% 1.4%, 42.5% 6.6%, 47% 3.8%, 53% 1.9%, 60% 2%, 78% 6.5%,
-    85% 10%, 89% 14%, 92% 19%, 95.5% 26%;
-  --glow: #41356f;
-}
-main[data-room][data-time]:not(.front-view) {
-  background:
-    radial-gradient(ellipse 58vmin 43vmin at 50% calc(50% - 20vmin), var(--glow), transparent),
-    radial-gradient(ellipse 54vmin 24vmin at 50% calc(50% + 26vmin), #07090e, transparent),
-    #10151f;
-}
-main:not(.front-view) :is(#scene, .wing img) {
-  clip-path: polygon(
-    1.5% 22%, 2.3% 20%, 4% 18.7%, var(--roof),
-    96.7% 27%, 98.5% 29.5%, 98.5% 73.3%, 51.5% 98.5%, 1.5% 72.8%
-  );
-}
-main:not(.front-view) :is(#camera, .room-art) {
-  filter: drop-shadow(0 1vmin 0.9vmin #0009);
+main:not(.front-view) #scene {
+ mask-image: linear-gradient(to right, transparent, black 4% 96%, transparent), linear-gradient(transparent, black 3% 97%, transparent);
+ mask-composite: intersect;
 }

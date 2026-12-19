@@ -9,7 +9,13 @@ import { media } from '../lib/media.mjs';
   <section class="owner-only collection" hidden>
     <header><h1 data-i18n="room">私人收藏</h1><a href={url('room/')} data-i18n="previewSite">访客视图</a></header>
     <p data-i18n="roomHint">保存并发布后，访客就能看到更新。</p>
-    {['desk','books','music','film','cabinet'].map(kind => (
+    <section>
+      <header><h2 data-i18n="room_guestbook">玄关留言簿</h2>
+        <button class="button" id="guest-review" data-i18n="room_review">审核留言</button>
+      </header>
+      <div id="guest-inbox" aria-live="polite"></div>
+    </section>
+    {['dining','kitchen','desk','books','music','film','cabinet'].map(kind => (
       <section>
         <header><h2 data-i18n={'room_' + kind}></h2>
           <button class="button" data-collection={kind} data-i18n="roomEdit">添加或编辑</button>

@@ -1,80 +1,17 @@
 ---
-import bedroomFront from '../assets/room/bedroom-front.webp';
-import cellarFront from '../assets/room/cellar-front.webp';
-import observatoryFront from '../assets/room/observatory-front.webp';
-import bedroom from '../assets/room/bedroom.webp';
-import cellar from '../assets/room/cellar.webp';
-import observatory from '../assets/room/observatory.webp';
-import { moments, url } from '../lib/blog';
+import { url, moments } from '../lib/blog';
 import '../styles/house.css';
-
-const memories = await moments();
-const photo = memories.find((m) => m.data.images.length);
-const oldest = memories.at(-1);
-const diary = url('moments/');
-const rooms = [
-  {
-    key: 'observatory',
-    image: observatory,
-    front: observatoryFront,
-    zh: '观星阁',
-    en: 'Observatory',
-  },
-  {
-    key: 'bedroom',
-    image: bedroom,
-    front: bedroomFront,
-    zh: '卧室',
-    en: 'Bedroom',
-  },
-  {
-    key: 'cellar',
-    image: cellar,
-    front: cellarFront,
-    zh: '地下室',
-    en: 'Cellar',
-  },
-];
-// Each interactive object has a position in both views, in image percentages.
-type Spot = [number, number, number, number, string, string, string];
-const spots: Record<string, Spot[]> = {
-  bedroom: [
-    [90, 46, 92, 46, '开门回书房', 'Door to study', '#study'],
-    [15, 39, 11, 36, '漫步世间', 'Travel the world', url('travel/')],
-    [69, 50, 72, 55, '床头日记', 'Diary', diary],
-    [
-      59,
-      24,
-      56,
-      20,
-      '旧照片',
-      'Photos',
-      photo ? diary + '#' + photo.id : diary,
-    ],
-    [78, 47, 80, 52, '床头钟', 'Clock', 'clock'],
-  ],
-  cellar: [
-    [81, 45, 82, 50, '上楼回书房', 'Up to study', '#study'],
-    [
-      63,
-      74,
-      75,
-      81,
-      '最早的随手记',
-      'First memory',
-      oldest ? diary + '#' + oldest.id : diary,
-    ],
-    [33, 62, 29, 67, '玩具箱', 'Toy chest', 'toys'],
-    [20, 39, 17.5, 37, '小火箭', 'Rocket', '#observatory'],
-  ],
-  observatory: [
-    [21, 74, 15, 86, '下楼回书房', 'Down to study', '#study'],
-    [79, 30, 80, 30, '星球导航', 'Explore the planets', url('universe/')],
-    [32, 36, 26, 40, '漫步世间', 'Travel the world', url('travel/')],
-  ],
-};
+import { rooms } from '../scripts/house';
+const images = import.meta.glob<{default: ImageMetadata}>('../assets/room/*-{iso,elevation}.webp', { eager: true });
+const source = (key:string) => images['../assets/room/'+key+'.webp'].default.src;
+const oldest = (await moments()).at(-1);
 ---
-
+<div id="pan">
+  <div id="camera" data-diary={url('moments/')} data-oldest={url('moments/')+(oldest ? '#'+oldest.id : '')}>
+    <img id="scene" src={source('study-iso')} alt="书房" draggable="false"/>
+    <div id="spots"></div>
+  </div>
+</div>
 <label id="room-picker">
   <svg
     width="19"
@@ -88,40 +25,6 @@ const spots: Record<string, Spot[]> = {
     <path d="M2 11 12 3l10 8M5 9v12h14V9M10 21v-7h4v7" />
   </svg>
   <select aria-label="选择房间">
-    <option value="study" data-en="Study">
-      书房
-    </option>
-    {rooms.map((r) => (
-      <option value={r.key} data-en={r.en}>
-        {r.zh}
-      </option>
-    ))}
+    {rooms.map(r => <option value={r.key} selected={r.key==='study'} data-src={source(r.key+'-iso')} data-front={source(r.key+'-elevation')}>{r.zh}</option>)}
   </select>
 </label>
-{rooms.map((r) => (
-  <section class="wing" data-wing={r.key} hidden>
-    <div class="room-art" style={`--ratio:${r.front.width}/${r.front.height}`}>
-      <img
-        data-src={r.image.src}
-        data-front={r.front.src}
-        alt=""
-        draggable="false"
-      />
-      {spots[r.key].map(([x, y, fx, fy, zh, en, target]) => {
-        const action = target === 'clock' || target === 'toys';
-        const Tag = action ? 'button' : 'a';
-        return (
-          <Tag
-            class:list={['spot', { secret: zh === '小火箭' }]}
-            style={`--x:${x}%;--y:${y}%;--fx:${fx}%;--fy:${fy}%`}
-            href={action ? undefined : target}
-            data-action={action ? target : undefined}
-          >
-            <span data-en={en}>{zh}</span>
-          </Tag>
-        );
-      })}
-    </div>
-    <div class="house-note" role="status" hidden></div>
-  </section>
-))}

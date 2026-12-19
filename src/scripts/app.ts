@@ -126,6 +126,7 @@ const zh: Record<string, string> = {
   roomHint: '每张照片占一页。保存并发布后，访客就能看到更新。',
   shelfNotes: '写作与编辑科研笔记 · 每篇公开笔记自动上架一本书',
   roomEdit: '添加或编辑',
+  room_guestbook: '玄关留言簿', room_review: '审核留言', room_dining: '餐厅 · 美食与生活', room_kitchen: '厨房 · 食谱与咖啡',
   room_desk: '桌上相册', room_books: '书架', room_music: '音乐', room_film: '影视', room_cabinet: '陈列柜',
   travel: '漫步世间',
   previewSite: '访客视图',
@@ -299,6 +300,7 @@ const en: Record<string, string> = {
   roomHint: 'One photo per page. Published changes are visible to visitors.',
   shelfNotes: 'Manage research notes · Each published note becomes a book',
   roomEdit: 'Add or edit',
+  room_guestbook: 'Guestbook', room_review: 'Review messages', room_dining: 'Dining · Meals & memories', room_kitchen: 'Kitchen · Recipes & coffee',
   room_desk: 'Photo album', room_books: 'Bookshelf', room_music: 'Music', room_film: 'Film & video', room_cabinet: 'Keepsakes',
   travel: 'Places & Passages',
   previewSite: 'Public view',
@@ -2698,3 +2700,9 @@ async function editCollection(kind?: string, id?: string) {
     }, kind, id);
   } catch (error) { errorFeedback(error); }
 };
+
+document.querySelector('#guest-review')?.addEventListener('click', async () => {
+  if (!authorized) return;
+  const { review } = await import('./guestbook');
+  review(document.querySelector<HTMLElement>('#guest-inbox')!, api, language === 'en');
+});

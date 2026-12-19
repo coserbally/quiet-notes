@@ -1,15 +1,11 @@
 ---
 import House from '../components/House.astro';
 import RoomTV from '../components/RoomTV.astro';
-import { readFileSync } from 'node:fs';
-// Keep the SVG and both backgrounds in the same response, even when switching offline.
-const backdrop = (name: 'interior' | 'window') =>
-  'data:image/webp;base64,' + readFileSync('src/assets/room/' + name + '.webp', 'base64');
-import windowView from '../assets/room/window.webp';
+import bedroom from '../assets/room/bedroom-iso.webp';
 import entries from '../data/room.json';
 import { media } from '../lib/media.mjs';
 import { render } from 'astro:content';
-import { posts, url } from '../lib/blog';
+import { posts, moments, date, url } from '../lib/blog';
 import '../styles/room.css';
 
 // Local recordings follow the collection ID so editing the title keeps the audio.
@@ -26,12 +22,17 @@ const volumes = research.map(post => {
   return { ...(existing ?? {kind: 'books', name: post.data.title, note: '', image: post.data.cover || '', link}), article: post.id, id: post.id };
 });
 // A removed or unpublished article must not leave its metadata on the shelf.
-const items = [...entries.filter(item => item.kind !== 'books' || !item.link.startsWith('posts/') ||
+// Keep the existing public photo archive available until an album is curated.
+const photos = entries.some(item => item.kind === 'desk') ? [] :
+ (await moments()).flatMap(m => m.data.images.map(image => ({
+   kind:'desk', id:m.id, name:date(m.data.date), note:'', image, link:url('moments/')+'#'+m.id,
+ })));
+const items = [...photos, ...entries.filter(item => item.kind !== 'books' || !item.link.startsWith('posts/') ||
   (!research.some(p => item.link === `posts/${p.id}/`) && publicLinks.has(item.link))), ...volumes].map(item => ({
  ...item,
  audio: item.kind === 'music' ? recordings[`../assets/room/records/${item.id}.mp3`] : undefined,
  image: item.image ? media(item.image, import.meta.env.BASE_URL).at(800) : '',
- link: item.link.startsWith('posts/') ? url(item.link) : item.link,
+ link: item.link.startsWith('posts/') ? url(item.link) : item.link.startsWith('/uploads/') ? url(item.link.slice(1)) : item.link,
 }));
 ---
 <!doctype html>
@@ -44,11 +45,8 @@ const items = [...entries.filter(item => item.kind !== 'books' || !item.link.sta
 <link rel="canonical" href={new URL(url('room/'),Astro.site)}/>
 <link rel="icon" href={url('favicon.png')}/>
 </head>
-<body>
-<main data-desktop={backdrop('window')} data-mobile={backdrop('interior')} data-home={url()} data-earth={url('travel/')} data-items={JSON.stringify(items)}>
-<div id="pan"><div id="camera">
-<svg xmlns="http://www.w3.org/2000/svg" id="scene"></svg>
-</div></div>
+<body data-api={import.meta.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz'}>
+<main data-home={url()} data-earth={url('travel/')} data-items={JSON.stringify(items)}>
 <House />
 <output hidden></output>
 </main>
@@ -74,6 +72,7 @@ const items = [...entries.filter(item => item.kind !== 'books' || !item.link.sta
   </div>
 </details>
 <RoomTV />
+<dialog id="guestbook" aria-labelledby="guest-title"></dialog>
 <dialog aria-labelledby="name">
 <button class="close">×</button>
 <article aria-live="polite"></article>
@@ -93,7 +92,7 @@ const items = [...entries.filter(item => item.kind !== 'books' || !item.link.sta
     <div class="tier" id="volumes"></div>
     <div class="tier objects">
       <a href={url('travel/')} class="atlas-orb"><i></i><span></span></a>
-      <button data-object="desk"><i class="snapshot" style={`background-image:url("${items.find(i=>i.kind==='desk' && i.image)?.image || windowView.src}")`}></i><span></span></button>
+      <button data-object="desk"><i class="snapshot" style={`background-image:url("${items.find(i=>i.kind==='desk' && i.image)?.image || bedroom.src}")`}></i><span></span></button>
     </div>
     <div class="tier objects">
       <button data-object="music"><i class="vinyl"></i><span></span></button>
