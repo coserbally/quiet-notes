@@ -16,7 +16,7 @@ export const rooms: { key: string; zh: string; en: string; spots: Spot[] }[] = [
     spots: [
       ['home', 39, 37, 36, 44, '返回首页', 'Return home'],
       ['guest', 29, 55, 18, 61, '公开留言簿', 'Guestbook'],
-      ['studyDoor', 70, 43, 79, 44, '去书房', 'Enter study'],
+      ['livingDoor', 70, 43, 79, 44, '去客厅', 'Enter living room'],
     ],
   },
   {
