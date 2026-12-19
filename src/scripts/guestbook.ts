@@ -10,11 +10,22 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   return node;
 }
 
+function messageRow(entry: Entry, en: boolean) {
+  const row = element('section');
+  row.append(
+    element('strong', entry.name || (en ? 'Guest' : '访客')),
+    element('small', ' · ' + new Date(entry.created).toLocaleDateString()),
+    element('p', entry.message),
+  );
+  return row;
+}
+
 function list(
   root: HTMLElement,
   api: Api,
   en: boolean,
   mode: 'read' | 'public' | 'pending',
+  published?: Entry,
 ) {
   const pending = mode === 'pending';
   const rows = element('div'),
@@ -22,6 +33,8 @@ function list(
     more = element('button', en ? 'More' : '更多留言');
   more.hidden = true;
   status.textContent = en ? 'Loading…' : '读取中…';
+  // The write response is authoritative even before the KV list catches up.
+  if (published) rows.append(messageRow(published, en));
   root.append(rows, status, more);
   const error = en ? 'Unable to load. Try again.' : '暂时无法读取，请重试。';
   async function load(cursor = '') {
@@ -34,15 +47,8 @@ function list(
       );
       if (mode === 'read' && !root.closest('dialog[open]')) return;
       for (const entry of page.entries) {
-        const row = element('section');
-        row.append(
-          element('strong', entry.name || (en ? 'Guest' : '访客')),
-          element(
-            'small',
-            ' · ' + new Date(entry.created).toLocaleDateString(),
-          ),
-          element('p', entry.message),
-        );
+        if (entry.id === published?.id) continue;
+        const row = messageRow(entry, en);
         if (mode !== 'read') {
           for (const action of pending ? ['approve', 'reject'] : ['remove']) {
             const btn = element(
@@ -116,19 +122,19 @@ export function review(root: HTMLElement, api: Api, en: boolean) {
         ? 'Published'
         : '查看已公开留言'
       : en
-        ? 'Pending'
-        : '查看待审核留言';
+        ? 'Legacy pending messages'
+        : '查看历史待审核留言';
     toggle.onclick = () => show(!pending);
     const current = element('div');
     body.replaceChildren(current);
     list(current, api, en, pending ? 'pending' : 'public');
   }
-  show(true);
+  show(false);
 }
 
 export function guestbook(en: boolean, mode: 'read' | 'write') {
   const dialog = document.querySelector<HTMLDialogElement>('#guestbook')!;
-  const api: Api = async (path, options) => {
+  const api = async (path: string, options?: RequestInit) => {
     const response = await fetch(
       document.body.dataset.api!.replace(/\/$/, '') + path,
       options,
@@ -143,13 +149,16 @@ export function guestbook(en: boolean, mode: 'read' | 'write') {
   close.onclick = () => dialog.close();
   title.id = 'guest-title';
   dialog.replaceChildren(close, title);
-  if (mode === 'read') {
+  function read(published?: Entry) {
     const entries = element('div');
-    dialog.append(entries);
-    dialog.showModal();
-    list(entries, api, en, 'read');
-    return;
+    title.textContent = en ? 'Guestbook' : '留言簿';
+    dialog.replaceChildren(close, title, entries);
+    if (!dialog.open) dialog.showModal();
+    else close.focus();
+    dialog.scrollTop = 0;
+    list(entries, api, en, 'read', published);
   }
+  if (mode === 'read') return read();
   title.textContent = en ? 'Write a message' : '写留言';
   const form = element('form'),
     name = element('input'),
@@ -158,8 +167,8 @@ export function guestbook(en: boolean, mode: 'read' | 'write') {
     hint = element(
       'p',
       en
-        ? 'Anonymous by default. Public after approval.'
-        : '默认匿名，审核通过后公开。',
+        ? 'Anonymous by default. Published immediately.'
+        : '默认匿名，提交后立即公开。',
     ),
     send = element('button', en ? 'Leave a message' : '留下这句话'),
     status = element('p');
@@ -186,17 +195,16 @@ export function guestbook(en: boolean, mode: 'read' | 'write') {
     message.readOnly = name.readOnly = true;
     send.disabled = true;
     try {
-      await api('/guestbook', {
+      const { entry } = await api('/guestbook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          publish: true,
           name: signature.open ? name.value.trim() : '',
           message: message.value.trim(),
         }),
       });
-      status.textContent = en ? 'Awaiting review' : '留言已提交，等待审核。';
-      form.reset();
-      signature.open = false;
+      if (form.isConnected && dialog.open) read(entry);
     } catch (err) {
       status.textContent =
         err instanceof Error && err.message === '429'
