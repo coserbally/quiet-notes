@@ -116,7 +116,9 @@ function activate(button: HTMLButtonElement) {
         menu.querySelector<HTMLAnchorElement>('[data-universe]')!.href,
       );
     case 'guest':
-      return guestbook(en);
+      return guestbook(en, 'read');
+    case 'pen':
+      return guestbook(en, 'write');
     case 'livingDoor':
       location.hash = 'living';
       return;
