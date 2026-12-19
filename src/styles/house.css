@@ -102,7 +102,7 @@ main:not(.front-view) #pan {
 .dim #scene {
   filter: brightness(0.49) saturate(0.74);
 }
-#spots button {
+#spots :is(button, a) {
   position: absolute;
   translate: -50% -50%;
   width: clamp(44px, 8vmin, 84px);
@@ -112,7 +112,7 @@ main:not(.front-view) #pan {
   display: grid;
   place-items: center;
 }
-#spots button::before {
+#spots :is(button, a)::before {
   content: '';
   width: 6px;
   height: 6px;
@@ -123,10 +123,10 @@ main:not(.front-view) #pan {
     0 0 12px 3px #74370088;
   transition: transform 0.2s;
 }
-#spots button:is(:hover, :focus-visible, [aria-pressed='true'])::before {
+#spots :is(button, a):is(:hover, :focus-visible, [aria-pressed='true'])::before {
   transform: scale(1.6);
 }
-#spots button:is(:hover, :focus-visible)::after {
+#spots :is(button, a):is(:hover, :focus-visible)::after {
   content: attr(aria-label);
   position: absolute;
   bottom: 80%;
@@ -140,8 +140,15 @@ main:not(.front-view) #pan {
   padding: 7px 14px;
   pointer-events: none;
 }
-#spots button:is(:hover, :focus-visible) {
+#spots :is(button, a):is(:hover, :focus-visible) {
   z-index: 1;
+}
+#spots #phone {
+  height: max(44px, 11cqh);
+  text-decoration: none;
+}
+.front-view #spots #phone {
+  height: max(44px, 21cqh);
 }
 /* Extend touch targets away from the seam between the pages and pen. */
 #spots :is(#guest, #pen) {
@@ -273,7 +280,7 @@ article video {
 }
 
 #room-picker,
-#spots button,
+#spots :is(button, a),
 #room-menu {
   -webkit-tap-highlight-color: transparent;
 }
@@ -284,7 +291,7 @@ article video {
 #spots button:not([aria-pressed='true']) span {
   display: none;
 }
-#spots button:hover::after {
+#spots :is(button, a):hover::after {
   max-width: 90vw;
 }
 #scene {

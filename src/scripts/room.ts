@@ -177,17 +177,23 @@ function renderRoom() {
   scene.src = (frontView ? current.dataset.front : current.dataset.src)!;
   spots.replaceChildren(
     ...room.spots.map(([key, x, y, fx, fy, zh, english]) => {
-      const button = document.createElement('button');
-      button.id = key;
-      button.ariaLabel = say(zh, english);
-      button.style.left = (frontView ? fx : x) + '%';
-      button.style.top = (frontView ? fy : y) + '%';
-      if (['lamp', 'mirror', 'coffee', 'water'].includes(key)) {
-        button.ariaPressed = String(toggles.has(room.key + key));
-        if (key !== 'lamp') button.append(document.createElement('span'));
+      const spot = document.createElement(key === 'phone' ? 'a' : 'button');
+      spot.id = key;
+      spot.ariaLabel = say(zh, english);
+      spot.style.left = (frontView ? fx : x) + '%';
+      spot.style.top = (frontView ? fy : y) + '%';
+      if (spot instanceof HTMLAnchorElement) {
+        const address = 'zepry123@163.com';
+        spot.href = 'mailto:' + address;
+        spot.onclick = () => notice(address);
+        return spot;
       }
-      button.onclick = () => activate(button);
-      return button;
+      if (['lamp', 'mirror', 'coffee', 'water'].includes(key)) {
+        spot.ariaPressed = String(toggles.has(room.key + key));
+        if (key !== 'lamp') spot.append(document.createElement('span'));
+      }
+      spot.onclick = () => activate(spot);
+      return spot;
     }),
   );
   pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2;
