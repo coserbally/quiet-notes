@@ -39,9 +39,8 @@ let group: Item[] = [],
   active: Kind | null = null,
   frontView = false;
 const tv = television(camera, say);
-const picker = document.querySelector<HTMLSelectElement>(
-  '#room-picker select',
-)!;
+const picker = document.querySelector<HTMLElement>('#room-picker')!;
+const roomLinks = picker.querySelectorAll<HTMLAnchorElement>('a');
 const menu = document.querySelector<HTMLDetailsElement>('#room-menu')!;
 const trigger = menu.querySelector('summary')!;
 const switchView = menu.querySelector('button')!;
@@ -106,11 +105,11 @@ function activate(button: HTMLButtonElement) {
     case 'water':
     case 'mirror':
     case 'coffee': {
-      const id = picker.value + key;
+      const id = main.dataset.room! + key;
       if (toggles.has(id)) toggles.delete(id);
       else toggles.add(id);
       button.ariaPressed = String(toggles.has(id));
-      camera.classList.toggle('dim', toggles.has(picker.value + 'lamp'));
+      camera.classList.toggle('dim', toggles.has(main.dataset.room! + 'lamp'));
       if (key === 'coffee')
         notice(
           toggles.has(id)
@@ -131,14 +130,18 @@ function renderRoom() {
   const room =
     rooms.find((r) => '#' + r.key === location.hash) ??
     rooms.find((r) => r.key === 'study')!;
-  picker.value = main.dataset.room = room.key;
+  main.dataset.room = room.key;
   menu.open = false;
   tip.hidden = true;
-  const option = picker.selectedOptions[0];
+  const current = picker.querySelector<HTMLAnchorElement>(
+    `a[href="#${room.key}"]`,
+  )!;
+  picker.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  current.setAttribute('aria-current', 'location');
   main.classList.toggle('front-view', frontView);
   camera.classList.toggle('dim', toggles.has(room.key + 'lamp'));
-  scene.alt = option.text;
-  scene.src = (frontView ? option.dataset.front : option.dataset.src)!;
+  scene.alt = say(room.zh, room.en);
+  scene.src = (frontView ? current.dataset.front : current.dataset.src)!;
   spots.replaceChildren(
     ...room.spots.map(([key, x, y, fx, fy, zh, english]) => {
       const button = document.createElement('button');
@@ -159,7 +162,6 @@ function renderRoom() {
   if (room.key === 'living') tv.track();
   updateViewLabel();
 }
-picker.onchange = () => (location.hash = picker.value);
 window.addEventListener('hashchange', () => {
   document
     .querySelectorAll<HTMLDialogElement>('dialog[open]')
@@ -281,7 +283,7 @@ function localize(language: 'zh' | 'en') {
   );
   labels = makeLabels();
   picker.ariaLabel = say('选择房间', 'Choose room');
-  rooms.forEach((r, i) => (picker.options[i].text = say(r.zh, r.en)));
+  rooms.forEach((r, i) => (roomLinks[i].text = say(r.zh, r.en)));
   renderRoom();
   relabelShelf(en);
   if (active === 'desk') display();
@@ -325,11 +327,10 @@ reader.onclick = (e) => {
 reader.onclose = () => {
   stopRecord();
   active = null;
-  tv.setVisible(picker.value === 'living');
+  tv.setVisible(main.dataset.room === 'living');
   reader.querySelector('article')!.replaceChildren();
 };
 document.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLSelectElement) return;
   if (
     (!reader.open && document.querySelector('dialog[open]')) ||
     e.defaultPrevented ||
@@ -350,7 +351,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('resize', () => {
-  if (picker.value === 'living') tv.track();
+  if (main.dataset.room === 'living') tv.track();
 });
 window.addEventListener('pagehide', () =>
   reader
