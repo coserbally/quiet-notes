@@ -6,48 +6,88 @@
   top: calc(env(safe-area-inset-top, 0px) + clamp(14px, 2.5vw, 32px));
   left: max(16px, 3vw, env(safe-area-inset-left));
   z-index: 2;
-  color: #fff5e4;
-  background: #251d18b8;
-  border-radius: 25px;
-  backdrop-filter: blur(16px);
-}
-#room-picker svg,
-#room-picker::after {
-  position: absolute;
-  top: 50%;
-  translate: 0 -50%;
-  pointer-events: none;
-  left: 14px;
-}
-#room-picker::after {
-  content: '';
-  left: auto;
-  right: 16px;
-  width: 6px;
-  height: 6px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  rotate: 45deg;
-  margin-top: -2px;
-}
-#room-picker select {
-  display: block;
-  appearance: none;
-  cursor: pointer;
-  height: 44px;
-  padding: 0 36px 0 42px;
-  border-radius: inherit;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: max-content;
+  max-width: calc(
+    100% - 96px - env(safe-area-inset-left) - env(safe-area-inset-right)
+  );
+  padding: 4px;
+  gap: 2px;
   border: 1px solid #ffedcc40;
-  color: inherit;
-  background: transparent;
-  color-scheme: dark;
-  font:
-    16px Georgia,
-    'Songti SC',
-    serif;
+  border-radius: 24px;
+  background: #251d18cc;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 4px 24px #170c061f;
 }
-#room-picker option {
-  background: #251d18;
+#room-picker a {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 0 clamp(9px, 1vw, 16px);
+  color: #fff5e4;
+  text-decoration: none;
+  font-size: 15px;
+  border-radius: 20px;
+}
+#room-picker a:hover {
+  background: #fff5e423;
+}
+#room-picker a:focus-visible {
+  outline: 2px solid #ffdf9f;
+}
+#room-picker a[aria-current] {
+  color: #352416;
+  background: #f6dfb9;
+  font-weight: 600;
+}
+#room-menu {
+  z-index: 3;
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  #room-picker {
+    justify-content: center;
+    width: min(260px, 100%);
+    border-radius: 20px;
+  }
+  #room-picker a {
+    flex: 0 0 calc(25% - 2px);
+    padding: 0;
+    min-height: 40px;
+  }
+  :lang(en) #room-picker {
+    width: 100%;
+  }
+  :lang(en) #room-picker a {
+    font-size: clamp(11px, 3.3vw, 14px);
+    text-align: center;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #room-picker {
+    top: 6px;
+    padding: 2px;
+  }
+  #room-picker a {
+    min-height: 32px;
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  :lang(en) #room-picker a {
+    padding: 0 3px;
+    font-size: 11px;
+  }
+  #room-picker {
+    flex-wrap: nowrap;
+  }
+  #room-picker a {
+    text-align: center;
+    white-space: nowrap;
+  }
+  :lang(en) #room-picker a {
+    white-space: normal;
+  }
 }
 main #pan {
   display: flex;
@@ -232,6 +272,8 @@ article video {
 }
 
 main:not(.front-view) #scene {
- mask-image: linear-gradient(to right, transparent, black 4% 96%, transparent), linear-gradient(transparent, black 3% 97%, transparent);
- mask-composite: intersect;
+  mask-image:
+    linear-gradient(to right, transparent, black 4% 96%, transparent),
+    linear-gradient(transparent, black 3% 97%, transparent);
+  mask-composite: intersect;
 }
