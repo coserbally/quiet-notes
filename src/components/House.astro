@@ -1,14 +1,14 @@
 ---
 import { url, moments } from '../lib/blog';
 import '../styles/house.css';
-import { rooms } from '../scripts/house';
+import { entrance, rooms } from '../scripts/house';
 const images = import.meta.glob<{default: ImageMetadata}>('../assets/room/*-{iso,elevation}.webp', { eager: true });
 const source = (key:string) => images['../assets/room/'+key+'.webp'].default.src;
 const oldest = (await moments()).at(-1);
 ---
 <div id="pan">
   <div id="camera" data-diary={url('moments/')} data-oldest={url('moments/')+(oldest ? '#'+oldest.id : '')}>
-    <img id="scene" src={source('study-iso')} alt="书房" draggable="false"/>
+    <img id="scene" src={source(entrance.key + '-iso')} alt={entrance.zh} draggable="false"/>
     <div id="spots"></div>
   </div>
 </div>
@@ -18,7 +18,7 @@ const oldest = (await moments()).at(-1);
       href={'#' + room.key}
       data-src={source(room.key + '-iso')}
       data-front={source(room.key + '-elevation')}
-      aria-current={room.key === 'study' ? 'location' : undefined}
+      aria-current={room === entrance ? 'location' : undefined}
     >
       {room.zh}
     </a>

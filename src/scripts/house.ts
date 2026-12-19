@@ -86,3 +86,5 @@ export const rooms: { key: string; zh: string; en: string; spots: Spot[] }[] = [
     ],
   },
 ];
+
+export const entrance = rooms.find((room) => room.key === 'entry')!;

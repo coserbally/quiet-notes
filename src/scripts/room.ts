@@ -1,4 +1,4 @@
-import { rooms } from './house';
+import { entrance, rooms } from './house';
 import { guestbook } from './guestbook';
 import { openDrawer } from './blocks';
 import { openShelf, relabelShelf } from './shelf';
@@ -159,9 +159,7 @@ function activate(button: HTMLButtonElement) {
   }
 }
 function renderRoom() {
-  const room =
-    rooms.find((r) => '#' + r.key === location.hash) ??
-    rooms.find((r) => r.key === 'study')!;
+  const room = rooms.find((r) => '#' + r.key === location.hash) ?? entrance;
   main.dataset.room = room.key;
   menu.open = false;
   tip.hidden = true;
@@ -377,8 +375,8 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') move(-1);
     if (e.key === 'ArrowRight') move(1);
   } else if (e.key === 'Escape') {
-    if (main.dataset.room === 'study') location.assign(main.dataset.home!);
-    else location.hash = 'study';
+    if (main.dataset.room === entrance.key) location.assign(main.dataset.home!);
+    else location.hash = entrance.key;
   }
 });
 window.addEventListener('resize', () => {
