@@ -30,6 +30,7 @@ const films = entries
 <div id="tv-shade" hidden></div>
 <section
   id="tv"
+  hidden
   data-films={JSON.stringify(films)}
   data-intro={intro}
   aria-label="CRT"
@@ -43,7 +44,8 @@ const films = entries
             playsinline
             disablepictureinpicture
             disableRemotePlayback
-            poster={poster.src}
+            preload="none"
+            data-poster={poster.src}
           ></video>
           <canvas width="240" height="160" hidden></canvas>
           <div class="osd" hidden></div>

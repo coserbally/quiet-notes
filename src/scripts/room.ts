@@ -4,7 +4,7 @@ import { openDrawer } from './blocks';
 import { openShelf, relabelShelf } from './shelf';
 import { readCopy } from '../lib/room-copy';
 import { preferredLanguage, followLanguage } from './language';
-import { television } from './television';
+import type { television } from './television';
 const main = document.querySelector('main')!,
   pan = document.querySelector<HTMLElement>('#pan')!,
   camera = pan.firstElementChild as HTMLElement;
@@ -38,7 +38,34 @@ let group: Item[] = [],
   selection = 0,
   active: Kind | null = null,
   frontView = false;
-const tv = television(camera, say);
+let tv: ReturnType<typeof television> | undefined;
+async function syncTV() {
+  if (main.dataset.room !== 'living' || reader.open) {
+    tv?.setVisible(false);
+    return;
+  }
+  if (!tv) {
+    // Only start the TV once the living room is visible. A quick room
+    // change can replace the image or open a collection while loading.
+    const film = spots.querySelector<HTMLButtonElement>('#film')!;
+    film.disabled = true;
+    try {
+      await scene.decode();
+      if (!film.isConnected || reader.open) return;
+      const { television } = await import('./television');
+      if (!film.isConnected || reader.open) return;
+      tv ??= television(camera, say);
+    } catch {
+      if (film.isConnected)
+        notice(say('电视加载失败，点击重试', 'TV unavailable. Tap to retry.'));
+      return;
+    } finally {
+      film.disabled = false;
+    }
+  }
+  tv.track();
+  tv.setVisible(true);
+}
 const picker = document.querySelector<HTMLElement>('#room-picker')!;
 const roomLinks = picker.querySelectorAll<HTMLAnchorElement>('a');
 const menu = document.querySelector<HTMLDetailsElement>('#room-menu')!;
@@ -57,7 +84,7 @@ function open(k: Kind, index = 0) {
   group = items.filter((item) => item.kind === k);
   selection = index;
   active = k;
-  tv.setVisible(false);
+  tv?.setVisible(false);
   display();
   reader.showModal();
 }
@@ -66,7 +93,7 @@ function activate(button: HTMLButtonElement) {
   menu.open = false;
   switch (key) {
     case 'film':
-      return tv.approach();
+      return tv ? tv.approach() : syncTV();
     case 'drawer':
       return openDrawer(en);
     case 'books':
@@ -158,8 +185,7 @@ function renderRoom() {
     }),
   );
   pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2;
-  tv.setVisible(room.key === 'living' && !reader.open);
-  if (room.key === 'living') tv.track();
+  void syncTV();
   updateViewLabel();
 }
 window.addEventListener('hashchange', () => {
@@ -327,14 +353,14 @@ reader.onclick = (e) => {
 reader.onclose = () => {
   stopRecord();
   active = null;
-  tv.setVisible(main.dataset.room === 'living');
+  void syncTV();
   reader.querySelector('article')!.replaceChildren();
 };
 document.addEventListener('keydown', (e) => {
   if (
     (!reader.open && document.querySelector('dialog[open]')) ||
     e.defaultPrevented ||
-    tv.near()
+    tv?.near()
   )
     return;
   if (menu.open && e.key === 'Escape') {
@@ -351,7 +377,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('resize', () => {
-  if (main.dataset.room === 'living') tv.track();
+  if (main.dataset.room === 'living') tv?.track();
 });
 window.addEventListener('pagehide', () =>
   reader

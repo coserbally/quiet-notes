@@ -21,7 +21,7 @@ export function television(
     {
       src: tv.dataset.intro!,
       name: say('开场动画', 'Opening film'),
-      cover: video.poster,
+      cover: video.dataset.poster,
     },
     ...JSON.parse(tv.dataset.films!),
   ];
@@ -140,6 +140,7 @@ export function television(
     step();
   }
   function unlock() {
+    if (tv.hidden) return;
     if (!audio && window.AudioContext) {
       audio = new AudioContext();
       // External streams without CORS must stay on native media output.
