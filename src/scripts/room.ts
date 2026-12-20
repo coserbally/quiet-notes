@@ -207,6 +207,15 @@ function activate(button: HTMLButtonElement) {
     }
   }
 }
+function centerScene() {
+  // In portrait, frame the study around the small print so the dial clears it.
+  const print = frontView && pan.clientWidth < pan.clientHeight
+    ? spots.querySelector<HTMLElement>('#smallArt')
+    : null;
+  const center = print ? print.offsetLeft : camera.offsetWidth / 2;
+  pan.scrollLeft = center - pan.clientWidth / 2;
+  pan.scrollTop = (pan.scrollHeight - pan.clientHeight) / 2;
+}
 function renderRoom() {
   const room = rooms.find((r) => '#' + r.key === location.hash) ?? entrance;
   main.dataset.room = room.key;
@@ -259,7 +268,7 @@ function renderRoom() {
     if (toggles.has(room.key + ':' + target.dataset.action))
       setEffect(target, true);
   }
-  pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2;
+  centerScene();
   void syncTV();
   updateViewLabel();
 }
@@ -504,6 +513,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('resize', () => {
+  if (frontView) centerScene();
   if (main.dataset.room === 'living') tv?.track();
 });
 window.addEventListener('pagehide', () =>

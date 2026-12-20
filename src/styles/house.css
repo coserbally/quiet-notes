@@ -4,7 +4,7 @@
 main {
   --picker-left: max(env(safe-area-inset-left), clamp(12px, 2.4vw, 36px));
   --picker-top: max(env(safe-area-inset-top), clamp(12px, 4dvh, 32px));
-  --picker-width: clamp(176px, 17vw, 240px);
+  --picker-width: clamp(144px, 11vw, 160px);
   --picker-space: calc(var(--picker-left) + var(--picker-width) + 8px);
 }
 #room-picker {
@@ -33,7 +33,7 @@ main {
   transition: fill .18s;
 }
 #room-picker text {
-  font-size: 18px;
+  font-size: 20px;
   fill: currentColor;
   pointer-events: none;
   user-select: none;
@@ -75,22 +75,33 @@ main #pan {
 main:not(.front-view) #pan {
   left: clamp(0px, 2 * var(--picker-space) + 80dvh - 100vw, var(--picker-space));
 }
+main.front-view {
+  --picker-top: max(env(safe-area-inset-top), 12px);
+  --picker-left: max(env(safe-area-inset-left), 12px);
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  main.front-view {
+    --picker-top: max(env(safe-area-inset-top), 6px);
+    --picker-width: clamp(96px, 25dvh, 144px);
+  }
+  .front-view #room-picker text:lang(zh) { font-size: 23px; }
+}
 .front-view #pan {
-  left: var(--picker-space);
+  overflow: auto;
+  scrollbar-width: none;
 }
 .front-view #camera {
-  width: min(100%, 177.78dvh);
+  /* Scale the artwork, effects and hit targets together to cover the viewport. */
+  width: max(100%, 100dvh * 16 / 9);
+  overflow: clip;
   aspect-ratio: 16/9;
 }
 @media (orientation: portrait) {
-  main:not(.front-view) #pan, main.front-view #pan {
+  main:not(.front-view) #pan {
     top: calc(var(--picker-top) + var(--picker-width) + 8px);
     left: 0;
   }
-  #camera { width: min(100vw, 100dvh - var(--picker-top) - var(--picker-width) - 8px); }
-  .front-view #camera {
-    width: max(100vw, min(112dvh, (100dvh - var(--picker-top) - var(--picker-width) - 8px) * 16 / 9));
-  }
+  main:not(.front-view) #camera { width: min(100vw, 100dvh - var(--picker-top) - var(--picker-width) - 8px); }
 }
 #scene {
   display: block;
