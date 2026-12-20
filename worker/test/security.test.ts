@@ -276,3 +276,22 @@ test('guestbook publishes immediately and restricts deletion to the owner', asyn
   assert.equal((await send('/manage',remove,true)).status,200);
   assert.deepEqual((await (await send('')).json()).entries,[]);
 });
+
+test('contact accepts anonymous mail only to the fixed inbox and never publishes the body', async () => {
+  const messages: any[] = [];
+  const env = {...makeEnv(), CONTACT_EMAIL:{send:async (mail:unknown)=>messages.push(mail)}};
+  const send=(body:object,origin='https://coserbally.github.io')=>worker.fetch(
+    new Request('https://test.example/contact',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)}),env);
+  assert.equal((await send({message:'hello'},'https://example.org')).status,403);
+  for(const extra of [{to:'other@example.org'},{message:' '},{website:'spam'},{email:'bad'}])
+    assert.equal((await send({message:'hello',...extra})).status,400);
+  assert.equal((await send({message:'hello'})).status,200);
+  assert.equal(messages[0].to,'zepry123@163.com');
+  assert.equal(messages[0].replyTo,undefined);
+  assert.equal((await send({message:'hello'})).status,429);
+  assert.equal(messages.length,1);
+  assert.deepEqual([...env.STORAGE.values.values()],['1']);
+  env.STORAGE.values.clear();
+  env.CONTACT_EMAIL.send=async()=>{throw Error('unavailable')};
+  assert.equal((await send({message:'hello'})).status,503);
+});

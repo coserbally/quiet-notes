@@ -1,3 +1,4 @@
+import type { SendEmail } from './email';
 import { z } from 'astro/zod';
 interface KV {
   get(key: string): Promise<string | null>;
@@ -10,6 +11,7 @@ interface KV {
   list(options: { prefix: string; cursor?: string; limit?: number }): Promise<{ keys: { name: string }[]; cursor?: string; list_complete?: boolean }>;
 }
 interface Env {
+  CONTACT_EMAIL: SendEmail;
   AI: { run(model: string, input: { text: string; source_lang: string; target_lang: string }): Promise<{ translated_text?: string }> };
   STORAGE: KV;
   GITHUB_CLIENT_ID: string;
@@ -564,6 +566,32 @@ async function routes(request: Request, env: Env): Promise<Response> {
       `${flow.redirect}#session=${session}&nonce=${flow.nonce}`,
       302,
     );
+  }
+  if (route === '/contact' && request.method === 'POST') {
+    if (!request.headers.get('Origin') || request.headers.get('Content-Type')?.split(';')[0] !== 'application/json')
+      throw new HttpError(403, 'Origin and JSON required');
+    if (Number(request.headers.get('Content-Length')) > 16384)
+      throw new HttpError(413, 'Message too long');
+    const { message, email } = z.object({
+      message: z.string().trim().min(1).max(3000),
+      email: z.union([z.literal(''), z.string().max(254).email().regex(/^[^\r\n]+$/)]).optional(),
+      website: z.literal('').optional(),
+    }).strict().parse(await bodyJson(request));
+    const quota = 'contact-rate:' + (request.headers.get('CF-Connecting-IP') || 'unknown');
+    if (await env.STORAGE.get(quota)) throw new HttpError(429, 'Please wait');
+    await env.STORAGE.put(quota, '1', { expirationTtl: 60 });
+    try {
+      await env.CONTACT_EMAIL.send({
+        from: 'contact@1705021.xyz',
+        to: 'zepry123@163.com',
+        subject: 'Ethanverse · 访客来信',
+        ...(email ? { replyTo: email } : {}),
+        text: '访客填写的回邮地址（未经验证）: ' + (email || '未填写') + '\n\n' + message,
+      });
+    } catch {
+      throw new HttpError(503, 'Email unavailable');
+    }
+    return json({ sent: true });
   }
   if (route === '/guestbook' && request.method === 'GET')
     return guestPage(env.STORAGE, 'public', u);

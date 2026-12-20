@@ -4,6 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-08",
   "workers_dev": true,
+  "send_email": [{ "name": "CONTACT_EMAIL", "destination_address": "zepry123@163.com" }],
   "ai": { "binding": "AI" },
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "ethanverse-media" }],
   "vars": {

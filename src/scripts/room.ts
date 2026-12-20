@@ -1,3 +1,4 @@
+import { writeEmail, localizeEmail } from './contact';
 import { entrance, rooms } from './house';
 import { paintEffect, resetEffects } from './room-effects';
 import { guestbook } from './guestbook';
@@ -227,7 +228,7 @@ function renderRoom() {
   spots.replaceChildren(
     ...room.spots.map(
       ([key, x, y, fx, fy, zh, english, size, action = key]) => {
-        const spot = document.createElement(key === 'phone' ? 'a' : 'button');
+        const spot = document.createElement('button');
         spot.id = key;
         if (size) {
           spot.style.width = size[frontView ? 2 : 0] + '%';
@@ -238,10 +239,8 @@ function renderRoom() {
         spot.ariaLabel = say(zh, english);
         spot.style.left = (frontView ? fx : x) + '%';
         spot.style.top = (frontView ? fy : y) + '%';
-        if (spot instanceof HTMLAnchorElement) {
-          const address = 'zepry123@163.com';
-          spot.href = 'mailto:' + address;
-          spot.onclick = () => notice(address);
+        if (key === 'phone') {
+          spot.onclick = () => writeEmail(en);
           return spot;
         }
         spot.dataset.action = action;
@@ -405,6 +404,7 @@ const description = document.querySelector<HTMLMetaElement>(
 )!;
 const originalDescription = description.content;
 function localize(language: 'zh' | 'en') {
+  localizeEmail(language === 'en');
   en = language === 'en';
   document.documentElement.lang = en ? 'en' : 'zh-CN';
   document.title = say(originalTitle, 'My Room · Ethanverse');

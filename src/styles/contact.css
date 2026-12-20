@@ -1,0 +1,53 @@
+#contact {
+  margin: auto;
+  inset: 0;
+  width: min(92vw, 460px);
+  max-height: 88dvh;
+  padding: 28px;
+  overflow: auto;
+  background: #fbf3e2;
+  color: #432c1c;
+  border: 1px solid #d6ba95;
+  border-radius: 12px;
+  box-shadow: 0 25px 90px #16080080;
+}
+#contact h2 {
+  font:
+    26px Georgia,
+    'Songti SC',
+    serif;
+  margin: 0 0 12px;
+}
+#contact :is(p, label, div) {
+  font-size: 14px;
+  line-height: 1.7;
+}
+#contact :is(input, textarea, button[type='submit']):not([hidden]) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 5px 0 14px;
+  padding: 11px;
+  border: 1px solid #ccb596;
+  border-radius: 6px;
+  font: inherit;
+  line-height: 1.5;
+  font-size: 16px;
+  color: inherit;
+  background: #fffaf1;
+}
+#contact button[type='submit']:not([hidden]) {
+  background: #65432b;
+  color: #fff5df;
+  margin-bottom: 6px;
+  height: auto;
+}
+#contact button:disabled {
+  opacity: 0.6;
+}
+#contact textarea {
+  resize: vertical;
+}
+#contact [hidden] {
+  display: none;
+}
