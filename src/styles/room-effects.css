@@ -1,0 +1,308 @@
+#room-effects {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: filter 0.7s;
+}
+.dim #room-effects {
+  filter: brightness(0.8);
+}
+#spots .detail:not(:hover, :focus-visible)::before {
+  opacity: 0;
+}
+#spots
+  :is(#umbrella, #water, #coffee, #lamp):not(:hover, :focus-visible)::before {
+  opacity: 0.86;
+}
+#spots #umbrella[aria-pressed='true']:not(:hover, :focus-visible)::before,
+#spots .detail[aria-pressed='true']:not(:hover, :focus-visible)::before {
+  opacity: 0;
+}
+#spots .detail {
+  width: 8%;
+  height: 9%;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 20%;
+}
+/* Let small objects sit above the larger furniture they rest on. */
+#spots :is(#photo, #clock, #diary, #pen, #guest, #lamp, #phone, #water) {
+  z-index: 1;
+}
+#spots.show-hints .detail::before {
+  opacity: 0.92;
+}
+#spots :is(button, a):is(:hover, :focus-visible) {
+  z-index: 2;
+}
+#room-effects [data-effect='umbrella'] .canopy {
+  cursor: pointer;
+  pointer-events: visiblePainted;
+}
+#room-effects .pop-up {
+  animation: umbrella-lift 0.75s both;
+  filter: drop-shadow(1px 3px 2px #32190952);
+}
+#room-effects .canopy {
+  transform-origin: 0 -23px;
+  animation: unfold-silk 0.54s 0.13s both;
+}
+@keyframes umbrella-lift {
+  0% {
+    transform: translateY(26px) scale(0.55);
+    opacity: 0;
+  }
+  42% {
+    transform: translateY(-10px) rotate(-5deg);
+  }
+  70% {
+    transform: translateY(1px) rotate(2deg);
+  }
+  88% {
+    transform: translateY(-2px);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes unfold-silk {
+  0% {
+    transform: scale(0.08, 0.94);
+  }
+  70% {
+    transform: scale(1.06, 0.94);
+  }
+  100% {
+    transform: none;
+  }
+}
+#room-effects .water-level {
+  animation: fill-tub 3s ease-out both;
+}
+@keyframes fill-tub {
+  from {
+    transform: translateY(23px);
+    opacity: 0.08;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+#room-effects .jet {
+  animation: spill 0.18s linear infinite;
+}
+@keyframes spill {
+  to {
+    stroke-dashoffset: -8;
+  }
+}
+#room-effects .ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spread-wave 1.4s linear infinite;
+}
+@keyframes spread-wave {
+  from {
+    transform: scale(0.24);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+#room-effects .bubble {
+  animation: float-bubble 2.8s ease-out infinite;
+}
+@keyframes float-bubble {
+  0% {
+    transform: translateY(5px) scale(0.28);
+    opacity: 0;
+  }
+  24% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(4px, -28px);
+  }
+}
+#room-effects .vapor {
+  fill: none;
+  stroke: #fff7df;
+  stroke-width: 2;
+  filter: blur(1px);
+  animation: room-steam 2.2s ease-out infinite;
+}
+@keyframes room-steam {
+  0% {
+    transform: scaleY(0.25);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.88;
+  }
+  to {
+    transform: translate(4px, -14px);
+    opacity: 0;
+  }
+}
+#room-effects .keys {
+  animation: key-swing 1.8s ease-out both;
+  filter: drop-shadow(1px 1px 1px #43291488);
+}
+@keyframes key-swing {
+  0% {
+    transform: rotate(65deg);
+  }
+  20% {
+    transform: rotate(-44deg);
+  }
+  40% {
+    transform: rotate(25deg);
+  }
+  60% {
+    transform: rotate(-13deg);
+  }
+  80% {
+    transform: rotate(6deg);
+  }
+}
+#room-effects .rain {
+  animation: room-rain 0.75s linear infinite;
+}
+@keyframes room-rain {
+  to {
+    stroke-dashoffset: -126;
+  }
+}
+#room-effects .doze {
+  animation: room-dream 3s ease-in-out infinite alternate;
+  filter: drop-shadow(0 1px 1px #76432188);
+}
+@keyframes room-dream {
+  to {
+    transform: translate(4px, -8px) rotate(6deg);
+  }
+}
+#room-effects .step-mark {
+  animation: room-step 0.4s both;
+}
+@keyframes room-step {
+  from {
+    opacity: 0;
+    transform: translateX(-5px);
+  }
+}
+#room-effects .flicker {
+  animation: candlelight 1.1s ease-in-out infinite alternate;
+}
+@keyframes candlelight {
+  30% {
+    opacity: 0.84;
+  }
+  60% {
+    opacity: 0.96;
+  }
+  to {
+    opacity: 0.71;
+  }
+}
+#room-effects .lid {
+  animation: simmer 0.36s ease-in-out infinite alternate;
+}
+@keyframes simmer {
+  to {
+    transform: translateY(-2px) rotate(6deg);
+  }
+}
+#room-effects .toast {
+  animation: toast-pop 0.8s both;
+  filter: drop-shadow(0 1px 1px #43291488);
+}
+@keyframes toast-pop {
+  0% {
+    transform: translateY(13px) scaleY(0.15);
+    opacity: 0;
+  }
+  40% {
+    transform: translateY(-13px) rotate(-12deg);
+  }
+  72% {
+    transform: translateY(1px) rotate(4deg);
+  }
+  90% {
+    transform: translateY(-2px);
+  }
+}
+#room-effects .place-setting {
+  animation: serve 0.45s ease-out both;
+}
+@keyframes serve {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) rotate(-15deg);
+  }
+}
+#room-effects .color-cycle {
+  animation: art-colors 8s linear infinite;
+}
+@keyframes art-colors {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+#room-effects .mist {
+  filter: blur(4px);
+  animation: fog-in 1s ease-out both;
+}
+@keyframes fog-in {
+  from {
+    opacity: 0;
+  }
+}
+#room-effects .glint {
+  animation: shine 2s ease-in-out infinite alternate;
+}
+@keyframes shine {
+  from {
+    transform: translateY(-8px) scale(0.38);
+  }
+  to {
+    transform: translateY(8px);
+  }
+}
+#room-effects .duckling {
+  animation: duck-hop 1.8s ease-in-out infinite;
+}
+@keyframes duck-hop {
+  0%,
+  100% {
+    transform: translate(1px, -2px);
+  }
+  45% {
+    transform: translate(5px, -14px) rotate(13deg);
+  }
+  70% {
+    transform: translate(-1px, -2px) scaleY(0.9);
+  }
+}
+#room-effects .paper {
+  animation: print-page 1.4s steps(12) both;
+  filter: drop-shadow(0 2px 1px #43291466);
+}
+@keyframes print-page {
+  from {
+    transform: scaleY(0.04);
+  }
+}
+#room-effects .cursor {
+  animation: type-cursor 1s steps(2) infinite;
+}
+@keyframes type-cursor {
+  to {
+    opacity: 0;
+  }
+}

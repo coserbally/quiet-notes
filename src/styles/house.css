@@ -184,47 +184,6 @@ main:not(.front-view) #pan {
 #spots #film:not(:hover, :focus-visible)::before {
   opacity: 0;
 }
-#spots #water[aria-pressed='true'] span,
-#spots #coffee[aria-pressed='true'] span,
-#spots #mirror[aria-pressed='true'] span {
-  position: absolute;
-  pointer-events: none;
-}
-#water span {
-  top: 55%;
-  height: 10cqh;
-  width: 5px;
-  background: repeating-linear-gradient(#d9faffad, #a5ddffbf 7px, #fff9 10px);
-  box-shadow: 0 0 6px #fff9;
-  animation: flow 0.4s linear infinite;
-}
-@keyframes flow {
-  to {
-    background-position: 0 20px;
-  }
-}
-#coffee span {
-  bottom: 60%;
-  width: 15px;
-  height: 7cqh;
-  background: linear-gradient(transparent, #fffa);
-  filter: blur(5px);
-  animation: steam 2s ease-in-out infinite alternate;
-}
-@keyframes steam {
-  to {
-    transform: translate(5px, -9px) rotate(12deg);
-  }
-}
-#mirror span {
-  width: 8cqw;
-  height: 11cqh;
-  background: #ffffffb0;
-  filter: blur(6px);
-}
-.front-view #mirror span {
-  height: 24cqh;
-}
 output {
   left: 50%;
   bottom: 8%;
@@ -287,9 +246,6 @@ article video {
 #spots :is(#diary, #lamp, #photo, #dining, #clock, #coffee, #kitchen) {
   max-width: 10%;
   max-height: 11%;
-}
-#spots button:not([aria-pressed='true']) span {
-  display: none;
 }
 #spots :is(button, a):hover::after {
   max-width: 90vw;

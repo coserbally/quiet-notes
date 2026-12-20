@@ -1,4 +1,5 @@
 import { entrance, rooms } from './house';
+import { paintEffect, resetEffects } from './room-effects';
 import { guestbook } from './guestbook';
 import { openDrawer } from './blocks';
 import { openShelf, relabelShelf } from './shelf';
@@ -78,6 +79,16 @@ const trigger = menu.querySelector('summary')!;
 const switchView = menu.querySelector('button')!;
 const spots = document.querySelector<HTMLElement>('#spots')!;
 const toggles = new Set<string>();
+let hintTimer = 0;
+pan.addEventListener('click', (event) => {
+  if (event.target !== camera && event.target !== pan) return;
+  clearTimeout(hintTimer);
+  spots.classList.add('show-hints');
+  hintTimer = window.setTimeout(
+    () => spots.classList.remove('show-hints'),
+    2400,
+  );
+});
 let timeout = 0;
 function notice(text: string) {
   tip.textContent = text;
@@ -93,8 +104,43 @@ function open(k: Kind, index = 0) {
   display();
   reader.showModal();
 }
+const directActions = new Set([
+  'film',
+  'drawer',
+  'books',
+  'home',
+  'globe',
+  'computer',
+  'guest',
+  'pen',
+  'livingDoor',
+  'studyExit',
+  'diary',
+  'oldest',
+  'clock',
+  'photo',
+  'music',
+  'desk',
+  'cabinet',
+  'dining',
+  'kitchen',
+]);
+function setEffect(button: HTMLButtonElement, active: boolean) {
+  const key = button.dataset.action!;
+  const room = main.dataset.room!;
+  const state = room + ':' + key;
+  if (active) toggles.add(state);
+  else toggles.delete(state);
+  for (const target of spots.querySelectorAll<HTMLElement>(
+    `[data-action="${key}"]`,
+  )) {
+    target.ariaPressed = String(active);
+  }
+  if (key === 'lamp') camera.classList.toggle('dim', active);
+  else paintEffect(button, room, frontView, active);
+}
 function activate(button: HTMLButtonElement) {
-  const key = button.id;
+  const key = button.dataset.action!;
   menu.open = false;
   switch (key) {
     case 'film':
@@ -135,29 +181,29 @@ function activate(button: HTMLButtonElement) {
           items.filter((i) => i.kind === 'dining').findIndex((i) => i.image),
         ),
       );
-    case 'lamp':
-    case 'water':
-    case 'mirror':
-    case 'coffee': {
-      const id = main.dataset.room! + key;
-      if (toggles.has(id)) toggles.delete(id);
-      else toggles.add(id);
-      button.ariaPressed = String(toggles.has(id));
-      camera.classList.toggle('dim', toggles.has(main.dataset.room! + 'lamp'));
-      if (key === 'coffee')
-        notice(
-          toggles.has(id)
-            ? say('咖啡冲煮中…', 'Brewing…')
-            : say('咖啡好了。', 'Coffee is ready.'),
-        );
+    case 'studyExit':
+      location.hash = entrance.key;
       return;
-    }
     case 'music':
     case 'desk':
     case 'cabinet':
     case 'dining':
     case 'kitchen':
       return open(key);
+    default: {
+      const active = button.ariaPressed !== 'true';
+      if (key === 'drain' && active)
+        setEffect(spots.querySelector<HTMLButtonElement>('#shower')!, false);
+      if (key === 'shower' && active)
+        setEffect(spots.querySelector<HTMLButtonElement>('#drain')!, false);
+      setEffect(button, active);
+      if (key === 'coffee')
+        notice(
+          active
+            ? say('咖啡冲煮中…', 'Brewing…')
+            : say('咖啡好了。', 'Coffee is ready.'),
+        );
+    }
   }
 }
 function renderRoom() {
@@ -165,41 +211,88 @@ function renderRoom() {
   main.dataset.room = room.key;
   menu.open = false;
   tip.hidden = true;
-  const current = picker.querySelector<SVGAElement>(
-    `a[href="#${room.key}"]`,
-  )!;
+  const current = picker.querySelector<SVGAElement>(`a[href="#${room.key}"]`)!;
   picker.querySelector('[aria-current]')?.removeAttribute('aria-current');
   current.setAttribute('aria-current', 'location');
-  picker.style.setProperty('--angle', 360 * rooms.indexOf(room) / rooms.length + 'deg');
+  picker.style.setProperty(
+    '--angle',
+    (360 * rooms.indexOf(room)) / rooms.length + 'deg',
+  );
   main.classList.toggle('front-view', frontView);
-  camera.classList.toggle('dim', toggles.has(room.key + 'lamp'));
+  camera.classList.toggle('dim', toggles.has(room.key + ':lamp'));
   scene.alt = say(room.zh, room.en);
   scene.src = (frontView ? current.dataset.front : current.dataset.src)!;
+  spots.classList.remove('show-hints');
+  resetEffects(frontView);
   spots.replaceChildren(
-    ...room.spots.map(([key, x, y, fx, fy, zh, english]) => {
-      const spot = document.createElement(key === 'phone' ? 'a' : 'button');
-      spot.id = key;
-      spot.ariaLabel = say(zh, english);
-      spot.style.left = (frontView ? fx : x) + '%';
-      spot.style.top = (frontView ? fy : y) + '%';
-      if (spot instanceof HTMLAnchorElement) {
-        const address = 'zepry123@163.com';
-        spot.href = 'mailto:' + address;
-        spot.onclick = () => notice(address);
+    ...room.spots.map(
+      ([key, x, y, fx, fy, zh, english, size, action = key]) => {
+        const spot = document.createElement(key === 'phone' ? 'a' : 'button');
+        spot.id = key;
+        if (size) {
+          spot.style.width = size[frontView ? 2 : 0] + '%';
+          spot.style.height = size[frontView ? 3 : 1] + '%';
+        }
+        if (action !== key || !directActions.has(action))
+          spot.classList.add('detail');
+        spot.ariaLabel = say(zh, english);
+        spot.style.left = (frontView ? fx : x) + '%';
+        spot.style.top = (frontView ? fy : y) + '%';
+        if (spot instanceof HTMLAnchorElement) {
+          const address = 'zepry123@163.com';
+          spot.href = 'mailto:' + address;
+          spot.onclick = () => notice(address);
+          return spot;
+        }
+        spot.dataset.action = action;
+        if (!directActions.has(action)) spot.ariaPressed = 'false';
+        spot.onclick = () => activate(spot);
         return spot;
-      }
-      if (['lamp', 'mirror', 'coffee', 'water'].includes(key)) {
-        spot.ariaPressed = String(toggles.has(room.key + key));
-        if (key !== 'lamp') spot.append(document.createElement('span'));
-      }
-      spot.onclick = () => activate(spot);
-      return spot;
-    }),
+      },
+    ),
   );
+  for (const target of spots.querySelectorAll<HTMLButtonElement>(
+    '[aria-pressed]',
+  )) {
+    if (toggles.has(room.key + ':' + target.dataset.action))
+      setEffect(target, true);
+  }
   pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2;
   void syncTV();
   updateViewLabel();
 }
+// Neighbouring hit areas can overlap on phones. Use the closest artwork
+// anchor for pointer clicks; keyboard activation always keeps its target.
+spots.addEventListener(
+  'click',
+  (event) => {
+    if (!event.detail) return;
+    const bounds = camera.getBoundingClientRect();
+    const candidates = document
+      .elementsFromPoint(event.clientX, event.clientY)
+      .filter(
+        (el): el is HTMLButtonElement | HTMLAnchorElement =>
+          el.parentElement === spots,
+      );
+    if (candidates.length < 2) return;
+    function distance(el: HTMLElement) {
+      return Math.hypot(
+        bounds.left +
+          (parseFloat(el.style.left) * bounds.width) / 100 -
+          event.clientX,
+        bounds.top +
+          (parseFloat(el.style.top) * bounds.height) / 100 -
+          event.clientY,
+      );
+    }
+    const nearest = candidates.sort((a, b) => distance(a) - distance(b))[0];
+    if (nearest === event.target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    nearest.click();
+  },
+  true,
+);
 window.addEventListener('hashchange', () => {
   document
     .querySelectorAll<HTMLDialogElement>('dialog[open]')
@@ -324,7 +417,10 @@ function localize(language: 'zh' | 'en') {
   rooms.forEach((r, i) => {
     const link = roomLinks[i];
     link.setAttribute('aria-label', say(r.zh, r.en));
-    link.querySelector('text')!.textContent = say(r.zh, r.en.replace(' room', ''));
+    link.querySelector('text')!.textContent = say(
+      r.zh,
+      r.en.replace(' room', ''),
+    );
   });
   renderRoom();
   relabelShelf(en);
