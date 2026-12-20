@@ -39,7 +39,10 @@ const items: Item[] = JSON.parse(main.dataset.items!);
 let group: Item[] = [],
   selection = 0,
   active: Kind | null = null,
-  frontView = false;
+  // Choose once so rotating a phone or changing rooms keeps the visitor's choice.
+  frontView = matchMedia(
+    '(min-width: 768px) and (pointer: fine), (min-width: 1024px)',
+  ).matches;
 let tv: ReturnType<typeof television> | undefined;
 async function syncTV() {
   if (main.dataset.room !== 'living' || reader.open) {
