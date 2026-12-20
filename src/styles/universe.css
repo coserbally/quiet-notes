@@ -136,11 +136,6 @@ body { margin: 0; background: #03060e; }
   transform: translate(-50%, 0);
   transition-delay: 0.25s;
 }
-@media (prefers-reduced-motion: reduce) {
-  #universe {
-    transition: none;
-  }
-}
 #universe.departing nav a.near::after,
 #universe.departing .universe-home {
   opacity: 0;
@@ -210,4 +205,21 @@ body { margin: 0; background: #03060e; }
     left: 175%;
     transform: translateY(-50%);
   }
+}
+#universe output {
+  position: absolute;
+  z-index: 100003;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px #000;
+}
+#universe nav a:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #universe, #universe * { transition: none !important; animation: none !important; }
 }

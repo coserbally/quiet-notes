@@ -306,3 +306,10 @@
     opacity: 0;
   }
 }
+#spots button:focus-visible {
+  outline: 3px solid #fff6e3;
+  box-shadow: 0 0 0 5px #291f19;
+}
+@media (pointer: coarse) {
+  #spots button.detail { min-width: 44px; min-height: 44px; }
+}

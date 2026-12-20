@@ -276,7 +276,7 @@ figure:empty:not([data-kind='music'] figure) {
 #room-menu :focus-visible {
   outline: 2px solid #ffe9bf;
 }
-[data-kind='music'] audio {
+[data-kind='music'] audio:not([hidden]) {
   display:block;
   width:min(100%,340px);
   margin:16px auto 0;

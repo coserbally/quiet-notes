@@ -222,6 +222,9 @@ function renderRoom() {
   main.classList.toggle('front-view', frontView);
   camera.classList.toggle('dim', toggles.has(room.key + ':lamp'));
   scene.alt = say(room.zh, room.en);
+  notice(say('正在加载', 'Loading ') + scene.alt + '…');
+  scene.onload = () => notice(scene.alt);
+  scene.onerror = () => notice(say('房间加载失败', 'Room unavailable'));
   scene.src = (frontView ? current.dataset.front : current.dataset.src)!;
   spots.classList.remove('show-hints');
   resetEffects(frontView);
@@ -313,13 +316,14 @@ document.addEventListener('pointerdown', (e) => {
 function stopRecord() {
   reader.querySelector('video')?.pause();
   const audio = reader.querySelector('audio');
+  main.classList.remove('record-paused');
   if (!audio) return;
+  audio.onerror = null;
   audio.onplaying = audio.onpause = audio.onwaiting = audio.onended = null;
   audio.pause();
   audio.removeAttribute('src');
   audio.load();
   audio.remove();
-  main.classList.remove('record-paused');
 }
 function display() {
   stopRecord();
@@ -351,11 +355,22 @@ function display() {
     article.append(page);
   }
   if (active === 'music' && item) {
+    main.classList.add('record-paused');
+    const unavailable = () => {
+      main.classList.add('record-paused');
+      const status = document.createElement('p');
+      status.role = 'status';
+      status.textContent = say('暂无可播放音频', 'Audio unavailable');
+      article.append(status);
+    };
     if (item.audio) {
       const audio = new Audio();
       audio.controls = true;
       audio.setAttribute('aria-label', item.name);
-      main.classList.add('record-paused');
+      audio.onerror = () => {
+        audio.hidden = true;
+        unavailable();
+      };
       audio.onplaying = () => main.classList.remove('record-paused');
       audio.onpause =
         audio.onwaiting =
@@ -365,7 +380,7 @@ function display() {
       article.append(audio);
       // Keep native controls available if the browser requires another tap.
       void audio.play().catch(() => {});
-    }
+    } else unavailable();
   }
   if (item?.link && /\.(mp4|webm)(?:[?#]|$)/i.test(item.link)) {
     const video = document.createElement('video');
@@ -425,7 +440,6 @@ function localize(language: 'zh' | 'en') {
   renderRoom();
   relabelShelf(en);
   if (active === 'desk') display();
-  tip.hidden = true;
   trigger.ariaLabel = say('菜单', 'Menu');
   menu.querySelector('a span')!.textContent = say('返回桌面', 'Back to home');
   menu.querySelector('[data-universe] span')!.textContent = say(
@@ -463,6 +477,7 @@ reader.onclick = (e) => {
     reader.close();
 };
 reader.onclose = () => {
+  if (reader.open) return;
   stopRecord();
   active = null;
   void syncTV();

@@ -301,6 +301,9 @@ export async function start(
         }
         select(b);
         destination = b;
+        root.querySelector('output')!.textContent =
+          (document.documentElement.lang === 'en' ? 'Opening ' : '正在前往') +
+          b.link.textContent + '…';
         root.classList.add('departing');
       },
       // Cancel before the shared navigation handler marks a first tap as a page load.

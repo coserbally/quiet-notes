@@ -97,6 +97,7 @@ import poster from '../assets/galaxy-poster.jpg';
     let active;
     let cleanup;
     window.addEventListener('ethanverse:replay-intro', () => run(true));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (document.body.dataset.studio || location.hash || performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;
     if (document.referrer && new URL(document.referrer).origin === location.origin &&
         new URL(document.referrer).pathname !== location.pathname &&

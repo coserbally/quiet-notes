@@ -37,6 +37,9 @@ const { Content } = await render(post);
     </div>
     <div class="prose">
       <Content />
+      {!post.body?.trim() && !post.data.images.length && !post.data.video && (
+        <p data-i18n="emptyPost">暂无内容</p>
+      )}
     </div>
     <Gallery
       images={post.data.images.filter((src) => !post.body?.includes(src))}

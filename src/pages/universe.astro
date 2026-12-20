@@ -20,6 +20,7 @@ const worlds = [
 </head>
 <body>
   <main id="universe" class="still">
+    <output role="status"></output>
     <canvas aria-hidden="true"></canvas>
     <a class="universe-home" href={url()}><span data-en="← Home">← 首页</span></a>
     <nav aria-label="主导航">
@@ -53,10 +54,13 @@ const worlds = [
     let session: AbortController | undefined;
     async function launch() {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.hardwareConcurrency <= 2) return;
+      const status = root.querySelector('output')!;
+      status.textContent = preferredLanguage() === 'en' ? 'Loading planets…' : '正在加载星球…';
       const controller = new AbortController();
       session = controller;
       const fallback = () => {
         if (controller.signal.aborted) return;
+        status.textContent = '';
         controller.abort();
         root.className = 'still';
         root.style.removeProperty('--black');
@@ -66,9 +70,13 @@ const worlds = [
         const { start } = await import('../scripts/orbit');
         if (!controller.signal.aborted) await start(root, controller.signal, fallback);
       } catch { fallback(); }
-      finally { clearTimeout(timer); }
+      finally {
+        clearTimeout(timer);
+        if (!root.classList.contains('departing')) status.textContent = '';
+      }
     }
     window.addEventListener('pagehide', () => {
+      root.querySelector('output')!.textContent = '';
       session?.abort();
       root.className = 'still';
       root.style.removeProperty('--black');

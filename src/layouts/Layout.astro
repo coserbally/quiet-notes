@@ -1032,21 +1032,14 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       <p id="feedback-text" class="plain-text"></p>
       <div id="feedback-actions"></div>
     </dialog>
-    <dialog id="photo-viewer" class="photo-viewer">
-      <button class="viewer-close" data-close aria-label="关闭">
+    <dialog id="photo-viewer" class="photo-viewer" aria-label="查看图片" data-aria-label="viewPhoto">
+      <button class="viewer-close" data-close aria-label="关闭" data-aria-label="close">
         <Icon name="close" />
       </button>
-      <button id="photo-prev" aria-label="上一张">
-        ‹
-      </button>
-      <span class="photo-stage">
-        <img class="photo-placeholder" alt="" aria-hidden="true" />
-        <img class="photo-full" alt="" />
-      </span>
-      <button id="photo-next" aria-label="下一张">
-        ›
-      </button>
-      <p id="photo-count"></p>
+      <button id="photo-prev" aria-label="上一张" data-aria-label="prevPhoto">‹</button>
+      <span class="photo-stage" role="status"></span>
+      <button id="photo-next" aria-label="下一张" data-aria-label="nextPhoto">›</button>
+      <p id="photo-count" aria-live="polite"></p>
     </dialog>
     <datalist id="places">
       {[

@@ -1832,6 +1832,7 @@ time {
   justify-content: space-between;
   gap: 15px;
 }
+.moment-top time { color: var(--ink); }
 .moment-actions {
   display: flex;
   gap: 15px;
@@ -2219,60 +2220,37 @@ dialog::backdrop {
 }
 .photo-viewer {
   box-sizing: border-box;
-  width: fit-content;
-  max-width: min(96vw, 1280px);
+  width: min(96vw, 1280px);
+  height: min(94dvh, 1000px);
   max-height: 96dvh;
-  padding: 42px 42px 14px;
-  overflow: visible;
+  padding: 44px;
   text-align: center;
 }
 .photo-stage {
   display: grid;
-  max-width: min(88vw, 1200px);
-  max-height: calc(88dvh - 70px);
-  margin: auto;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
 }
 .photo-stage img {
-  grid-area: 1 / 1;
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: calc(88dvh - 70px);
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
-.photo-placeholder {
-  filter: blur(14px);
-  opacity: 0.72;
-}
-.photo-full {
-  opacity: 0;
-  transition: opacity 700ms ease;
-}
-.photo-full.is-loaded {
-  opacity: 1;
-}
-.viewer-close {
-  position: absolute;
-  top: 10px;
-  right: 15px;
-}
 .photo-viewer button {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--ink);
   font-size: 28px;
 }
-#photo-prev {
-  position: absolute;
-  left: 6px;
-  top: 45%;
-}
-#photo-next {
-  position: absolute;
-  right: 6px;
-  top: 45%;
-}
+.viewer-close { top: 0; right: 0; }
+#photo-prev, #photo-next { top: calc(50% - 22px); }
+#photo-prev { left: 0; }
+#photo-next { right: 0; }
 #photo-count {
   text-align: center;
   font-size: 12px;
@@ -2535,14 +2513,10 @@ dialog::backdrop {
   .panel-top h2 {
     font-size: 23px;
   }
-  .photo-stage {
-    max-width: calc(100vw - 40px);
-    max-height: calc(88dvh - 70px);
-  }
   .photo-viewer {
-    max-width: calc(100vw - 16px);
-    padding: 42px 20px 12px;
+    padding-inline: 6px;
   }
+  #photo-prev, #photo-next { top: auto; bottom: 0; }
   .home-colophon {
     margin-top: 28px;
   }
@@ -2900,6 +2874,9 @@ body:not(.home-cover) > .shell > footer {
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, transparent 76%, var(--bg) 100%);
+}
+.section-cover[data-section='moments'] .section-backdrop::after {
+  background: linear-gradient(180deg, transparent 70%, var(--bg) 94%);
 }
 .section-cover[data-section='moments'] .section-backdrop img {
   object-position: 50% 68%;

@@ -78,6 +78,12 @@ function destinationLabel(code: string) {
   );
 }
 const zh: Record<string, string> = {
+  emptyPost: '暂无内容',
+  viewPhoto: '查看图片',
+  prevPhoto: '上一张',
+  nextPhoto: '下一张',
+  loadingPhoto: '正在加载图片…',
+  failedPhoto: '图片加载失败，请重新打开或翻页重试。',
   brandName: 'Ethanverse',
   earthTitle: '把故事留在地球上',
   earthDesktop: '拖动旋转 · 滚轮放大 · 点光点发现回忆',
@@ -251,6 +257,12 @@ const zh: Record<string, string> = {
   journalPhotoTip: '拖动图片左侧的 ⋮⋮ 调整位置，拖动右下角圆点调整大小。',
 };
 const en: Record<string, string> = {
+  emptyPost: 'No content yet',
+  viewPhoto: 'View photo',
+  prevPhoto: 'Previous photo',
+  nextPhoto: 'Next photo',
+  loadingPhoto: 'Loading photo…',
+  failedPhoto: 'Photo unavailable. Reopen or turn the page to retry.',
   brandName: 'Ethanverse',
   earthTitle: 'Stories Around the World',
   earthDesktop: 'Drag to rotate · Scroll to zoom · Click a glowing point',
@@ -460,6 +472,7 @@ async function translateContent() {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let node: Node | null;
       while ((node = walker.nextNode())) {
+        if (node.parentElement?.closest('[data-i18n]')) continue;
         const value = node.textContent || '';
         if (!value.trim() || !/[\u3400-\u9fff]/u.test(value)) continue;
         if (translatedContent.has(node as Text)) {
@@ -1083,29 +1096,33 @@ if (points.length) {
 } else monthLinks[0]?.classList.add('active');
 let photoGroup: HTMLAnchorElement[] = [];
 let photoIndex = 0;
+let photoRequest = 0;
+let photoTrigger: HTMLAnchorElement | undefined;
+dialog('photo-viewer').addEventListener('close', () => {
+  if (dialog('photo-viewer').open) return;
+  photoRequest++;
+  $('.photo-stage').replaceChildren();
+  photoTrigger?.focus({ preventScroll: true });
+  photoTrigger = undefined;
+});
 function showPhoto() {
   const a = photoGroup[photoIndex];
   if (!a) return;
-  const img = $<HTMLImageElement>('#photo-viewer .photo-full');
-  const placeholder = $<HTMLImageElement>('#photo-viewer .photo-placeholder');
-  const fullSrc = a.href;
-  const previewSrc = a.querySelector('img')?.currentSrc;
-  img.dataset.fullSrc = fullSrc;
-  img.classList.remove('is-loaded');
-  img.removeAttribute('src');
-  placeholder.src = previewSrc || fullSrc;
-  placeholder.alt = a.querySelector('img')?.alt || '';
-  const fullImage = new Image();
-  fullImage.src = fullSrc;
-  fullImage.decode().then(
+  const request = ++photoRequest;
+  const stage = $('.photo-stage');
+  stage.textContent = t('loadingPhoto');
+  const image = new Image();
+  image.alt = a.querySelector('img')?.alt || t('viewPhoto') + ' ' + (photoIndex + 1);
+  image.className = 'photo-full';
+  image.src = a.href;
+  image.decode().then(
     () => {
-      if (img.dataset.fullSrc !== fullSrc) return;
-      img.src = fullSrc;
-      requestAnimationFrame(() => img.classList.add('is-loaded'));
+      if (request === photoRequest) stage.replaceChildren(image);
     },
-    () => {},
+    () => {
+      if (request === photoRequest) stage.textContent = t('failedPhoto');
+    },
   );
-  img.alt = a.querySelector('img')?.alt || '';
   $('#photo-count').textContent = `${photoIndex + 1} / ${photoGroup.length}`;
   $<HTMLButtonElement>('#photo-prev').disabled = photoGroup.length < 2;
   $<HTMLButtonElement>('#photo-next').disabled = photoGroup.length < 2;
@@ -1115,6 +1132,7 @@ document.addEventListener('click', (e) => {
   if (!a) return;
   e.preventDefault();
   photoGroup = [...a.parentElement!.querySelectorAll<HTMLAnchorElement>('[data-photo]')];
+  photoTrigger = a;
   photoIndex = photoGroup.indexOf(a);
   showPhoto();
   open('photo-viewer');

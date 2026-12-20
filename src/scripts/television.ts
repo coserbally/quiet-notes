@@ -78,6 +78,8 @@ export function television(
   function focus(closeUp: boolean) {
     if (near === closeUp) return;
     near = closeUp;
+    // The distant TV is scenery. Only deliberate close-up viewing has sound.
+    video.muted = !near || muted || blocked;
     main.inert = roomMenu.inert = near;
     tv.inert = !near;
     shade.hidden = false;
@@ -92,7 +94,7 @@ export function television(
     else {
       hideMenu();
       tray(false);
-      scene.querySelector<HTMLElement>('#film')?.focus({ preventScroll: true });
+      main.querySelector<HTMLElement>('#film')?.focus({ preventScroll: true });
       settle = window.setTimeout(() => {
         tv.classList.remove('moving');
         shade.hidden = true;
@@ -197,7 +199,7 @@ export function television(
   }
   async function start() {
     if (tv.hidden || !on || !wanted || document.hidden) return;
-    video.muted = muted || blocked;
+    video.muted = !near || muted || blocked;
     try {
       await video.play();
     } catch (e) {

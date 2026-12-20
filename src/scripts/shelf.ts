@@ -37,7 +37,7 @@ export function relabelShelf(en: boolean) {
     const text = leaf.querySelector('[data-description]');
     if (text) text.textContent = note(current);
     const link = leaf.querySelector('[data-source]');
-    if (link) link.textContent = en ? 'Read more ↗' : '阅读原文 ↗';
+    if (link) link.textContent = en ? 'Read original ↗' : '阅读原文 ↗';
   }
 }
 function read(v: Volume, spine: HTMLElement) {
@@ -57,7 +57,18 @@ function read(v: Volume, spine: HTMLElement) {
     p.dataset.description = '';
     leaf.append(p);
   }
-  if (v.link) {
+  // A source-only note already points to the paper. Avoid a second
+  // “Read more” link that just opens the same note on the blog.
+  const source = leaf.querySelector<HTMLAnchorElement>('p > a:only-child');
+  if (
+    source && source.textContent === '阅读原文' && source.protocol === 'https:' &&
+    leaf.childElementCount === 2 && leaf.firstElementChild?.matches('h2') &&
+    source.parentElement?.textContent === source.textContent
+  ) {
+    source.dataset.source = '';
+    source.target = '_blank';
+    source.rel = 'noopener noreferrer';
+  } else if (v.link) {
     const a = document.createElement('a');
     a.href = v.link;
     a.dataset.source = '';
