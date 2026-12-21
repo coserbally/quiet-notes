@@ -90,7 +90,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
-    <title>{site.name}</title>
+    <title>{section === 'moments' ? Astro.props.title + ' · ' : ''}{site.name}</title>
     {(studio || section === 'research') && <meta name="robots" content="noindex" />}
     <link rel="icon" href={url('thumbs/' + icon)} type="image/webp" sizes="64x64" />
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png?v=ethanverse-orbit-20261211')} />
@@ -368,7 +368,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         <nav class:list={{"classic-only":home || !!section}} id="primary-nav" aria-label="主导航">
           {[
             ['', 'home', '首页'],
-            ['moments/', 'moments', '随手记'],
+            ['moments/', 'moments', '时光档案'],
             ['category/life/', 'life', '人生随笔'],
             ['room/', 'room', '私人收藏'],
             ['travel/', 'travel', '漫步世间'],
@@ -501,7 +501,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       </div>
       <div class="management-grid">
         <button data-compose="moments" data-i18n="writeMoment">
-          写一条随手记
+          写入时光档案
         </button>
         <button data-compose="posts" data-i18n="writeArticle">
           写一篇文章
@@ -736,7 +736,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
         </div>
         <div class="panel-top">
           <h2 id="compose-title" data-i18n="writeMoment">
-            写一条随手记
+            写入时光档案
           </h2>
           <button
             type="button"

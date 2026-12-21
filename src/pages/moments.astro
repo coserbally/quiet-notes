@@ -1,157 +1,46 @@
 ---
-import { render } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
-import Video from '../components/Video.astro';
-import Gallery from '../components/Gallery.astro';
-import { moments, month, pageUrl } from '../lib/blog';
-const url = pageUrl(Astro.url.pathname);
-const all = await moments();
-const firstPhotoId = all.find((entry) => entry.data.images.length > 0)?.id;
-const items = await Promise.all(
-  all.map(async (entry) => ({ entry, ...(await render(entry)) })),
-);
-const months = [...new Set(all.map((m) => month(m.data.date)))];
-const format = (d: Date) =>
-  new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(d);
+import { moments, url } from '../lib/blog';
+import { dayOf } from '../lib/archive';
+import '../styles/archive.css';
+const liveArchive = import.meta.env.PUBLIC_ARCHIVE_LIVE === '1';
+const index = (await moments()).map((m) => ({
+  id: m.id,
+  day: dayOf(m.data.date),
+  photos: m.data.images.length,
+}));
 ---
 
-<Layout title="随手记" section="moments">
+<Layout
+  title="时光档案"
+  section="moments"
+  description="时光档案 · 日子里的小片刻，不必成篇，也值得记下。"
+>
   <section class="page-heading">
-    <div>
-      <h1 class="sr-only" data-i18n="moments">
-        随手记
-      </h1>
-      <p data-i18n="momentsIntro">日子里的小片刻，不必成篇，也值得记下。</p>
-    </div>
-    <button
-      class="button owner-only"
-      data-compose="moments"
-      hidden
-      data-i18n="writeMoment"
-    >
-      写一条随手记
-    </button>
+    <h1 class="sr-only" data-i18n="moments">
+      时光档案
+    </h1>
+    <p data-i18n="momentsIntro">日子里的小片刻，不必成篇，也值得记下。</p>
   </section>
-  <section id="private-feed" class="private-feed owner-only" hidden></section>
-  {items.length > 0 ? (
-    <div class="timeline-layout">
-      <aside class="timeline" aria-label="按年月定位">
-        <div class="timeline-inner">
-          <label for="timeline-slider" class="sr-only" data-i18n="jumpTime">
-            拖动切换年月
-          </label>
-          {all.length > 0 && (
-            <input
-              type="range"
-              id="timeline-slider"
-              min="0"
-              max={Math.max(1, all.length - 1)}
-              value="0"
-              step="1"
-              aria-valuetext={months[0]}
-              data-targets={JSON.stringify(
-                all.map((m) => ({
-                  id: m.id,
-                  month: month(m.data.date),
-                  date: m.data.date.toISOString(),
-                })),
-              )}
-            />
-          )}
-          <span class="timeline-track" aria-hidden="true"></span>
-          <output id="timeline-output" hidden>
-            {months[0]}
-          </output>
-          <div class="timeline-links">
-            {months.map((m, i) => (
-              <a href={`#month-${m}`} data-month={m} data-index={i}>
-                <span>{m.slice(0, 4)}</span>
-                <strong>{m.slice(5)}</strong>
-              </a>
-            ))}
-          </div>
-        </div>
-      </aside>
-      <div class="moments-feed">
-        {months.map((m) => (
-          <section
-            id={`month-${m}`}
-            class="month-group"
-            data-timeline-section={m}
-          >
-            <h2 class="sr-only">{m.replace('-', ' / ')}</h2>
-            {items
-              .filter((i) => month(i.entry.data.date) === m)
-              .map(({ entry, Content }) => (
-                <article class="moment" id={entry.id}>
-                  <div class="moment-top">
-                    <time datetime={entry.data.date.toISOString()}>
-                      {format(entry.data.date)}
-                    </time>
-                    <div class="moment-actions owner-only" hidden>
-                      <button
-                        data-edit={entry.id}
-                        data-kind="moments"
-                        class="text-button"
-                        data-i18n="edit"
-                      >
-                        编辑
-                      </button>
-                      <button
-                        type="button"
-                        class="text-button"
-                        data-permission={entry.id}
-                        data-kind="moments"
-                        data-i18n="permissions"
-                      >
-                        权限
-                      </button>
-                      <button
-                        data-trash={entry.id}
-                        data-kind="moments"
-                        class="text-button"
-                        data-i18n="deleteArticle"
-                      >
-                        删除
-                      </button>
-                    </div>
-                  </div>
-                  <div class="moment-text prose">
-                    <Content />
-                  </div>
-                  <Gallery
-                    images={entry.data.images}
-                    layout={entry.data.layout}
-                    aspect={entry.data.aspect}
-                    priority={entry.id === firstPhotoId}
-                  />
-                  <Video src={entry.data.video} />
-                  {entry.data.place && (
-                    <a
-                      class="place-label"
-                      href={url(
-                        `places/${encodeURIComponent(entry.data.place)}/`,
-                      )}
-                    >
-                      {entry.data.place}
-                    </a>
-                  )}
-                </article>
-              ))}
-          </section>
-        ))}
-      </div>
-    </div>
-  ) : (
-    <div class="empty">
-      <h2 data-i18n="emptyMoments">第一条记录，还在路上。</h2>
-    </div>
+  {!liveArchive && (
+    <section id="private-feed" class="private-feed owner-only" hidden></section>
   )}
+  <main-archive
+    data-index={JSON.stringify(index)}
+    data-live={liveArchive ? '1' : '0'}
+    data-path={url('archive-data/')}
+  >
+    <aside id="almanac"></aside>
+    <section class="sheets">
+      <div id="archive-actions"></div>
+      <div id="archive-panel"></div>
+      <p id="archive-status" role="status"></p>
+      <div id="archive-pages"></div>
+    </section>
+    <dialog id="archive-dialog"></dialog>
+  </main-archive>
+  <noscript>请启用 JavaScript 查看时光档案。</noscript>
 </Layout>
+<script>
+  import '../scripts/archive';
+</script>

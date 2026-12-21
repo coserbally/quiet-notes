@@ -64,3 +64,11 @@ for (const file of await readdir('dist', { recursive: true })) {
     '<noscript><a href="./full.html">浏览全部 / View all</a></noscript>';
   await writeFile(path, result.replace('</main>', fallback + '</main>'));
 }
+
+// The old paginated feed linked here on network failure. Keep hashes intact.
+for (const folder of ['moments', 'studio/moments']) {
+  await writeFile(
+    join('dist', folder, 'full.html'),
+    '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><script>location.replace("./"+location.search+location.hash)</script><a href="./">Ethanverse</a>',
+  );
+}

@@ -10,6 +10,7 @@ export const posts = async () =>
     .filter((p) => !p.data.draft)
     .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 export const moments = async () =>
+  import.meta.env.PUBLIC_ARCHIVE_LIVE === "1" ? [] :
   (await getCollection('moments'))
     .filter((p) => p.data.published)
     .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());

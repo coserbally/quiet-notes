@@ -1,4 +1,4 @@
-export function setupFeed(refresh: () => void) {
+export function setupFeed(refresh: () => void, t: (key: string) => string) {
   const pages = [...document.querySelectorAll<HTMLElement>('[data-feed]')];
   if (!pages.length) return;
   const indexes = new Map<string, number>();
@@ -59,7 +59,8 @@ export function setupFeed(refresh: () => void) {
       const link = document.createElement('a');
       link.href =
         './full.html' + (target ? '#' + encodeURIComponent(target) : '');
-      link.textContent = '浏览全部 / View all';
+      link.dataset.i18n = 'browseAll';
+      link.textContent = t('browseAll');
       pages[loaded]?.before(link);
     } finally {
       active = false;

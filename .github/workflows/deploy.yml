@@ -38,6 +38,7 @@ jobs:
             media-${{ runner.os }}-${{ hashFiles('scripts/build-thumbnails.mjs', 'package-lock.json') }}-
       - run: npm run build
         env:
+          PUBLIC_ARCHIVE_LIVE: ${{ vars.PUBLIC_ARCHIVE_LIVE }}
           ETHANVERSE_R2: ${{ vars.ETHANVERSE_R2 }}
       - name: Sync public media and validate CDN before Pages
         if: vars.ETHANVERSE_R2 == '1'

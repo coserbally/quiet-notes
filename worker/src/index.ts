@@ -1,3 +1,4 @@
+import {archive,sql,type ArchiveEnv} from './archive.ts';
 import type { SendEmail } from './email';
 import { z } from 'astro/zod';
 interface KV {
@@ -10,10 +11,12 @@ interface KV {
   delete(key: string): Promise<void>;
   list(options: { prefix: string; cursor?: string; limit?: number }): Promise<{ keys: { name: string }[]; cursor?: string; list_complete?: boolean }>;
 }
-interface Env {
+interface Env extends ArchiveEnv {
   CONTACT_EMAIL: SendEmail;
   AI: { run(model: string, input: { text: string; source_lang: string; target_lang: string }): Promise<{ translated_text?: string }> };
   STORAGE: KV;
+  VIEWER_CLIENT_ID?:string;
+  VIEWER_CLIENT_SECRET?:string;
   GITHUB_CLIENT_ID: string;
   GITHUB_CLIENT_SECRET: string;
   OWNER_ID: string;
@@ -350,6 +353,7 @@ async function guestPage(storage: KV, state: 'public' | 'pending', url: URL) {
 async function routes(request: Request, env: Env): Promise<Response> {
   const u = new URL(request.url);
   const route = u.pathname;
+  if(route.startsWith('/archive/')) return archive(request,env,()=>requireSession(request,env))
   const needsConfig = ['/setup', '/setup/callback', '/health', '/auth/start', '/auth/callback'].includes(route);
   const privateConfig = needsConfig ? await env.STORAGE.get('config:github') : null;
   if (privateConfig) {
@@ -487,7 +491,9 @@ async function routes(request: Request, env: Env): Promise<Response> {
       owner: !!env.OWNER_ID,
     });
   if (route === '/auth/start') {
-    if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET)
+    const viewer=u.searchParams.get('viewer')==='1'
+    if(viewer&&(!env.VIEWER_CLIENT_ID||!env.VIEWER_CLIENT_SECRET||!env.ARCHIVE))throw new HttpError(503,'Guest login is not configured.')
+    if (!viewer&&(!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET))
       throw new HttpError(503, 'GitHub App is not configured yet.');
     const redirect = u.searchParams.get('redirect') || '';
     const nonce = u.searchParams.get('nonce') || '';
@@ -499,14 +505,14 @@ async function routes(request: Request, env: Env): Promise<Response> {
     const state = random();
     await env.STORAGE.put(
       `oauth:${state}`,
-      JSON.stringify({ redirect, nonce }),
+      JSON.stringify({ redirect, nonce, viewer }),
       { expirationTtl: 600 },
     );
     const auth = new URL('https://github.com/login/oauth/authorize');
-    auth.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
+    auth.searchParams.set('client_id', viewer?env.VIEWER_CLIENT_ID!:env.GITHUB_CLIENT_ID);
     auth.searchParams.set('redirect_uri', `${env.API_URL}/auth/callback`);
     auth.searchParams.set('state', state);
-    auth.searchParams.set('repository_id', '1488728500');
+    if(!viewer) auth.searchParams.set('repository_id', '1488728500');
     return Response.redirect(auth.href, 302);
   }
   if (route === '/auth/callback') {
@@ -528,8 +534,8 @@ async function routes(request: Request, env: Env): Promise<Response> {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          client_id: env.GITHUB_CLIENT_ID,
-          client_secret: env.GITHUB_CLIENT_SECRET,
+          client_id: flow.viewer?env.VIEWER_CLIENT_ID:env.GITHUB_CLIENT_ID,
+          client_secret: flow.viewer?env.VIEWER_CLIENT_SECRET:env.GITHUB_CLIENT_SECRET,
           code,
           redirect_uri: `${env.API_URL}/auth/callback`,
         }),
@@ -541,6 +547,13 @@ async function routes(request: Request, env: Env): Promise<Response> {
     };
     if (!auth.access_token) throw new HttpError(401, 'GitHub sign-in failed.');
     const user = await github(env, auth.access_token, '/user');
+    if(flow.viewer){
+      const uid=String(user?.id)
+      if(!env.ARCHIVE||!await sql(env.ARCHIVE,"SELECT 1 FROM grants WHERE kind='github' AND uid=?",uid).first())throw new HttpError(403,'Invitation required.')
+      const viewer=random()
+      await env.ARCHIVE.batch([sql(env.ARCHIVE,'DELETE FROM viewers WHERE expires<=unixepoch()'),sql(env.ARCHIVE,'INSERT INTO viewers VALUES(?,?,unixepoch()+7200)',viewer,uid)])
+      return Response.redirect(flow.redirect+'#viewer=v-'+viewer+'&nonce='+flow.nonce,302)
+    }
     if (String(user?.id) !== env.OWNER_ID)
       throw new HttpError(
         403,
@@ -642,7 +655,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
   }
   // Private records live only in authenticated KV, including new media uploads.
   if (route === '/private' && request.method === 'GET') {
-    const list = await env.STORAGE.list({ prefix: 'private:' });
+    const list = await env.STORAGE.list({ prefix: env.ARCHIVE?'private:posts:':'private:' });
     const items = [];
     for (const item of list.keys) {
       const raw = await env.STORAGE.get(item.name);
@@ -665,6 +678,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
   }
   if (route === '/private' && request.method === 'POST') {
     const raw = await bodyJson(request);
+    if(env.ARCHIVE&&raw.kind==='moments')throw new HttpError(409,'Use Time Archive.');
     const input = payloadSchema.parse(raw);
     const id =
       input.id ||
@@ -729,6 +743,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
   }
   if (route === '/private/trash' && request.method === 'POST') {
     const raw = await bodyJson(request);
+    if(env.ARCHIVE&&raw.kind==='moments')throw new HttpError(409,'Use Time Archive.');
     key(raw.kind, raw.id);
     const storageKey = `private:${raw.kind}:${raw.id}`,
       item = await env.STORAGE.get(storageKey);
@@ -750,6 +765,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
   }
   if (route === '/visibility' && request.method === 'POST') {
     const raw = await bodyJson(request);
+    if(env.ARCHIVE&&raw.kind==='moments')throw new HttpError(409,'Use Time Archive.');
     key(raw.kind, raw.id);
     const storageKey = `private:${raw.kind}:${raw.id}`;
     if (raw.visibility === 'private') {
@@ -913,6 +929,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
   }
   if (route === '/content' && request.method === 'POST') {
     const input = payloadSchema.parse(await bodyJson(request));
+    if(env.ARCHIVE&&input.kind==='moments')throw new HttpError(409,'Use Time Archive.');
     const { record, uploads, kind } = input;
     const id =
       input.id ||
@@ -1115,6 +1132,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
   }
   if (route === '/trash' && request.method === 'POST') {
     const input = await bodyJson(request);
+    if(env.ARCHIVE&&input.kind==='moments')throw new HttpError(409,'Use Time Archive.');
     const target = key(input.kind, input.id);
     const file = await getFile(env, session.token, target);
     if (!file) throw new HttpError(404, 'Record not found');
@@ -1157,6 +1175,7 @@ async function routes(request: Request, env: Env): Promise<Response> {
     const raw = await env.STORAGE.get(`trash:${id}`);
     if (!raw) throw new HttpError(404, 'Record not found');
     const item = JSON.parse(raw);
+    if(env.ARCHIVE&&(item.privateItem?.kind==='moments'||item.path?.startsWith('src/content/moments/')))throw new HttpError(409,'Restore legacy entries through the archive import.')
     if (item.privateItem) {
       const d = item.privateItem;
       const storageKey = `private:${d.kind}:${d.id}`;

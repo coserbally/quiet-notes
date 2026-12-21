@@ -1,9 +1,9 @@
 import { followLanguage, preferredLanguage } from './language';
 import { coverRatio, cropStyle } from '../lib/essay-cover';
 import { setupFeed } from './feed';
-import { activeRecord, timelinePositions } from '../lib/timeline';
 import destinations from '../data/travel-destinations.json';
 import type { createJournalEditor } from './journal-editor';
+const liveArchive = import.meta.env.PUBLIC_ARCHIVE_LIVE === '1';
 type Entry = {
   id: string;
   kind: 'moments' | 'posts';
@@ -124,7 +124,7 @@ const zh: Record<string, string> = {
   invalidVideo: '请选择 10 MB 以内的 MP4 或 WebM 视频。MOV 请先转换为 MP4。',
   mediaLimit: '本次上传内容过大，请减少图片或压缩视频后重试。',
   home: '首页',
-  moments: '随手记',
+  moments: '时光档案',
   life: '人生随笔',
   research: '科研笔记',
   researchIntro: '记录问题、方法和每一次尝试。',
@@ -149,14 +149,14 @@ const zh: Record<string, string> = {
   todoEmptyHint: '不必一次填满，慢慢找到自己想做的 25 件事。',
   colophon: '把愿望留在这里，把日子过在路上。',
   footer: '以文字记录生活，以好奇心探索世界。',
+  browseAll: '浏览全部',
   momentsIntro: '日子里的小片刻，不必成篇，也值得记下。',
   lifeIntro: '把生活读慢一点，把自己看清一点。',
   travelIntro: '走到哪里，就把故事留在哪里。',
-  writeMoment: '写一条随手记',
+  writeMoment: '写入时光档案',
   writeArticle: '写一篇文章',
   writeTravel: '写一篇游记',
   time: '时间',
-  jumpTime: '拖动切换年月',
   edit: '编辑',
   modifyArticle: '修改',
   deleteArticle: '删除',
@@ -210,9 +210,9 @@ const zh: Record<string, string> = {
   wish: '想做',
   related: '查看相关记录',
   travelCount: ' 篇游记',
-  noteCount: ' 条随手记',
+  noteCount: ' 条时光档案',
   travelNotes: '游记',
-  relatedMoments: '相关随手记',
+  relatedMoments: '相关时光档案',
   notFound: '这一页，还没有故事。',
   backHome: '回到首页',
   signingIn: '正在完成 GitHub 登录…',
@@ -304,7 +304,7 @@ const en: Record<string, string> = {
     'Choose an MP4 or WebM video up to 10 MB. Convert MOV to MP4 first.',
   mediaLimit: 'This upload is too large. Reduce photos or compress the video.',
   home: 'Home',
-  moments: 'Moments',
+  moments: 'Time Archive',
   life: 'Life & Essays',
   research: 'Research Notes',
   researchIntro: 'Questions, methods, and every attempt along the way.',
@@ -328,19 +328,19 @@ const en: Record<string, string> = {
     'There is no rush to fill this list. Let it grow, one wish at a time.',
   colophon: 'Keep the wishes here. Live the days out there.',
   footer: 'A little life, a little writing, a world beyond.',
-  momentsIntro: 'Small moments worth keeping, without a whole essay.',
+  browseAll: 'View all',
+  momentsIntro: 'Even the little moments are worth writing down.',
   lifeIntro: 'Read life a little slower. See yourself a little clearer.',
   travelIntro: 'Wherever I go, a story stays.',
-  writeMoment: 'Write a moment',
+  writeMoment: 'Add to Time Archive',
   writeArticle: 'Write an article',
   writeTravel: 'Write a travel story',
   time: 'TIME',
-  jumpTime: 'Drag to jump to a month',
   edit: 'Edit',
   modifyArticle: 'Edit',
   deleteArticle: 'Delete',
   remove: 'Move to trash',
-  emptyMoments: 'The first moment is still on its way.',
+  emptyMoments: 'The first entry is still on its way.',
   emptyArticles: 'Words will come, in their own time.',
   emptyArticlesHint: 'No articles here yet. Waiting for the next page.',
   searchTitle: 'Find a thought',
@@ -391,9 +391,9 @@ const en: Record<string, string> = {
   wish: 'A wish',
   related: 'View related story',
   travelCount: ' stories',
-  noteCount: ' moments',
+  noteCount: ' Time Archive entries',
   travelNotes: 'Travel stories',
-  relatedMoments: 'Related moments',
+  relatedMoments: 'Related Time Archive entries',
   notFound: 'No story on this page yet.',
   backHome: 'Back home',
   signingIn: 'Completing GitHub sign-in…',
@@ -446,6 +446,7 @@ let language = preferredLanguage();
 // Editorial translations for published headlines, excerpts and place names.
 // New entries continue through the site's translation service.
 const englishCopy = new Map([
+  ['好奇心满格，行动力在线，脑袋里总有些新鲜点子。喜欢把普通日子过出花样，遇到难题就当解锁新关卡。正在认真升级，顺便制造一点快乐。', 'I’m curious, quick to act, and always dreaming up something new. I like finding little ways to make ordinary days interesting. A challenge just means I’ve unlocked the next level. I’m working on myself and having some fun along the way.'],
   ['东京', 'Tokyo'], ['亚庇', 'Kota Kinabalu'], ['日本', 'Japan'],
   ['新加坡', 'Singapore'], ['马来西亚', 'Malaysia'], ['山东省', 'Shandong'], ['山东', 'Shandong'],
   ['高考完的暑假的游玩', 'Summer Travels After the College Entrance Exam'],
@@ -523,7 +524,13 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
 const originalPageTitle = document.title;
 function translate() {
   void translateContent();
-  document.title = originalPageTitle;
+  if (document.body.dataset.section === 'moments') {
+    document.title = t('moments') + ' · ' + data.site.name;
+    $<HTMLMetaElement>('meta[name="description"]').content =
+      t('moments') + ' · ' + t('momentsIntro');
+  } else {
+    document.title = originalPageTitle;
+  }
   document.documentElement.lang = language === 'en' ? 'en' : 'zh-CN';
   document.documentElement.dataset.lang = language;
   document
@@ -685,6 +692,11 @@ document.addEventListener('click', (event) => {
         })
         .catch(errorFeedback);
     else open(button.dataset.open);
+    return;
+  }
+  if (button.dataset.compose === 'moments' && liveArchive) {
+    if(document.querySelector('main-archive')) {dialog('manage').close(); window.dispatchEvent(new Event('archive:new'))}
+    else location.assign(publicUrl('studio/moments/#new'));
     return;
   }
   if (button.dataset.compose) {
@@ -873,6 +885,13 @@ async function initAuth() {
     const nonce = hash.get('nonce');
     const expected = sessionStorage.getItem('authNonce');
     history.replaceState(null, '', location.pathname);
+    const viewer=hash.get('viewer')
+    if(viewer&&/^v-[a-f0-9]{64}$/.test(viewer)&&expected&&nonce===expected){
+      sessionStorage.removeItem('authNonce')
+      sessionStorage.setItem('archiveViewer',viewer)
+      location.replace(publicUrl('moments/'))
+      return
+    }
     if (!session || !expected || nonce !== expected) {
       $('#auth-result').textContent = t('loginFailed');
       return;
@@ -930,6 +949,14 @@ async function renderSearch() {
         return response.json();
       });
       index = await searchIndex!;
+      if(liveArchive){
+        const viewer=studio?token():sessionStorage.getItem('archiveViewer')
+        const response=await fetch(apiRoot+'/archive/find',{method:'POST',body:JSON.stringify({q:query}),headers:{'Content-Type':'application/json',...(viewer?{Authorization:'Bearer '+viewer}:{})},cache:'no-store'}).catch(()=>null);
+        if(response?.ok){
+          const archiveHits:Entry[]=await response.json()
+          index=[...index,...archiveHits.map(n=>({type:'moments',href:publicUrl('moments/#'+n.id),title:n.body.slice(0,65)||n.place||t('moments'),text:query}))]
+        }
+      }
     } catch {
       searchIndex = undefined;
       if (run === searchRun) {
@@ -943,7 +970,7 @@ async function renderSearch() {
   const hits = terms.length
     ? index.filter((p) =>
         terms.every((term) =>
-          `${p.title} ${p.text}`.toLocaleLowerCase().includes(term),
+          `${p.title || t('moments')} ${p.text}`.toLocaleLowerCase().includes(term),
         ),
       )
     : [];
@@ -960,140 +987,17 @@ async function renderSearch() {
     const meta = document.createElement('small');
     meta.textContent = t(hit.type === 'moments' ? 'moments' : 'content');
     const title = document.createElement('span');
-    title.textContent = hit.title;
+    title.textContent = hit.title || t('moments');
     a.append(meta, title);
     a.onclick = () => dialog('search').close();
     $('#search-results').append(a);
   }
 }
 $('#search-query').addEventListener('input', renderSearch);
-const jumpToRecord = setupFeed(() => {
+setupFeed(() => {
   document.querySelectorAll<HTMLElement>('.owner-only').forEach(e => e.hidden = !authorized);
   translate();
-});
-const slider = document.querySelector<HTMLInputElement>('#timeline-slider');
-const points = JSON.parse(slider?.dataset.targets || '[]') as {
-  id: string;
-  month: string;
-  date: string;
-}[];
-const monthLinks = [
-  ...document.querySelectorAll<HTMLAnchorElement>('[data-month]'),
-];
-let dragging = false;
-let selectedRecord = 0;
-function alignTimeline() {
-  const rail = document.querySelector<HTMLElement>('.timeline-inner');
-  if (!rail || !monthLinks.length || !points.length) return;
-  const bounds = rail.getBoundingClientRect();
-  const active = monthLinks.findIndex(
-    (link) => link.dataset.month === points[selectedRecord]?.month,
-  );
-  if (active < 0 || !bounds.height) return;
-  const dateCenter = (id: string) => {
-    const record = document.getElementById(id);
-    const date = record?.querySelector('time') || record;
-    const rect = date?.getBoundingClientRect();
-    return rect ? rect.top + rect.height / 2 - bounds.top : 0;
-  };
-  const desired = monthLinks.map((link) =>
-    dateCenter(
-      points.find((point) => point.month === link.dataset.month)?.id || '',
-    ),
-  );
-  const large = innerWidth <= 760 ? 72 : 84;
-  const positions = timelinePositions(
-    desired,
-    active,
-    dateCenter(points[selectedRecord].id),
-    bounds.height,
-    large,
-  );
-  monthLinks.forEach((link, index) => {
-    link.style.top = `${positions[index]}px`;
-    const half = (index === active ? large : 44) / 2;
-    link.hidden =
-      positions[index] < half || positions[index] > bounds.height - half;
-  });
-  rail.style.setProperty('--dot-y', `${positions[active]}px`);
-}
-
-function selectPoint(index: number, scroll = false) {
-  const point = points[index];
-  if (!point) return;
-  selectedRecord = index;
-  monthLinks.forEach((link) => {
-    const active = link.dataset.month === point.month;
-    link.classList.toggle('active', active);
-    if (active) link.setAttribute('aria-current', 'date');
-    else link.removeAttribute('aria-current');
-  });
-  if (slider) {
-    slider.value = String(index);
-    slider.setAttribute(
-      'aria-valuetext',
-      new Date(point.date).toLocaleString(
-        language === 'en' ? 'en-GB' : 'zh-CN',
-        { timeZone: 'Asia/Shanghai' },
-      ),
-    );
-  }
-  const out = document.querySelector('#timeline-output');
-  if (out) out.textContent = point.month;
-  if (scroll) jumpToRecord?.(point.id);
-  if (scroll)
-    document
-      .getElementById(point.id)
-      ?.scrollIntoView({ behavior: 'auto', block: 'start' });
-  alignTimeline();
-}
-slider?.addEventListener('input', () => {
-  dragging = true;
-  selectPoint(Math.min(points.length - 1, Number(slider.value)), true);
-});
-slider?.addEventListener('change', () => {
-  selectPoint(Math.min(points.length - 1, Number(slider.value)), true);
-  dragging = false;
-});
-monthLinks.forEach((l) =>
-  l.addEventListener('click', () => {
-    const i = points.findIndex((p) => p.month === l.dataset.month);
-    if (i >= 0) selectPoint(i);
-  }),
-);
-if (points.length) {
-  selectPoint(0);
-  const records = document.getElementsByClassName('moment');
-  let scrollFrame = 0;
-  const syncTimeline = () => {
-    scrollFrame = 0;
-    if (dragging) return;
-    const line = Math.min(100, innerHeight * 0.16);
-    const tops = Array.from(records,
-      (record) =>
-        (record.querySelector('time') || record).getBoundingClientRect().top,
-    );
-    const current = records[activeRecord(tops, line)];
-    if (current) {
-      const index = points.findIndex((point) => point.id === current.id);
-      if (index >= 0 && index !== selectedRecord) return selectPoint(index);
-    }
-    alignTimeline();
-  };
-  const scheduleTimeline = () => {
-    if (!scrollFrame) scrollFrame = requestAnimationFrame(syncTimeline);
-  };
-  addEventListener('scroll', scheduleTimeline, { passive: true });
-  addEventListener('resize', scheduleTimeline);
-  const sizeObserver = new ResizeObserver(scheduleTimeline);
-  document
-    .querySelectorAll('.moments-feed, .timeline-inner')
-    .forEach((element) => sizeObserver.observe(element));
-  document
-    .querySelectorAll('.moments-feed img')
-    .forEach((image) => image.addEventListener('load', scheduleTimeline));
-  scheduleTimeline();
-} else monthLinks[0]?.classList.add('active');
+}, t);
 let photoGroup: HTMLAnchorElement[] = [];
 let photoIndex = 0;
 let photoRequest = 0;
@@ -1114,6 +1018,14 @@ function showPhoto() {
   const image = new Image();
   image.alt = a.querySelector('img')?.alt || t('viewPhoto') + ' ' + (photoIndex + 1);
   image.className = 'photo-full';
+  const load=(a as HTMLAnchorElement & {original?:()=>Promise<string>}).original;
+  if(load){
+    load().then(url=>{
+      a.href=url;
+      if(request===photoRequest)showPhoto();
+    }).catch(()=>{if(request===photoRequest)stage.textContent=t('failedPhoto')});
+    return
+  }
   image.src = a.href;
   image.decode().then(
     () => {

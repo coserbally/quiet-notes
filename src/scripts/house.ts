@@ -493,7 +493,7 @@ export const rooms: { key: string; zh: string; en: string; spots: Spot[] }[] = [
     en: 'Bedroom',
     spots: [
       ['cabinet', 26, 44, 23, 46, '衣柜 · 旧物', 'Wardrobe · Keepsakes'],
-      ['oldest', 29, 62, 16, 75, '最早的随手记', 'First memory'],
+      ['oldest', 29, 62, 16, 75, '最早的时光档案', 'First Time Archive entry'],
       ['drawer', 51, 72, 70, 76, '童年游戏', 'Childhood game'],
       ['clock', 53, 47, 49, 58, '床头钟', 'Clock'],
       ['lamp', 82, 56, 90, 51, '床头灯', 'Bedside lamp'],

@@ -3,7 +3,7 @@ media:
   output: /uploads
 content:
   - name: moments
-    label: 随手记
+    label: 时光档案
     type: collection
     path: src/content/moments
     format: yaml-frontmatter

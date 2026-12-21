@@ -13,7 +13,7 @@ const sector = `M ${edge(114, -1)} A 114 114 0 0 1 ${edge(114, 1)}
 const oldest = (await moments()).at(-1);
 ---
 <div id="pan">
-  <div id="camera" data-diary={url('moments/')} data-oldest={url('moments/')+(oldest ? '#'+oldest.id : '')}>
+  <div id="camera" data-diary={url('moments/')} data-oldest={url('moments/')+(oldest ? '#'+oldest.id : '#oldest')}>
     <!-- renderRoom selects the initial image before either view is fetched. -->
     <img id="scene" alt={entrance.zh} draggable="false"/>
     <noscript><style>#scene { display: none; }</style><img src={source(entrance.key + '-iso')} alt={entrance.zh} width="100%"/></noscript>

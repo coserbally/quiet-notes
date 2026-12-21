@@ -17,7 +17,7 @@ export async function GET() {
     ...allMoments.map((p) => ({
       id: p.id,
       type: 'moments',
-      title: p.body?.slice(0, 65) || p.data.place || '随手记',
+      title: p.body?.slice(0, 65) || p.data.place || '',
       text: [p.body, p.data.place].join(' '),
       href: url(`moments/#${p.id}`),
     })),
