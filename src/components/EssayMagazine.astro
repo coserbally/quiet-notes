@@ -175,9 +175,9 @@ const stories = articles.map(({ id, data, body }) => {
 <style>
   :global(html:not(.is-owner) body[data-section='life']) {
     background:
-      radial-gradient(ellipse at 12% 20%, #fffdf5, transparent 60%),
-      linear-gradient(120deg, #f9f4e8, #f6eee1);
-    color: #382a23;
+      radial-gradient(ellipse at 12% 20%, light-dark(#fffdf5, #302b28), transparent 60%),
+      linear-gradient(120deg, light-dark(#f9f4e8, #1e1b1a), light-dark(#f6eee1, #171514));
+    color: light-dark(#382a23, #f2e7da);
     min-height: 100svh;
   }
   :global(html:not(.is-owner) body[data-section='life'] > .shell) {
@@ -189,7 +189,7 @@ const stories = articles.map(({ id, data, body }) => {
   }
   :global(html:not(.is-owner) body[data-section='life'] .toolbar) {
     padding: 16px 4vw;
-    color: #705846;
+    color: light-dark(#705846, #d6bfaa);
   }
   :global(html:not(.is-owner) body[data-section='life'] .toolbar .icon-button),
   :global(html:not(.is-owner) body[data-section='life'] .toolbar .language) {
@@ -211,7 +211,7 @@ const stories = articles.map(({ id, data, body }) => {
     left: 4vw;
     right: 4vw;
     height: 1px;
-    background: #96683f44;
+    background: light-dark(#96683f44, #d6ae8044);
   }
   .issue::before {
     top: 0;
@@ -221,7 +221,7 @@ const stories = articles.map(({ id, data, body }) => {
   }
   .passage::before,
   .passage::after {
-    color: #a24f31;
+    color: light-dark(#a24f31, #efa17e);
     font:
       1.45em/1 Georgia,
       serif;
@@ -242,7 +242,7 @@ const stories = articles.map(({ id, data, body }) => {
     display: block;
     width: 34px;
     height: 2px;
-    background: #ad6949;
+    background: light-dark(#ad6949, #e49b73);
     margin: 0.58em auto 0.42em;
   }
   .landscape .copy {
@@ -280,7 +280,7 @@ const stories = articles.map(({ id, data, body }) => {
     padding: 0 4vw;
     position: relative;
     gap: clamp(20px, 3vh, 40px);
-    color: #392c23;
+    color: light-dark(#392c23, #f4e8db);
     font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
     text-decoration: none;
   }
@@ -291,7 +291,7 @@ const stories = articles.map(({ id, data, body }) => {
     top: 5%;
     height: 90%;
     width: 1px;
-    background: #b59a752e;
+    background: light-dark(#b59a752e, #d6ae802e);
   }
   picture {
     display: block;
@@ -340,7 +340,7 @@ const stories = articles.map(({ id, data, body }) => {
   }
   p {
     margin: 1.3em 0 0;
-    color: #70594a;
+    color: light-dark(#70594a, #d2bcab);
     letter-spacing: 0.045em;
     line-height: 2;
     font-size: clamp(15px, 1.18vw, 21px);
@@ -354,7 +354,7 @@ const stories = articles.map(({ id, data, body }) => {
     line-height: 1.8;
   }
   .story:is(:hover, :focus-visible) h2 {
-    color: #9d482c;
+    color: light-dark(#9d482c, #f1a681);
   }
   .story:focus-visible {
     outline-offset: -4px;
