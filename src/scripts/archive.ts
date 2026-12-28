@@ -1,3 +1,4 @@
+import { createCorridor, translateCover, type Frame } from './corridor';
 import {
   dayOf,
   monthDays,
@@ -191,40 +192,260 @@ function readFailed(retry: () => Promise<void>) {
     btn(tr('重新加载', 'Try again'), retry, 'soft'),
   );
 }
+let corridor: ReturnType<typeof createCorridor> | undefined;
+let releaseGallery = () => {};
+let modern = false;
+const gallery = $('corridor');
+
+function closeGallery() {
+  corridor?.destroy();
+  corridor = undefined;
+  releaseGallery();
+}
+function mode(inGallery: boolean) {
+  root.dataset.mode = inGallery ? 'gallery' : 'index';
+  gallery.hidden = !inGallery;
+}
+function galleryTools() {
+  const buttons = [
+    btn(tr('档案索引', 'Index'), async () => {
+      mode(false);
+      const target = corridor?.current() || today();
+      await go(target);
+      root.scrollIntoView({ block: 'start' });
+    }),
+  ];
+  if (owner) {
+    buttons.push(btn(tr('写记录', 'Write'), () => edit()));
+    if (modern) buttons.push(btn(tr('时光胶囊', 'Time capsule'), capsules));
+  } else if (live) buttons.push(guestButton());
+  return buttons;
+}
+function viewerControls(n: Note) {
+  const row = box('row');
+  if (owner)
+    row.append(
+      hint(scopeLabels()[scopes.indexOf(n.visibility)]),
+      btn(tr('编辑', 'Edit'), () => edit(n)),
+      btn(tr('删除', 'Delete'), () => mutate([n], 'delete')),
+    );
+  if (n.visibility === 'public' && n.comments)
+    row.append(btn(tr('留言', 'Comments'), () => comments(n)));
+  return row;
+}
+async function translateRecord(n: Note) {
+  const fields = ['body', 'place', 'category', 'tags', 'mood'] as const;
+  const keys = fields.filter((k) => /[\u3400-\u9fff]/u.test(n[k] || ''));
+  if (!keys.length || n.visibility !== 'public') return n;
+  const copy = { ...n };
+  try {
+    for (const k of keys) {
+      const parts = n[k]!.match(/[\s\S]{1,2900}/gu)!;
+      const translated: string[] = [];
+      for (let i = 0; i < parts.length; i += 3) {
+        const res = await fetch(document.body.dataset.api + '/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ texts: parts.slice(i, i + 3) }),
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!res.ok) return copy;
+        translated.push(...(await res.json()).texts);
+      }
+      copy[k] = translated.join('');
+    }
+  } catch {
+    /* Keep original text if translation is unavailable. */
+  }
+  return copy;
+}
 async function boot() {
+  translateCover();
   if (studio && !document.documentElement.classList.contains('is-owner'))
     return;
   owner = studio && live;
-  status.textContent = tr('正在翻阅…', 'Opening…');
+  const turn = ++seq;
+  const oldLeft = $('time-reel').scrollLeft;
+  const oldY = scrollY;
+  const wasIndex = gallery.hidden;
   let id = '';
   try {
     id = decodeURIComponent(location.hash.slice(1));
   } catch {}
-  const turn = ++seq;
-  const info = live
-    ? await api<{ latest: string; target?: string }>(
-        'start?id=' + encodeURIComponent(id),
-      ).catch((error) => {
-        if (studio) throw error;
-        if (turn === seq) readFailed(boot);
-        return null;
-      })
-    : {
-        latest: index[0]?.day,
-        target: index.find(
-          (m) => m.id === id || id === 'month-' + m.day.slice(0, 7),
-        )?.day,
-      };
-  if (!info || turn !== seq) return;
-  let target = info.target || info.latest || today();
-  if (/^\d{4}-\d\d-\d\d$/.test(id)) target = id;
-  if (!info.target && /^month-\d{4}-\d\d$/.test(id))
-    target = id.slice(6) + '-01';
-  await go(target, false, info.target ? id : '');
-  if (owner && id === 'new') {
-    history.replaceState(null, '', location.pathname);
-    edit();
+  status.textContent = tr('正在翻阅…', 'Opening…');
+  try {
+    const frames: Frame[] = [];
+    const pending = new Map<string, Promise<Note[]>>();
+    const legacy = new Map<string, Note>();
+    modern = live;
+    if (live) {
+      let more = true;
+      while (more) {
+        try {
+          const batch = await api<{ items: Frame[]; more: boolean }>(
+            'timeline?offset=' + frames.length,
+          );
+          frames.push(...batch.items);
+          more = batch.more && batch.items.length > 0;
+        } catch (err) {
+          // Keep the archive readable during the staged Worker rollout.
+          if (frames.length || !(err instanceof Error) || err.message !== '404')
+            throw err;
+          modern = false;
+          do {
+            const notes = await api<Note[]>('list?offset=' + frames.length);
+            for (const n of notes) {
+              frames.push({
+                id: n.id,
+                day: dayOf(n.date),
+                photo: n.media.find((m) => m.type.startsWith('image/')),
+              });
+              legacy.set(n.id, n);
+            }
+            more = notes.length === 30;
+          } while (more && turn === seq);
+        }
+        if (turn !== seq) return;
+      }
+    } else frames.push(...index);
+    if (turn !== seq) return;
+    closeGallery();
+    const assets = new Map<string, Promise<string>>();
+    let disposed = false;
+    releaseGallery = () => {
+      disposed = true;
+      for (const url of assets.values())
+        void url.then((u) => URL.revokeObjectURL(u)).catch(() => {});
+      assets.clear();
+      pending.clear();
+    };
+    // Ephemeral per-view cache only. Never persist authenticated content.
+    const media = (key: string) => {
+      if (disposed) return Promise.reject(new Error('Closed'));
+      if (!live) return Promise.resolve(key);
+      if (!assets.has(key)) {
+        const url = request('media?key=' + encodeURIComponent(key))
+          .then((r) => r.blob())
+          .then((data) => URL.createObjectURL(data))
+          .catch((err) => {
+            assets.delete(key);
+            throw err;
+          });
+        assets.set(key, url);
+      }
+      return assets.get(key)!;
+    };
+    const original = async (i: number) => {
+      const f = frames[i];
+      if (legacy.has(f.id)) return legacy.get(f.id)!;
+      const start = i - (i % 8);
+      const k = live ? String(start) : f.day.slice(0, 7);
+      if (!pending.has(k)) {
+        const task = live
+          ? api<Note[]>(
+              'frames?ids=' +
+                encodeURIComponent(
+                  frames
+                    .slice(start, start + 8)
+                    .map((v) => v.id)
+                    .join(','),
+                ),
+            )
+          : loadMonth(k);
+        pending.set(
+          k,
+          task.catch((err) => {
+            pending.delete(k);
+            throw err;
+          }),
+        );
+        if (pending.size > 24) pending.delete(pending.keys().next().value!);
+      }
+      const note = (await pending.get(k)!).find((n) => n.id === f.id);
+      if (!note || disposed) throw Error('Unavailable');
+      return note;
+    };
+    // Render translations separately. Editors must always receive the original.
+    const localized = new WeakMap<Note, Promise<Note>>();
+    const originals = new WeakMap<Note, Note>();
+    const load = async (i: number) => {
+      const n = await original(i);
+      if (!en() || n.visibility !== 'public') return n;
+      if (!localized.has(n))
+        localized.set(
+          n,
+          translateRecord(n).then((copy) => {
+            originals.set(copy, n);
+            return copy;
+          }),
+        );
+      return localized.get(n)!;
+    };
+    status.textContent = '';
+    mode(true);
+    corridor = createCorridor({
+      frames,
+      load,
+      media,
+      tr,
+      controls: (n) => viewerControls(originals.get(n) ?? n),
+      tools: galleryTools,
+      report,
+    });
+    if (id === 'new' && owner) {
+      history.replaceState(null, '', location.pathname);
+      edit();
+    } else if (id && corridor.locate(id)) {
+      return;
+    } else if (/^month-\d{4}-\d\d$/.test(id) || /^\d{4}-\d\d-\d\d$/.test(id)) {
+      mode(false);
+      await go(id.startsWith('month-') ? id.slice(6) + '-01' : id);
+      root.scrollIntoView();
+    } else if (wasIndex) {
+      mode(false);
+      await go(day, yearly);
+      scrollTo(0, oldY);
+    } else {
+      $('time-reel').scrollLeft = oldLeft;
+      if (oldY) scrollTo(0, oldY);
+    }
+  } catch {
+    if (turn === seq) readFailed(boot);
   }
+}
+async function capsules() {
+  const title = tr('时光胶囊', 'Time capsule');
+  modal(title);
+  const sealed = await api<{ id: string; opensOn: string }[]>('capsules');
+  if (
+    !dialog.open ||
+    !owner ||
+    dialog.querySelector('h3')?.textContent !== title
+  )
+    return;
+  dialog.append(
+    el(
+      'p',
+      tr(
+        '写给未来的自己。开启日北京时间零点前，任何人都无法查阅正文和附件。到期后按写下的日期收入私人档案。',
+        'Write to your future self. No one can read the contents before midnight on the opening date (UTC+8). It then joins your private archive under the date you wrote it.',
+      ),
+    ),
+    btn(
+      tr('写一封信', 'Write a letter'),
+      () => edit(undefined, true),
+      'primary',
+    ),
+  );
+  for (const item of sealed)
+    dialog.append(
+      el(
+        'p',
+        tr('已封存 · ', 'Sealed · ') +
+          dateLabel(item.opensOn) +
+          tr(' 开启', ''),
+      ),
+    );
 }
 function choose(k: string) {
   return go(days.find((d) => d.day.startsWith(k))?.day || k + '-01');
@@ -390,6 +611,7 @@ cal.addEventListener(
   { passive: true },
 );
 async function random() {
+  if (corridor?.rediscover) return corridor.rediscover();
   const eligible = index.filter((x) => x.day < today());
   const item = live
     ? await api<{ day: string; id: string } | null>('random')
@@ -403,6 +625,11 @@ async function random() {
 }
 function toolbar() {
   actions.replaceChildren(
+    btn(tr('← 回到长廊', '← Gallery'), () => {
+      history.replaceState(null, '', location.pathname + location.search);
+      mode(true);
+      corridor?.resume();
+    }),
     btn(tr('随机回忆', 'Rediscover'), random),
     btn(tr('搜索', 'Search'), search),
   );
@@ -413,31 +640,30 @@ function toolbar() {
       btn(tr('已选 ', 'Selected ') + selection.size, batch, 'soft'),
     );
   } else if (live) {
-    actions.append(
-      btn(
-        token()
-          ? tr('退出受邀浏览', 'Sign out')
-          : tr('受邀登录', 'Guest login'),
-        async () => {
-          if (token()) {
-            await api('signout', {});
-            sessionStorage.removeItem('archiveViewer');
-            location.reload();
-            return;
-          }
-          const nonce = crypto.randomUUID();
-          sessionStorage.setItem('authNonce', nonce);
-          location.assign(
-            document.body.dataset.api +
-              '/auth/start?viewer=1&nonce=' +
-              nonce +
-              '&redirect=' +
-              encodeURIComponent(location.origin + base + '/auth/callback/'),
-          );
-        },
-      ),
-    );
+    actions.append(guestButton());
   }
+}
+function guestButton() {
+  return btn(
+    token() ? tr('退出受邀浏览', 'Sign out') : tr('受邀登录', 'Guest login'),
+    async () => {
+      if (token()) {
+        await api('signout', {});
+        sessionStorage.removeItem('archiveViewer');
+        location.reload();
+        return;
+      }
+      const nonce = crypto.randomUUID();
+      sessionStorage.setItem('authNonce', nonce);
+      location.assign(
+        document.body.dataset.api +
+          '/auth/start?viewer=1&nonce=' +
+          nonce +
+          '&redirect=' +
+          encodeURIComponent(location.origin + base + '/auth/callback/'),
+      );
+    },
+  );
 }
 async function daily(turn: number, focus: string) {
   const header = box('row spread sheet-nav'),
@@ -516,7 +742,7 @@ function summary(n: Note) {
     dayOf(n.date) +
       ' · ' +
       (n.body || n.place || n.link || tr('影像与声音', 'Media')).slice(0, 80),
-    () => go(dayOf(n.date), false, n.id),
+    () => corridor?.show(n.id) || go(dayOf(n.date), false, n.id),
   );
 }
 async function review(turn: number) {
@@ -688,7 +914,7 @@ function search() {
       if (!results.isConnected) return;
       if (!hits.length && !offset)
         results.append(hint(tr('没有匹配的记录。', 'No matching entries.')));
-      hits.forEach((n) => results.append(entry(n, false, true)));
+      hits.forEach((n) => results.append(summary(n)));
       if (live && hits.length === 30) {
         const next = btn(tr('更多', 'More'), async () => {
           await more(offset + 30);
@@ -781,6 +1007,10 @@ function entry(n: Note, preview = false, full = false) {
     }
   }
   item.append(head);
+  if (!preview && corridor)
+    head.prepend(
+      btn(tr('展开记忆', 'Open memory'), () => corridor?.show(n.id)),
+    );
   if (n.body) item.append(el('p', n.body));
   if (n.link && /^https?:\/\//i.test(n.link)) {
     const a = el('a', n.link);
@@ -836,6 +1066,7 @@ function entry(n: Note, preview = false, full = false) {
     hint(
       [
         n.place ? '⌖ ' + n.place : '',
+        n.mood,
         n.category,
         n.tags,
         owner && n.source === 'wechat' ? tr('来自微信', 'WeChat') : '',
@@ -871,10 +1102,12 @@ async function comments(n: Note) {
 async function refresh() {
   selection.clear();
   dialog.close();
-  await go(day);
+  await boot();
 }
-function edit(n?: Note) {
-  modal(tr('时光档案', 'Time Archive'));
+function edit(n?: Note, seal = false) {
+  modal(
+    seal ? tr('写给未来', 'To my future self') : tr('时光档案', 'Time Archive'),
+  );
   const form = el('form', '', 'form'),
     body = el('textarea'),
     date = input(
@@ -884,6 +1117,11 @@ function edit(n?: Note) {
         .toISOString()
         .slice(0, 19),
     );
+  const mood = input('mood', 'text', n?.mood);
+  mood.maxLength = 300;
+  const opens = input('opensOn', 'date');
+  opens.min = dayOf(new Date(Date.now() + 86400000));
+  opens.required = seal;
   date.step = '1';
   date.required = true;
   body.value = n?.body || '';
@@ -915,7 +1153,10 @@ function edit(n?: Note) {
     return { m, c };
   });
   form.append(
-    field(tr('时间（北京）', 'Time (UTC+8)'), date),
+    seal
+      ? field(tr('开启日期（北京）', 'Open on (UTC+8)'), opens)
+      : field(tr('时间（北京）', 'Time (UTC+8)'), date),
+    ...(modern ? [field(tr('心情（选填）', 'Mood (optional)'), mood)] : []),
     field(tr('正文', 'Text'), body),
     field(tr('位置', 'Place'), place),
     field(tr('链接', 'Link'), link),
@@ -925,10 +1166,14 @@ function edit(n?: Note) {
       field(tr('保留附件 ', 'Keep ') + (i + 1) + ' · ' + m.type, c),
     ),
     field(tr('添加照片、音频或视频', 'Add photos, audio or video'), files),
-    field(tr('谁可以看', 'Visibility'), scope),
+    ...(seal ? [] : [field(tr('谁可以看', 'Visibility'), scope)]),
     rights,
   );
-  const save = el('button', tr('保存', 'Save'), 'primary');
+  const save = el(
+    'button',
+    seal ? tr('封存', 'Seal') : tr('保存', 'Save'),
+    'primary',
+  );
   form.append(save);
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -937,6 +1182,16 @@ function edit(n?: Note) {
       scope.value === 'public' &&
       n?.visibility !== 'public' &&
       !confirm(tr('确认向所有人公开？', 'Make this visible to everyone?'))
+    )
+      return;
+    if (
+      seal &&
+      !confirm(
+        tr(
+          '封存后直至开启日均无法查看或编辑，确认封存？',
+          'You cannot read or edit this before the opening date. Seal it?',
+        ),
+      )
     )
       return;
     save.disabled = true;
@@ -949,6 +1204,8 @@ function edit(n?: Note) {
           version: n?.version,
           date: new Date(date.value + '+08:00').toISOString(),
           body: body.value,
+          mood: mood.value,
+          ...(seal ? { opensOn: opens.value } : {}),
           place: place.value,
           link: link.value,
           category: cat.value,
@@ -975,6 +1232,11 @@ function edit(n?: Note) {
           );
           if (thumb) data.append('thumb', thumb);
         }
+      }
+      if (seal) {
+        await api('seal', data);
+        await capsules();
+        return;
       }
       const note = await api<Note>('save', data);
       day = dayOf(note.date);
@@ -1144,6 +1406,7 @@ window.addEventListener('ethanverse:owner-change', () => {
     void boot().catch(report);
   else {
     seq++;
+    closeGallery();
     owner = false;
     selection.clear();
     dialog.close();
@@ -1156,7 +1419,8 @@ window.addEventListener('ethanverse:owner-change', () => {
   }
 });
 window.addEventListener('app:languagechange', () => {
-  if (cal.childElementCount) void go(day, yearly).catch(report);
+  translateCover();
+  if (corridor) void boot().catch(report);
 });
 window.addEventListener('pageshow', (e) => {
   if (e.persisted && live) location.reload();

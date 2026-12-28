@@ -19,6 +19,11 @@ function fixture() {
       'utf8',
     ),
   );
+  const gallery = new URL(
+    '../migrations/0003_capsules.sql',
+    import.meta.url,
+  );
+  db.exec(readFileSync(gallery, 'utf8'));
   const ARCHIVE = {
     prepare(s: string) {
       const st = db.prepare(s);
@@ -390,4 +395,221 @@ test('private searches by text, media and date cannot expand the guest scope', a
   }
   const query = await post('find', { q: "%' OR 1=1 --" }, '');
   assert.deepEqual(await query.json(), []);
+});
+
+test('gallery index and direct frame reads enforce the current audience, including thumbnails', async () => {
+  const { setup, get, call, db, owner, viewer } = fixture();
+  setup();
+  const photo = { key: 'original', type: 'image/jpeg', thumb: 'thumb' };
+  db.prepare("UPDATE notes SET media=? WHERE id='public'").run(
+    JSON.stringify([
+      { key: 'recording', type: 'audio/wav' },
+      photo,
+      { key: 'other', type: 'image/png' },
+    ]),
+  );
+  for (const [auth, visible] of [
+    ['', ['public']],
+    [viewer, ['invited', 'public']],
+    [owner, ['private', 'invited', 'public']],
+  ] as const) {
+    const { items, more } = await get('timeline', auth);
+    assert.deepEqual(
+      items.map((i: any) => i.id),
+      visible,
+    );
+    assert.equal(more, false);
+    assert.deepEqual(items.at(-1), { id: 'public', day: '2024-02-27', photo });
+    const frames = await get(
+      'frames?ids=public,invited,public,private,missing',
+      auth,
+    );
+    assert.deepEqual(
+      frames.map((n: any) => n.id),
+      [...visible].reverse(),
+    );
+    assert.equal('version' in frames[0], auth === owner);
+  }
+  db.exec("UPDATE notes SET deleted=1 WHERE id='public'");
+  assert.deepEqual(await get('frames?ids=public', owner), []);
+  assert.deepEqual((await get('timeline')).items, []);
+  assert.equal(
+    (await call('archive/frames?ids=' + Array(31).fill('a').join(','))).status,
+    400,
+  );
+  assert.equal((await call('archive/timeline?offset=-1')).status, 400);
+});
+
+test('timeline pages use a stable ID tie-breaker and do not count hidden records', async () => {
+  const { db, get } = fixture();
+  const add = db.prepare(
+    "INSERT INTO notes(id,day,date,visibility,version) VALUES(?,'2024-02-29','2024-02-29T12:00:00Z',?,'v')",
+  );
+  for (let i = 0; i < 502; i++)
+    add.run(
+      'note' + String(i).padStart(3, '0'),
+      i === 500 ? 'private' : 'public',
+    );
+  const first = await get('timeline'),
+    last = await get('timeline?offset=500');
+  assert.equal(first.more, true);
+  assert.equal(first.items.length, 500);
+  assert.deepEqual(first.items[0], { id: 'note501', day: '2024-02-29' });
+  assert.equal(first.items[499].id, 'note001');
+  assert.deepEqual(last, {
+    more: false,
+    items: [{ id: 'note000', day: '2024-02-29' }],
+  });
+});
+
+async function submitEntry(
+  env: ReturnType<typeof fixture>['env'],
+  token: string,
+  path: string,
+  fields: Record<string, unknown>,
+  media = false,
+) {
+  const form = new FormData();
+  form.append(
+    'record',
+    JSON.stringify({
+      date: '2024-02-29T14:00:00.000Z',
+      body: 'sealed words',
+      mood: 'curious',
+      visibility: 'private',
+      comments: false,
+      keep: [],
+      link: '',
+      ...fields,
+    }),
+  );
+  if (media) {
+    form.append(
+      'asset',
+      new Blob([Uint8Array.from([255, 216, 255, 224])]),
+      'photo.jpg',
+    );
+    form.append(
+      'thumb',
+      new Blob([Uint8Array.from([255, 216, 255, 225])]),
+      'thumb.jpg',
+    );
+    form.append('asset', new Blob(['0000ftypisom']), 'video.mp4');
+  }
+  const req = new Request('https://api.example/archive/' + path, {
+    method: 'POST',
+    headers: token ? { authorization: 'Bearer ' + token } : {},
+    body: form,
+  });
+  req.headers.set(
+    'Content-Length',
+    String((await req.clone().arrayBuffer()).byteLength),
+  );
+  return worker.fetch(req, env as any);
+}
+
+test('sealed capsules stay outside every audience, attachment and writer path until the Beijing opening day', async () => {
+  const { setup, env, post, call, get, db, owner, viewer, media } = fixture();
+  setup();
+  const opensOn = '2999-03-01';
+  const res = await submitEntry(env, owner, 'seal', { opensOn }, true);
+  assert.equal(res.status, 200);
+  const capsule = (await res.json()) as { id: string; opensOn: string };
+  const { id } = capsule;
+  assert.deepEqual(capsule, { id, opensOn });
+  assert.deepEqual(await get('capsules', owner), [capsule]);
+  assert.deepEqual(await get('capsules', viewer), []);
+  assert.deepEqual(await get('capsules'), []);
+  assert.equal(
+    db.prepare('SELECT id FROM notes WHERE id=?').get(id),
+    undefined,
+  );
+  assert.equal(
+    db.prepare('SELECT key FROM archive_assets WHERE entry=?').get(id),
+    undefined,
+  );
+  const { version } = db
+    .prepare('SELECT version FROM archive_capsules WHERE id=?')
+    .get(id)!;
+  const keys = [...media.keys()].slice(-3);
+  for (const auth of ['', viewer, owner]) {
+    assert.deepEqual(await get('frames?ids=' + id, auth), []);
+    assert.deepEqual(await get('list?q=sealed', auth), []);
+    assert.equal(
+      (await get('timeline', auth)).items.some((x: any) => x.id === id),
+      false,
+    );
+    assert.equal((await get('start?id=' + id, auth)).target, undefined);
+    for (const key of keys)
+      assert.equal((await call('archive/media?key=' + key, auth)).status, 404);
+  }
+  assert.equal(
+    (await submitEntry(env, owner, 'save', { id, version })).status,
+    409,
+  );
+  for (const action of ['public', 'delete', 'draft'])
+    assert.equal(
+      (await post('batch', { action, records: [{ id, version }] })).status,
+      409,
+    );
+  const today = dayOf(new Date());
+  db.prepare('UPDATE archive_capsules SET opens_on=? WHERE id=?').run(
+    today,
+    id,
+  );
+  const [unsealed] = await get('frames?ids=' + id, owner);
+  assert.equal(unsealed.opensOn, today);
+  assert.equal(unsealed.visibility, 'private');
+  assert.equal(unsealed.mood, 'curious');
+  assert.equal(unsealed.body, 'sealed words');
+  assert.equal(unsealed.media.length, 2);
+  assert.deepEqual(await get('capsules', owner), []);
+  assert.deepEqual(await get('frames?ids=' + id), []);
+  assert.equal((await get('list?q=curious', owner)).length, 1);
+  for (const key of keys) {
+    assert.equal((await call('archive/media?key=' + key, owner)).status, 200);
+    assert.equal((await call('archive/media?key=' + key, viewer)).status, 404);
+  }
+});
+
+test('sealing requires a new private record, valid future date and writer session', async () => {
+  const { env, owner, db, setup, viewer } = fixture();
+  setup();
+  const opensOn = '2999-03-01';
+  for (const token of ['', viewer])
+    assert.equal(
+      (await submitEntry(env, token, 'seal', { opensOn })).status,
+      403,
+    );
+  for (const fields of [
+    {},
+    { opensOn: dayOf(new Date()) },
+    { opensOn: '2999-02-29' },
+    { opensOn, visibility: 'public' },
+    { opensOn, id: 'private', version: 'v' },
+    { opensOn, keep: ['public'] },
+  ]) {
+    assert.equal((await submitEntry(env, owner, 'seal', fields)).status, 400);
+  }
+  assert.equal(
+    (await submitEntry(env, owner, 'save', { opensOn })).status,
+    400,
+  );
+  assert.equal(
+    db.prepare('SELECT COUNT(*) n FROM archive_capsules').get()!.n,
+    0,
+  );
+  const created = await submitEntry(env, owner, 'save', { mood: 'bright' });
+  assert.equal(created.status, 200);
+  const { id, version } = (await created.json()) as {
+    id: string;
+    version: string;
+  };
+  const edited = await submitEntry(env, owner, 'save', {
+    id,
+    version,
+    mood: 'quiet',
+  });
+  assert.equal(edited.status, 200);
+  assert.equal(((await edited.json()) as { mood: string }).mood, 'quiet');
 });

@@ -4,6 +4,8 @@ export type Note = {
   date: string;
   body: string;
   place: string;
+  mood?: string;
+  opensOn?: string;
   link: string;
   category: string;
   tags: string;

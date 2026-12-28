@@ -44,6 +44,22 @@ python3 -m http.server 48277 --bind 127.0.0.1 -d dist
 
 导入脚本从当前工作树读取已发布的 Markdown 和媒体，从受保护的备份读取 KV 记录。遇到缺失文件、无效路径、重复 ID 或版本数量不一致时停止。先写入媒体再写索引，按 ID 避免覆盖已有记录。不要用重复导入来更新线上内容。若曾在准备期间写入新记录，重新核对差异后再切换。
 
+## 已启用动态档案的站点升级
+
+时光长廊直接读取现有档案，无需再导入历史文件，也不用搬迁 R2 对象。先核对 `worker/archive.remote.jsonc` 中的 Worker、D1 和私有 VAULT 绑定，保存现有 Worker 版本和 D1 备份。先在独立本地环境验证，再依次执行远程增量迁移、部署 Worker、发布 Pages。
+
+```sh
+npx wrangler d1 migrations list ARCHIVE --remote --config worker/archive.remote.jsonc
+# 已经应用 0001、0002 的实例，本次仅需 0003_capsules.sql。
+npx wrangler d1 migrations apply ARCHIVE --remote --config worker/archive.remote.jsonc
+npx wrangler deploy --dry-run --config worker/archive.remote.jsonc
+npx wrangler deploy --config worker/archive.remote.jsonc
+```
+
+验证 `/archive/timeline?offset=0` 只返回当前访问者可见的日期、ID 与首张照片信息，每页 500 条。`/archive/frames?ids=...` 每次最多取 30 条，并对每个 ID 重新校验权限。确认匿名访问 `/archive/capsules` 只得到空数组，再按原动态配置发布 Pages。保留 0003 新增列和封存表即可回退 Worker，旧版无法读取其中的胶囊。
+
+只有管理员可以通过 `POST /archive/seal` 新建私人胶囊。必须设置未来的北京日期。封存时正文和媒体清单只存入独立的 `archive_capsules` 表，附件存入私有 VAULT，未写入可读取的媒体索引。到期前管理员也只能看到 ID 和开启日期，无法通过站点提前查看或修改，常规 ZIP 导出也不含封存内容。到达开启日北京时间零点后，管理员首次读取档案时，在同一事务中转入私人记录，保留原记录时间，激活附件索引。封存为应用层访问限制，具备 D1 或 R2 运维权限的人员仍能直接接触底层数据。完整灾备需单独保护 D1 和 VAULT。
+
 ## 生产切换
 
 1. 确认 Cloudflare 账户中有现有 Worker `between-lines-writing` 与原 KV。查看 [D1 绑定](https://developers.cloudflare.com/d1/get-started/) 和 [R2 公共访问控制](https://developers.cloudflare.com/r2/buckets/public-buckets/)。仅为缺少的资源执行创建命令。不要把 VAULT 绑定到现有公共媒体桶。关闭新桶的 r2.dev 访问，不绑定公共域名，不配置匿名读取。
@@ -75,7 +91,7 @@ npx wrangler secret put VIEWER_CLIENT_SECRET --config worker/archive.remote.json
 ```
 
 - 在档案的“管理”中添加受邀 GitHub 数字 ID。受邀者在访客页面选择“受邀登录”。会话最多两小时，可主动退出。
-- 新记录默认仅自己。编辑支持时间、正文、地点、链接、分类、标签及附件。公开才可开启留言。每次最多 12 个附件，单个文件上限 20 MiB，整个请求上限 24 MiB。正文用纯文本展示。
+- 新记录默认仅自己。编辑支持时间、正文、心情、地点、链接、分类、标签及附件。公开才可开启留言。每次最多 12 个附件，单个文件上限 20 MiB，整个请求上限 24 MiB。正文用纯文本展示。
 - 勾选记录后可跨日期批量操作，每次上限 40 条。删除为逻辑删除，退出所有可见查询，底层对象保留供恢复。没有自动永久清除。
 - 转随笔会复制到既有私人草稿箱，原记录保留。适配原编辑器，最多复制 9 张图片和 1 个视频，单个上限 8 MiB，总计上限 12 MiB。音频及放不下的附件保留在原记录，草稿中标明来源。发布前检查正文、隐私和封面。
 - “管理 → 导出档案和附件”下载 ZIP，按记录 ID 存放 JSON，附件用 JSON 中的 key 对应，包含缩略图。导出在浏览器内组装，超大档案应改用 D1 和私有桶的独立备份。导出文件包含私密内容。

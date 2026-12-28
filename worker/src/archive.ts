@@ -17,6 +17,8 @@ export interface ArchiveEnv {
 export type Ready = ArchiveEnv & { ARCHIVE: D1Database; VAULT: R2Bucket };
 export type Row = Omit<Note, 'media' | 'comments'> & {
   media: string;
+  mood?: string;
+  opens_on?: string | null;
   comments: number;
   day: string;
   sender?: string;
@@ -32,6 +34,11 @@ const record = z.object({
   place: short,
   category: short,
   tags: short,
+  mood: short.optional(),
+  opensOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   link: z
     .string()
     .max(2048)
@@ -56,6 +63,8 @@ export function clean(r: Row, owner: boolean) {
     place,
     category,
     tags,
+    ...(r.mood ? { mood: r.mood } : {}),
+    ...(r.opens_on ? { opensOn: r.opens_on } : {}),
     link,
     visibility,
     media: JSON.parse(media) as Asset[],
@@ -206,12 +215,48 @@ export async function draft(env: Ready, rows: Row[], draftId: string = uuid()) {
     }),
   );
 }
-async function save(request: Request, env: Ready) {
+// Only the owner can trigger opening. The transaction moves due capsules
+// into notes and lets the existing asset triggers index their media.
+async function openDue(db: D1Database, today: string) {
+  if (
+    !(await sql(
+      db,
+      'SELECT 1 FROM archive_capsules WHERE opens_on<=? LIMIT 1',
+      today,
+    ).first())
+  )
+    return;
+  await db.batch([
+    sql(
+      db,
+      `INSERT INTO notes(id,opens_on,date,day,body,place,link,category,tags,mood,media,version,visibility)
+             SELECT id,opens_on,date,day,body,place,link,category,tags,mood,media,version,'private'
+             FROM archive_capsules WHERE opens_on<=?`,
+      today,
+    ),
+    sql(db, 'DELETE FROM archive_capsules WHERE opens_on<=?', today),
+  ]);
+}
+
+async function save(request: Request, env: Ready, seal: boolean) {
   const len = Number(request.headers.get('content-length'));
   if (!Number.isSafeInteger(len) || len <= 0 || len > 24 * 1024 * 1024)
     return bad(413);
   const form = await request.formData();
   const r = record.parse(JSON.parse(String(form.get('record'))));
+  if (seal) {
+    if (
+      !r.opensOn ||
+      r.opensOn <= localDay(new Date().toISOString()) ||
+      r.id ||
+      r.version ||
+      r.keep.length ||
+      r.visibility !== 'private' ||
+      !Number.isFinite(Date.parse(r.opensOn)) ||
+      new Date(r.opensOn).toISOString().slice(0, 10) !== r.opensOn
+    )
+      return bad();
+  } else if (r.opensOn !== undefined) return bad();
   const db = env.ARCHIVE,
     previous = r.id
       ? await sql(
@@ -252,7 +297,7 @@ async function save(request: Request, env: Ready) {
       }
       media.push(asset);
     }
-    const values = [
+    const values: (string | number)[] = [
       r.date,
       localDay(r.date),
       r.body,
@@ -260,23 +305,38 @@ async function save(request: Request, env: Ready) {
       r.link,
       r.category,
       r.tags,
+      r.mood ?? previous?.mood ?? '',
       JSON.stringify(media),
+    ];
+    if (seal) {
+      const id = uuid();
+      await sql(
+        db,
+        'INSERT INTO archive_capsules(id,opens_on,date,day,body,place,link,category,tags,mood,media,version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+        id,
+        r.opensOn,
+        ...values,
+        uuid(),
+      ).run();
+      return ok({ id, opensOn: r.opensOn });
+    }
+    values.push(
       r.visibility,
       Number(r.comments && r.visibility === 'public'),
       uuid(),
-    ];
+    );
     const result = await (
       previous
         ? sql(
             db,
-            'UPDATE notes SET date=?,day=?,body=?,place=?,link=?,category=?,tags=?,media=?,visibility=?,comments=?,version=? WHERE id=? AND version=? AND deleted=0 RETURNING *',
+            'UPDATE notes SET date=?,day=?,body=?,place=?,link=?,category=?,tags=?,mood=?,media=?,visibility=?,comments=?,version=? WHERE id=? AND version=? AND deleted=0 RETURNING *',
             ...values,
             r.id,
             r.version,
           )
         : sql(
             db,
-            'INSERT INTO notes(date,day,body,place,link,category,tags,media,visibility,comments,version,id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *',
+            'INSERT INTO notes(date,day,body,place,link,category,tags,mood,media,visibility,comments,version,id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *',
             ...values,
             uuid(),
           )
@@ -349,6 +409,55 @@ export async function archive(
     for (const [k, v] of Object.entries(filters)) p.set(k, v);
   }
   if (req.method === 'GET' || (path === 'find' && req.method === 'POST')) {
+    if (owner && path !== 'media') await openDue(db, today);
+    if (path === 'capsules') {
+      if (!owner) return ok([]);
+      return ok(
+        (
+          await sql(
+            db,
+            'SELECT id,opens_on AS opensOn FROM archive_capsules ORDER BY opens_on,id',
+          ).all()
+        ).results,
+      );
+    }
+    if (path === 'timeline') {
+      const offset = z.coerce
+        .number()
+        .int()
+        .nonnegative()
+        .parse(query('offset') || 0);
+      const size = 500;
+      const { results } = await sql(
+        db,
+        `SELECT id,day,
+          (SELECT value FROM json_each(notes.media)
+           WHERE json_extract(value,'$.type') LIKE 'image/%' LIMIT 1) AS photo
+         FROM notes WHERE ${scope}
+         ORDER BY date DESC,id DESC LIMIT ? OFFSET ?`,
+        size + 1,
+        offset,
+      ).all<{ id: string; day: string; photo: string | null }>();
+      return ok({
+        items: results.slice(0, size).map(({ id, day, photo }) => ({
+          id,
+          day,
+          ...(photo ? { photo: JSON.parse(photo) as Asset } : {}),
+        })),
+        more: results.length > size,
+      });
+    }
+    if (path === 'frames') {
+      const ids = z.array(id).min(1).max(30).parse(query('ids').split(','));
+      const rows = await find(
+        'id IN (SELECT value FROM json_each(?))',
+        JSON.stringify(ids),
+      ).all<Row>();
+      const byId = new Map(
+        rows.results.map((row) => [row.id, clean(row, owner)]),
+      );
+      return ok([...new Set(ids)].map((key) => byId.get(key)).filter(Boolean));
+    }
     if (path === 'start') {
       const latest = await sql(
         db,
@@ -406,7 +515,7 @@ export async function archive(
         from: 'day>=?',
         to: 'day<=?',
         category: 'category=?',
-        q: "instr(lower(body||' '||place||' '||tags||' '||category||' '||link),lower(?))>0",
+        q: "instr(lower(body||' '||place||' '||tags||' '||category||' '||mood||' '||link),lower(?))>0",
       }))
         if (query(k)) {
           filters.push(condition);
@@ -505,7 +614,8 @@ export async function archive(
     return bad(404);
   }
   if (req.method !== 'POST') return bad(405);
-  if (owner && path === 'save') return save(req, env);
+  if (owner && (path === 'save' || path === 'seal'))
+    return save(req, env, path === 'seal');
   if (!owner && path !== 'comment') return bad(403);
   const data = JSON.parse(new TextDecoder().decode(await bounded(req, 20000)));
   if (path === 'comment') {

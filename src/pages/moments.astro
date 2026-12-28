@@ -14,18 +14,39 @@ const index = (await moments()).map((m) => ({
 <Layout
   title="时光档案"
   section="moments"
-  description="时光档案 · 日子里的小片刻，不必成篇，也值得记下。"
+  description="时光档案 · 那些曾经平凡，却值得被记住的日子。"
 >
-  <section class="page-heading">
-    <h1 class="sr-only" data-i18n="moments">
-      时光档案
-    </h1>
-    <p data-i18n="momentsIntro">日子里的小片刻，不必成篇，也值得记下。</p>
+  <section id="time-cover" aria-labelledby="time-title">
+    <div class="time-film" aria-hidden="true"></div>
+    <div class="time-titles">
+      <div class="time-mark" data-copy-zh="时光档案" data-copy-en="Time Archive">时光档案</div>
+      <h1 id="time-title" data-copy-zh="时间留下的痕迹" data-copy-en="Traces of Time">时间留下的痕迹</h1>
+      <p data-copy-zh="那些曾经平凡，却值得被记住的日子。" data-copy-en="Ordinary moments, extraordinary memories.">那些曾经平凡，却值得被记住的日子。</p>
+    </div>
+    <button id="time-source" type="button" hidden></button>
+    <button id="time-enter" type="button">
+      <span data-copy-zh="走进长廊" data-copy-en="Explore">走进长廊</span>
+      <svg width="20" height="31" viewBox="0 0 20 31" fill="none" aria-hidden="true"><path d="M10 1v28m-7-8 7 8 7-8" stroke="currentColor"/></svg>
+    </button>
+  </section>
+  <section id="corridor" tabindex="-1">
+    <div class="time-top">
+      <div class="time-heading">
+        <h2 id="time-year"></h2>
+        <div class="time-chapter"></div>
+      </div>
+      <div id="time-tools"></div>
+    </div>
+    <div id="time-reel" tabindex="0"></div>
+    <div class="time-bottom">
+      <div id="time-scale"></div>
+      <div class="time-arrows"></div>
+    </div>
   </section>
   {!liveArchive && (
     <section id="private-feed" class="private-feed owner-only" hidden></section>
   )}
-  <main-archive
+  <main-archive data-mode="gallery"
     data-index={JSON.stringify(index)}
     data-live={liveArchive ? '1' : '0'}
     data-path={url('archive-data/')}
