@@ -96,25 +96,17 @@ import poster from '../assets/galaxy-poster.jpg';
     }
     let active;
     let cleanup;
-    window.addEventListener('ethanverse:replay-intro', () => run(true));
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (document.body.dataset.studio || location.hash || performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;
-    if (document.referrer && new URL(document.referrer).origin === location.origin &&
-        new URL(document.referrer).pathname !== location.pathname &&
-        performance.getEntriesByType('navigation')[0]?.type !== 'reload') return;
-    run(false);
+    window.addEventListener('ethanverse:replay-intro', run);
 
-    function run(replay) {
+    function run() {
       if (active && !active.signal.aborted) return;
       clearTimeout(cleanup);
-      if (replay) {
-        // Isolate the new playback from pending media events during fade-out.
-        const fresh = template.cloneNode(false);
-        video.removeAttribute('src');
-        video.load();
-        video.replaceWith(fresh);
-        video = fresh;
-      }
+      // Isolate the new playback from pending media events during fade-out.
+      const fresh = template.cloneNode(false);
+      video.removeAttribute('src');
+      video.load();
+      video.replaceWith(fresh);
+      video = fresh;
       overlay.classList.remove('welcome-leaving', 'buffering');
       const controller = new AbortController();
       active = controller;
