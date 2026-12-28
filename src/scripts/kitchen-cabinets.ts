@@ -77,24 +77,107 @@ function contents(room: string, index: number, inside: HTMLElement) {
     inside.append(item);
   }
 }
+// Left edge x, top and bottom at that edge, right edge x. Signed slopes
+// follow the two walls of the square isometric artwork.
+type IsoPanel = [...Panel, number, string?];
+const iso: Record<string, IsoPanel[]> = {
+  entry: [[109, 305, 175, 328, 'pull', 'bench', -0.58]],
+  living: [
+    [246, 216, 289, 249, 'left', 'leftStorage', 0.56],
+    [291, 256, 335, 274, 'pull', 'console', 0.56],
+    [337, 267, 382, 300, 'right', 'storage', 0.56],
+  ],
+  study: [
+    [88, 172, 109, 286, 'left', 'studyMirror', -0.57],
+    [111, 315, 144, 332, 'pull', 'drawer', -0.55],
+    [111, 334, 144, 351, 'pull', undefined, -0.55],
+    ...[279, 293, 307, 321].map((y, i): IsoPanel => [
+      149,
+      y,
+      200,
+      y + 12,
+      'pull',
+      i === 0 ? 'shelves' : undefined,
+      -0.56,
+    ]),
+  ],
+  bedroom: [
+    [89, 171, 171, 339, 'left', 'cabinet', -0.578],
+    [
+      176,
+      121,
+      256,
+      289,
+      'right',
+      'wardrobe',
+      -0.578,
+      'polygon(0 0,100% 0,100% 82%,70% 74%,70% 100%,0 100%)',
+    ],
+    [233, 225, 259, 240, 'pull', 'leftDrawer', 0.55],
+    [
+      233,
+      242,
+      252,
+      256,
+      'pull',
+      undefined,
+      0.55,
+      'polygon(0 0,100% 0,18% 100%,0 100%)',
+    ],
+    [358, 294, 390, 310, 'pull', 'rightDrawer', 0.56],
+    [358, 312, 390, 328, 'pull', undefined, 0.56],
+  ],
+  kitchen: [
+    [113, 167, 147, 221, 'left', undefined, -0.57],
+    [149, 146, 180, 200, 'right', 'cupboard', -0.57],
+    [182, 127, 210, 181, 'left', undefined, -0.57],
+    [212, 110, 239, 164, 'right', undefined, -0.57],
+    [358, 157, 395, 215, 'right', 'sideCupboard', 0.56],
+    [
+      127,
+      310,
+      156,
+      356,
+      'left',
+      undefined,
+      -0.57,
+      'polygon(0 0,75% 50%,100% 50%,100% 100%,0 100%)',
+    ],
+    [164, 311, 188, 335, 'right', undefined, -0.57],
+    [190, 267, 233, 288, 'pull', undefined, -0.57],
+    [236, 241, 295, 255, 'pull', undefined, 0.57],
+    [190, 290, 233, 318, 'pull', undefined, -0.57],
+    [236, 257, 295, 293, 'pull', 'drawers', 0.57],
+    [297, 276, 329, 290, 'pull', undefined, 0.57],
+    [297, 292, 329, 306, 'pull', undefined, 0.57],
+    [297, 308, 329, 327, 'pull', undefined, 0.57],
+    [331, 296, 368, 349, 'right', 'coffeeDrawer', 0.57],
+  ],
+};
 export function mountCabinets(
   camera: HTMLElement,
   scene: HTMLImageElement,
   spots: HTMLElement,
   en: boolean,
   room: string,
+  front: boolean,
 ) {
   const kitchen = room === 'kitchen';
-  const layout = kitchen ? panels : furniture[room];
+  const layout: (Panel | IsoPanel)[] = !front
+    ? iso[room]
+    : kitchen
+      ? panels
+      : furniture[room];
   if (!layout) return;
-  const width = kitchen ? 720 : 540,
-    height = kitchen ? 405 : 304;
+  const width = !front ? 480 : kitchen ? 720 : 540,
+    height = !front ? 480 : kitchen ? 405 : 304;
   const group = document.createElement('div');
   group.className = 'kitchen-joinery';
   group.style.setProperty('--art', 'url("' + scene.src + '")');
   if (!kitchen) group.classList.add('furniture', room);
+  if (!front) group.classList.add('iso-joinery');
   camera.append(group);
-  layout.forEach(([x, y, r, b, axis, key], index) => {
+  layout.forEach(([x, y, r, b, axis, key, slope = 0, mask], index) => {
     const w = r - x,
       h = b - y,
       pull = axis === 'pull';
@@ -119,6 +202,32 @@ export function mountCabinets(
       (width * 100) / w + '% ' + (height * 100) / h + '%';
     face.style.backgroundPosition =
       (x / (width - w)) * 100 + '% ' + (y / (height - h)) * 100 + '%';
+    if (!front) {
+      box.style.transform = 'matrix(1,' + slope + ',0,1,0,0)';
+      if (mask) box.style.clipPath = mask;
+      // Undo the wall shear inside the clipped door so its texture matches
+      // the original pixels. The outer face is free to swing or slide.
+      face.style.background = 'none';
+      const texture = document.createElement('span');
+      texture.className = 'k-grain';
+      texture.style.transform =
+        'matrix(1,' +
+        -slope +
+        ',0,1,0,0) translate(' +
+        -x / 4.8 +
+        '%,' +
+        -y / 4.8 +
+        '%)';
+      face.append(texture);
+      if (pull) {
+        const distance = Math.min(10, h * 0.56);
+        face.style.setProperty(
+          '--dx',
+          (-Math.sign(slope) * distance) / 4.8 + 'cqw',
+        );
+        face.style.setProperty('--dy', (distance * 1.13) / 4.8 + 'cqw');
+      }
+    }
     const inside = document.createElement('span');
     inside.className = 'k-inside';
     if (!kitchen) contents(room, index, inside);

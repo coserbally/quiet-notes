@@ -395,3 +395,58 @@
 .bedroom .k-module:nth-child(6) {
   clip-path: polygon(10% 0, 100% 0, 100% 100%, 21% 100%);
 }
+.iso-joinery {
+  z-index: 3;
+}
+.iso-joinery .k-module,
+.k-grain {
+  transform-origin: 0 0;
+}
+.iso-joinery .k-face {
+  overflow: hidden;
+}
+.k-grain {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100cqw;
+  height: 100cqw;
+  background: var(--art) center/100% 100% no-repeat;
+  pointer-events: none;
+}
+.iso-joinery .open.left .k-face {
+  transform: matrix(0.24, 0.46, 0, 1, 0, 0);
+}
+.iso-joinery .open.right .k-face {
+  transform: matrix(0.24, -0.46, 0, 1, 0, 0);
+}
+.iso-joinery .pull.open .k-face {
+  transform: translate(var(--dx), var(--dy));
+  pointer-events: none;
+  box-shadow: 0 0.33cqw 0.42cqw #24160da3;
+}
+.iso-joinery .k-module .k-use:not([hidden]) {
+  top: 24%;
+  left: 25%;
+  width: 40%;
+  height: 46%;
+  max-width: 5cqw;
+  max-height: 5cqw;
+}
+.iso-joinery .right .k-use:not([hidden]) {
+  left: 72%;
+}
+.iso-joinery .k-module .first-memory:not([hidden]) {
+  top: 87%;
+  left: 62%;
+}
+.iso-joinery.bedroom .k-module:nth-child(6) {
+  clip-path: none;
+}
+.iso-joinery .k-row {
+  border-bottom-width: 0.22cqw;
+}
+.iso-joinery .utensil {
+  height: 80%;
+}
