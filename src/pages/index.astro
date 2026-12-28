@@ -68,7 +68,7 @@ const [desktop, mobile] = await Promise.all([
     placeLogo();
   }
   let replayTimer: number;
-  let clickTimer: number;
+  let lastTap = -Infinity;
   const replay = () => {
     if (!logoButton) return;
     window.clearTimeout(replayTimer);
@@ -77,12 +77,18 @@ const [desktop, mobile] = await Promise.all([
     logoButton.classList.add('is-animating');
     replayTimer = window.setTimeout(() => logoButton.classList.remove('is-animating'), 2100);
   };
-  logoButton?.addEventListener('click', () => {
-    window.clearTimeout(clickTimer);
-    clickTimer = window.setTimeout(replay, 280);
-  });
-  logoButton?.addEventListener('dblclick', () => {
-    window.clearTimeout(clickTimer);
+  logoButton?.addEventListener('click', (event) => {
+    // Touch browsers can report both taps as separate single clicks.
+    const touch = event.pointerType === 'touch';
+    const doubleTap = touch && event.timeStamp - lastTap <= 320;
+    if (!doubleTap && event.detail !== 2) {
+      lastTap = touch ? event.timeStamp : -Infinity;
+      replay();
+      return;
+    }
+    lastTap = -Infinity;
+    window.clearTimeout(replayTimer);
+    logoButton.classList.remove('is-animating');
     window.dispatchEvent(new Event('ethanverse:replay-intro'));
   });
 </script>
