@@ -174,3 +174,224 @@
     transition: none;
   }
 }
+/* Keep the exposed shelf controls off the closing target. */
+.furniture .k-module .k-use:not([hidden]) {
+  left: 28%;
+  top: 26%;
+  width: min(2.9cqw, 35%);
+  height: min(2.9cqw, 48%);
+}
+.furniture .right .k-use:not([hidden]) {
+  left: 65%;
+}
+.furniture .k-module .first-memory:not([hidden]) {
+  top: 84%;
+  left: 62%;
+}
+.furniture .pull .k-face {
+  pointer-events: none;
+}
+.furniture .pull.open .k-face {
+  box-shadow: 0 0.42cqw 0.55cqw #23130980;
+}
+.furniture .pull .k-control {
+  overflow: visible;
+}
+.furniture .stock {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3%;
+  padding: 0 5% 3%;
+  background: linear-gradient(
+    95deg,
+    #442818,
+    #906342 32%,
+    #896246 65%,
+    #402111
+  );
+  box-shadow: inset 0 0.6cqw 1.4cqw #170902cf;
+}
+.stock span {
+  display: block;
+  position: relative;
+  background:
+    linear-gradient(100deg, #fff2, transparent 25%, #0002), var(--cloth);
+  box-shadow:
+    inset 0 0 0.35cqw #0004,
+    0 0.1cqw 0.25cqw #0005;
+}
+.stock.albums span {
+  width: 13%;
+  height: 71%;
+  border-radius: 0.12cqw;
+  border-top: 0.6cqw double #e4cb9a99;
+  border-bottom: 0.35cqw solid #2b191466;
+}
+.stock.albums span:nth-child(even) {
+  height: 82%;
+}
+.stock.albums span:last-child {
+  transform: rotate(-9deg);
+  margin-left: 3%;
+}
+.stock.papers {
+  align-items: flex-start;
+  gap: 6%;
+  padding: 3% 10% 0;
+}
+.stock.papers span {
+  width: 30%;
+  height: 90%;
+  border-top: 0.24cqw solid #f2ddb7;
+  transform: rotate(5deg);
+}
+.stock.papers span:nth-child(2) {
+  transform: rotate(-6deg);
+}
+.stock.shoes {
+  align-items: flex-start;
+  padding: 3% 9% 0;
+}
+.stock.shoes span {
+  height: 55%;
+  width: 17%;
+  border-radius: 55% 65% 20% 20%;
+  border-bottom: 0.32cqw solid #decfb6;
+}
+.stock.shoes span:nth-child(3) {
+  margin-left: 8%;
+}
+.stock.library {
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 0;
+  padding: 0;
+}
+.stock.library span {
+  width: 100%;
+  height: 30%;
+  border-bottom: 0.42cqw solid #ab7955;
+  background: repeating-linear-gradient(
+    90deg,
+    #61412d 0 6%,
+    #b58b60 7% 15%,
+    var(--cloth) 16% 30%,
+    #e5d0aa 31% 41%
+  );
+  background-size: 90% 67%;
+  background-repeat: no-repeat;
+  background-position: center bottom;
+}
+.stock.linen {
+  background: linear-gradient(
+    180deg,
+    #2a160c,
+    #875536 8%,
+    #6d4128 70%,
+    #4b2a19
+  );
+  padding: 0 7%;
+  gap: 0;
+  align-items: flex-start;
+}
+.linen::before,
+.linen::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+.linen::before {
+  top: 13%;
+  height: 1.6%;
+  background: linear-gradient(#846947, #ffe2a6, #68401d);
+}
+.linen::after {
+  bottom: 23%;
+  height: 2.2%;
+  background: #bb8859;
+  box-shadow: 0 0.5cqw 1cqw #160d0a99;
+}
+.stock.linen span {
+  top: 18%;
+  width: 25%;
+  height: 53%;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0.3cqw 0.22cqw 0.28cqw #23110577);
+}
+.stock.linen span:nth-child(odd) {
+  height: 43%;
+}
+.stock.linen span::before {
+  content: '';
+  position: absolute;
+  left: 40%;
+  bottom: 99%;
+  height: 1.9cqw;
+  width: 21%;
+  border: 0.11cqw solid #cfa67a;
+  border-bottom: none;
+  border-radius: 1cqw 1cqw 0 0;
+}
+.stock.linen span::after {
+  content: '';
+  position: absolute;
+  inset: 0 -28%;
+  clip-path: polygon(
+    37% 0,
+    62% 0,
+    64% 4%,
+    90% 9%,
+    100% 77%,
+    85% 80%,
+    78% 41%,
+    85% 98%,
+    54% 100%,
+    44% 98%,
+    17% 100%,
+    20% 40%,
+    14% 82%,
+    0 78%,
+    8% 9%,
+    35% 4%
+  );
+  background:
+    linear-gradient(
+        70deg,
+        transparent 47%,
+        #26130755 48%,
+        #ffe1b844 53%,
+        transparent 55%
+      )
+      center top/40% 15% no-repeat,
+    linear-gradient(
+      90deg,
+      #26140377,
+      #fff1 12%,
+      #0004 20%,
+      transparent 28%,
+      #fff2 40%,
+      #160b0355 49%,
+      #ffe8c322 52%,
+      transparent 59%,
+      #0004 76%,
+      #fff1 84%,
+      #0003
+    ),
+    var(--cloth);
+}
+.bedroom .open.left .k-face {
+  transform: perspective(130cqw) rotateY(-78deg);
+}
+.bedroom .open.right .k-face {
+  transform: perspective(130cqw) rotateY(78deg);
+}
+.bedroom .k-module:nth-child(4) {
+  clip-path: polygon(0 0, 86% 0, 74% 100%, 0 100%);
+}
+.bedroom .k-module:nth-child(6) {
+  clip-path: polygon(10% 0, 100% 0, 100% 100%, 21% 100%);
+}

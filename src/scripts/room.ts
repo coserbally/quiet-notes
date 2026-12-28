@@ -267,7 +267,7 @@ function renderRoom() {
     ),
   );
   camera.querySelector('.kitchen-joinery')?.remove();
-  if (room.key === 'kitchen' && frontView) mountCabinets(camera, scene, spots, en);
+  if (frontView) mountCabinets(camera, scene, spots, en, room.key);
   for (const target of spots.querySelectorAll<HTMLButtonElement>(
     '[aria-pressed]',
   )) {
