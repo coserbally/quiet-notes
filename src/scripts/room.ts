@@ -1,3 +1,4 @@
+import { mountCabinets } from './kitchen-cabinets';
 import { writeEmail, localizeEmail } from './contact';
 import { entrance, rooms } from './house';
 import { paintEffect, resetEffects } from './room-effects';
@@ -265,6 +266,8 @@ function renderRoom() {
       },
     ),
   );
+  camera.querySelector('.kitchen-joinery')?.remove();
+  if (room.key === 'kitchen' && frontView) mountCabinets(camera, scene, spots, en);
   for (const target of spots.querySelectorAll<HTMLButtonElement>(
     '[aria-pressed]',
   )) {
