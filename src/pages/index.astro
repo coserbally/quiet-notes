@@ -52,9 +52,14 @@ const link = pageUrl(Astro.url.pathname);
     logoButton.classList.add('is-animating');
     replayTimer = window.setTimeout(() => logoButton.classList.remove('is-animating'), 2100);
   };
+  // WebKit can label touchscreen clicks as mouse clicks with detail 1.
+  let touchDown = false;
+  logoButton?.addEventListener('pointerdown', (event) => {
+    touchDown = event.pointerType === 'touch';
+  });
   logoButton?.addEventListener('click', (event) => {
-    // Touch browsers can report both taps as separate single clicks.
-    const touch = event.pointerType === 'touch';
+    const touch = event.pointerType === 'touch' || (touchDown && event.detail > 0);
+    touchDown = false;
     const doubleTap = touch && event.timeStamp - lastTap <= 320;
     if (!doubleTap && event.detail !== 2) {
       lastTap = touch ? event.timeStamp : -Infinity;
