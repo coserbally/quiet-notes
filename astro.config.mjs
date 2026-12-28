@@ -14,7 +14,7 @@ export default defineConfig({
       'astro:config:setup'({ injectRoute }) {
         injectRoute({ pattern: '/studio/room', entrypoint: './src/views/RoomStudio.astro', prerender: true });
         for (const page of [
-          'index', 'moments', 'category/life', 'category/research', 'travel',
+          'index', 'universe', 'moments', 'category/life', 'category/research', 'travel',
           'posts/[...id]', 'places/[place]',
         ]) {
           injectRoute({

@@ -784,7 +784,7 @@ function setOwner(value: boolean) {
   authorized = value;
   document.documentElement.classList.toggle('is-owner', value);
   const actions = document.querySelector('.home-account .account-actions');
-  if (actions) (value ? $('.tools-left') : actions).append($('#auth'));
+  if (actions && !document.body.classList.contains('home-cover')) (value ? $('.tools-left') : actions).append($('#auth'));
   if (['life', 'travel'].includes(document.body.dataset.section || '')) {
     document.body.classList.toggle('section-cover', value);
     if (value) {

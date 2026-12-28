@@ -1,7 +1,7 @@
 ---
-import { url } from '../lib/blog';
+import { isStudio, pageUrl, url } from '../lib/blog';
 import '../styles/universe.css';
-
+const link = pageUrl(Astro.url.pathname);
 const worlds = [
   ['moments/', 'moments', '时光档案', 'Time Archive'],
   ['category/life/', 'life', '人生随笔', 'Life & Essays'],
@@ -15,6 +15,7 @@ const worlds = [
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>导航栏 · Ethanverse</title>
+  {isStudio(Astro.url.pathname) && <meta name="robots" content="noindex" />}
   <link rel="canonical" href={new URL(url('universe/'), Astro.site)} />
   <link rel="icon" href={url('favicon.png')} />
 </head>
@@ -22,10 +23,10 @@ const worlds = [
   <main id="universe" class="still">
     <output role="status"></output>
     <canvas aria-hidden="true"></canvas>
-    <a class="universe-home" href={url()}><span data-en="← Home">← 首页</span></a>
+    <a class="universe-home" href={link()}><span data-en="← Home">← 首页</span></a>
     <nav aria-label="主导航">
       {worlds.map(([path, key, label, english]) => (
-        <a href={url(path)} data-i18n={key} data-en={english}>{label}</a>
+        <a href={link(path)} data-i18n={key} data-en={english}>{label}</a>
       ))}
     </nav>
   </main>

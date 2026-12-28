@@ -303,7 +303,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
                 <Icon name="theme" />
               </span>
             </button>
-            <span class="tool-divider classic-only"></span>
+            {!home && <span class="tool-divider classic-only"></span>}
           </div>
           <div class="tools-right">
             <details class="home-account">
@@ -365,7 +365,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
             </details>
           </div>
         </div>
-        <nav class:list={{"classic-only":home || !!section}} id="primary-nav" aria-label="主导航">
+        {!home && <nav class:list={{"classic-only":!!section}} id="primary-nav" aria-label="主导航">
           {[
             ['', 'home', '首页'],
             ['moments/', 'moments', '时光档案'],
@@ -381,7 +381,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
               {label}
             </a>
           ))}
-        </nav>
+        </nav>}
       </header>
       <main id="main">
         <slot />
@@ -389,10 +389,6 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       {!section && (
         <footer>
           {home && <slot name="signature" />}
-          {home && <>
-            <span class="owner-tagline classic-only" data-i18n="footer">以文字记录生活，以好奇心探索世界。</span>
-            <a class="owner-brand classic-only brand-lockup footer-brand" href={link()}>Ethanverse</a>
-          </>}
           <div class="footer-social-brand">
             {home && <a class="footer-instagram" href="https://www.instagram.com/nabizepry123/" target="_blank" rel="noopener noreferrer" aria-label="Instagram 个人主页">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
