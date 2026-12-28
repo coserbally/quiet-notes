@@ -1,4 +1,5 @@
 ---
+import { url } from '../lib/blog';
 import type { TravelEarthEntry } from '../lib/travel-earth';
 
 interface Props {
@@ -82,6 +83,12 @@ const { entries } = Astro.props;
           >
             重新加载
           </button>
+          <div class="earth-fallback" role="navigation">
+            <a class="earth-back" href={url('universe/')}>← 返回星球导航</a>
+            {entries.map((entry) => (
+              <a href={entry.href}>{entry.label} · {entry.title}</a>
+            ))}
+          </div>
         </div>
       </div>
     </section>
@@ -354,6 +361,8 @@ const { entries } = Astro.props;
           // and the retry affordance appears. earth-loading stays on
           // so the menu does not pop over the failure state.
           setCopy('earthLoadFailed');
+          const back = overlay?.querySelector('.earth-back');
+          if (back) back.textContent = currentLang() === 'en' ? '← Back to planets' : '← 返回星球导航';
           if (retryButton) {
             retryButton.textContent = COPY[currentLang()].earthRetry;
             retryButton.hidden = false;
@@ -501,3 +510,38 @@ const { entries } = Astro.props;
     </script>
   </>
 )}
+
+<style is:global>
+  .earth-loading-ui .earth-fallback {
+    display: none;
+  }
+  .earth-loading-ui:has([data-earth-retry]:not([hidden])) {
+    top: 58%;
+    max-height: 76dvh;
+    gap: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 20px;
+    border-radius: 18px;
+    background: rgb(5 10 19 / .84);
+  }
+  .earth-loading-ui [data-earth-retry]:not([hidden]) + .earth-fallback {
+    display: grid;
+    width: 100%;
+  }
+  .earth-loading-ui .earth-fallback a {
+    padding: 10px 4px;
+    color: #f7ecd8;
+    border-top: 1px solid rgb(247 236 216 / .18);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .earth-loading-ui .earth-fallback .earth-back {
+    color: #ecd3a0;
+    border: none;
+  }
+  .earth-loading-ui .earth-fallback a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    outline-offset: -2px;
+  }
+</style>

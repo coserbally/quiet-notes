@@ -142,6 +142,15 @@ body { margin: 0; background: #03060e; }
   transition: opacity 0.3s;
 }
 
+/* Wide touch screens keep the horizontal orbit, without requiring hover. */
+@media (any-pointer: coarse) and (width > 1000px) {
+  #universe.flying:not(.departing) nav a::after {
+    opacity: 1;
+    transform: translateX(-50%);
+    pointer-events: auto;
+  }
+}
+
 @media (pointer: coarse) and (max-width: 1000px) {
   #universe {
     --vertical-orbit: 1;

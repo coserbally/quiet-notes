@@ -183,6 +183,14 @@ async function loadMonth(k: string): Promise<Note[]> {
   if (!r.ok) throw Error();
   return r.json();
 }
+// Only failed reads offer retry. Never replay an editor or submission action.
+function readFailed(retry: () => Promise<void>) {
+  status.replaceChildren(
+    el('span', tr('时光档案暂时无法加载。', 'The archive could not load.')),
+    ' ',
+    btn(tr('重新加载', 'Try again'), retry, 'soft'),
+  );
+}
 async function boot() {
   if (studio && !document.documentElement.classList.contains('is-owner'))
     return;
@@ -192,16 +200,22 @@ async function boot() {
   try {
     id = decodeURIComponent(location.hash.slice(1));
   } catch {}
+  const turn = ++seq;
   const info = live
     ? await api<{ latest: string; target?: string }>(
         'start?id=' + encodeURIComponent(id),
-      )
+      ).catch((error) => {
+        if (studio) throw error;
+        if (turn === seq) readFailed(boot);
+        return null;
+      })
     : {
         latest: index[0]?.day,
         target: index.find(
           (m) => m.id === id || id === 'month-' + m.day.slice(0, 7),
         )?.day,
       };
+  if (!info || turn !== seq) return;
   let target = info.target || info.latest || today();
   if (/^\d{4}-\d\d-\d\d$/.test(id)) target = id;
   if (!info.target && /^month-\d{4}-\d\d$/.test(id))
@@ -245,15 +259,20 @@ async function go(next: string, annual = false, focus = '') {
     +day.slice(-2) > monthDays(year, month)
   )
     return void go(today());
-  const data = live
-    ? await api<Day[]>('days?year=' + year)
-    : [...localDays.values()].filter((x) => x.day.startsWith(String(year)));
-  if (turn !== seq) return;
-  days = data;
-  calendar();
-  toolbar();
-  if (annual) await review(turn);
-  else await daily(turn, focus);
+  try {
+    const data = live
+      ? await api<Day[]>('days?year=' + year)
+      : [...localDays.values()].filter((x) => x.day.startsWith(String(year)));
+    if (turn !== seq) return;
+    days = data;
+    calendar();
+    toolbar();
+    if (annual) await review(turn);
+    else await daily(turn, focus);
+  } catch (error) {
+    if (studio) throw error;
+    if (turn === seq) readFailed(() => go(next, annual, focus));
+  }
 }
 function jump(next: string) {
   history.replaceState(null, '', '#' + next);
