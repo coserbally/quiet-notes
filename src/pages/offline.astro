@@ -1,0 +1,71 @@
+---
+import { getImage } from 'astro:assets';
+import stars from '../assets/home-star-trails.png';
+import { url } from '../lib/blog';
+
+const sky = await getImage({ src: stars, width: 840, format: 'webp', quality: 80 });
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#182036" />
+    <title>Ethanverse</title>
+    <link rel="icon" href={url('app-icon.png')} />
+    <script is:inline>
+      let language = navigator.language;
+      try { language = localStorage.getItem('language') || language; } catch {}
+      document.documentElement.lang = language.startsWith('zh') ? 'zh-CN' : 'en';
+    </script>
+  </head>
+  <body style={`--sky:url("${sky.src}")`}>
+    <main id="offline">
+      <img width="64" height="64" src={url('app-icon.png')} alt="Ethanverse" />
+      <h1><span lang="zh">暂时无法连接</span><span lang="en">You’re offline</span></h1>
+      <p>
+        <span lang="zh">这一页需要联网。你仍然可以浏览首页和星球导航。</span>
+        <span lang="en">This page needs a connection. Home and the planet map are still available.</span>
+      </p>
+      <div>
+        <a href={url()}><span lang="zh">返回首页</span><span lang="en">Home</span></a>
+        <button type="button"><span lang="zh">重新尝试</span><span lang="en">Try again</span></button>
+      </div>
+    </main>
+    <script is:inline>
+      document.querySelector('button').onclick = () => location.reload();
+    </script>
+  </body>
+</html>
+<style>
+  html[lang="zh-CN"] [lang="en"], html[lang="en"] [lang="zh"] { display: none; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(#0e142c44, #0e142c96), var(--sky) center / cover, #182036;
+    color: #fffaf1;
+    text-align: center;
+    font-family: system-ui, sans-serif;
+  }
+  main { max-width: 24rem; padding: 40px 28px; }
+  h1 { font: 500 clamp(28px,5vw,36px)/1.3 Georgia, 'Songti SC', serif; margin: 16px 0; }
+  p { margin: 0; line-height: 1.9; text-wrap: balance; opacity: .9; font-size: 15px; }
+  div { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 32px; }
+  a, button {
+    border-radius: 30px;
+    border: 1px solid #fff8;
+    padding: 12px 24px;
+    font: inherit;
+    font-size: 15px;
+    color: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    background: #ffffff0a;
+  }
+  button { color: #182036; background: #fffaf1; }
+  a:hover, button:hover { box-shadow: 0 0 0 3px #fff4; }
+</style>
