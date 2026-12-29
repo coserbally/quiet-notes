@@ -1,6 +1,5 @@
 ---
 import { isStudio, pageUrl, url } from '../lib/blog';
-import WebApp from '../components/WebApp.astro';
 import '../styles/universe.css';
 const link = pageUrl(Astro.url.pathname);
 const worlds = [
@@ -19,7 +18,6 @@ const worlds = [
   {isStudio(Astro.url.pathname) && <meta name="robots" content="noindex" />}
   <link rel="canonical" href={new URL(url('universe/'), Astro.site)} />
   <link rel="icon" href={url('favicon.png')} />
-  <WebApp />
 </head>
 <body>
   <main id="universe" class="still">

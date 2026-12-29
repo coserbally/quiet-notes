@@ -16,7 +16,7 @@
     "worker:check": "tsc -p worker/tsconfig.json",
     "format": "prettier --write src worker/src astro.config.mjs .pages.yml",
     "test": "node --experimental-strip-types --test worker/test/*.test.ts",
-    "postbuild": "node scripts/split-feeds.mjs && node scripts/limit-public-assets.mjs && node scripts/build-pwa.mjs"
+    "postbuild": "node scripts/split-feeds.mjs && node scripts/limit-public-assets.mjs"
   },
   "keywords": [],
   "author": "",

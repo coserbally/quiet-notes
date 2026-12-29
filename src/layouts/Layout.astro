@@ -1,7 +1,5 @@
 ---
 import '../styles/global.css';
-import WebApp from '../components/WebApp.astro';
-import InstallApp from '../components/InstallApp.astro';
 import { getImage } from 'astro:assets';
 import landscape from '../assets/home-landscape.png';
 import starTrails from '../assets/home-star-trails.png';
@@ -95,7 +93,7 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
     <title>{section === 'moments' ? Astro.props.title + ' · ' : ''}{site.name}</title>
     {(studio || section === 'research') && <meta name="robots" content="noindex" />}
     <link rel="icon" href={url('thumbs/' + icon)} type="image/webp" sizes="64x64" />
-    <WebApp />
+    <link rel="apple-touch-icon" href={url('apple-touch-icon.png?v=ethanverse-orbit-20261211')} />
     {section !== 'life' && section !== 'travel' && sectionCover && mobileSectionCover && (
       <>
         <link
@@ -346,14 +344,6 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
                   <Icon name="globe" />
                   <span data-i18n="switchLanguage">切换到英语</span>
                 </button>
-                {home && (
-                  <button id="install-app" type="button" aria-haspopup="dialog" aria-controls="install-guide" hidden>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
-                    </svg>
-                    <span>安装应用</span>
-                  </button>
-                )}
                 {section && (
                   <a href={link()}>
                     <Icon name="back" />
@@ -415,7 +405,6 @@ const json = JSON.stringify(payload).replace(/</g, '\u003c');
       )}
     </div>
     {home && <Welcome />}
-    {home && <InstallApp />}
     <dialog id="search" class="panel">
       <div class="panel-top">
         <h2 data-i18n="searchTitle">寻找一段文字</h2>

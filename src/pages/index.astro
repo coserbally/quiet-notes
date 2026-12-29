@@ -25,9 +25,9 @@ const link = pageUrl(Astro.url.pathname);
     </div>
   </section>
   <script is:inline>
-    // Keep reloads and Safari's saved URL inside the service worker scope.
-    const keepScope = document.body.dataset.studio || 'serviceWorker' in navigator;
-    const homePath = keepScope ? location.pathname : location.pathname.replace(/\/$/, '') || '/';
+    // Pages redirects project roots to a directory URL. Keep the short address
+    // in this history entry, including any real query parameters and fragment.
+    const homePath = document.body.dataset.studio ? location.pathname : location.pathname.replace(/\/$/, '') || '/';
     const homeUrl = homePath + location.search + location.hash;
     if (location.href !== location.origin + homeUrl) {
       history.replaceState(history.state, '', homeUrl);

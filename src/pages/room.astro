@@ -1,6 +1,5 @@
 ---
 import House from '../components/House.astro';
-import WebApp from '../components/WebApp.astro';
 import RoomTV from '../components/RoomTV.astro';
 import bedroom from '../assets/room/bedroom-iso.webp';
 import entries from '../data/room.json';
@@ -45,7 +44,6 @@ const items = [...photos, ...entries.filter(item => item.kind !== 'books' || !it
 <meta name="description" content="走进房间，翻阅书架、唱片、影像、手记和纪念品。"/>
 <link rel="canonical" href={new URL(url('room/'),Astro.site)}/>
 <link rel="icon" href={url('favicon.png')}/>
-<WebApp />
 </head>
 <body data-api={import.meta.env.PUBLIC_API_URL || 'https://blog-api.1705021.xyz'}>
 <main data-home={url()} data-earth={url('travel/')} data-items={JSON.stringify(items)}>
